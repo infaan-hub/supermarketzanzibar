@@ -8,7 +8,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,21 +43,6 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Product, ShelfRecord } from "@/types/api";
 
-const Product3DPreview = dynamic(
-  () =>
-    import("@/components/digital-twin/products/Product3DPreview").then(
-      (m) => m.Product3DPreview,
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-[320px] items-center justify-center rounded-xl border border-border bg-surface-subtle text-xs text-muted">
-        Loading interactive 3D product preview…
-      </div>
-    ),
-  },
-);
-
 export default function ProductsPage() {
   const { user } = useAuth();
   const canManageProducts = isProductRole(user?.role);
@@ -74,7 +58,6 @@ export default function ProductsPage() {
   const [newCostPrice, setNewCostPrice] = useState("");
   const [newQuantity, setNewQuantity] = useState("0");
   const [newCategoryId, setNewCategoryId] = useState("");
-  const [newBarcode, setNewBarcode] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newAssetKey, setNewAssetKey] = useState("");
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
@@ -318,7 +301,6 @@ export default function ProductsPage() {
         costPrice: newCostPrice.trim() || undefined,
         quantity: Math.max(0, Number.parseInt(newQuantity || "0", 10) || 0),
         categoryId: newCategoryId || null,
-        sourceBarcode: newBarcode.trim() || undefined,
         description: newDescription.trim() || undefined,
         assetKey: effectiveAssetKey || null,
         shelfPlacement: hasShelfPlacement
@@ -353,7 +335,6 @@ export default function ProductsPage() {
       setNewCostPrice("");
       setNewQuantity("0");
       setNewCategoryId("");
-      setNewBarcode("");
       setNewDescription("");
       setNewAssetKey("");
       handleSelectNewImage(null);
@@ -505,13 +486,13 @@ export default function ProductsPage() {
       {showCreate && canManageProducts && (
         <Card>
           <CardHeader>
-            <CardTitle>Register New Product (With Live 3D Shape Preview)</CardTitle>
+            <CardTitle>Register New Product</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateProduct} className="space-y-4">
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 {/* Left: Product Fields, Automatic Routing, Advanced Placement & Image Picker */}
-                <div className="space-y-4 lg:col-span-7">
+                <div className="space-y-4 lg:col-span-12">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input
                       placeholder="Product name *"
@@ -562,11 +543,6 @@ export default function ProductsPage() {
                         );
                       })}
                     </Select>
-                    <Input
-                      placeholder="Scanned barcode (optional)"
-                      value={newBarcode}
-                      onChange={(e) => setNewBarcode(e.target.value)}
-                    />
                     <Input
                       placeholder="Short description (optional)"
                       value={newDescription}
@@ -913,23 +889,6 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                {/* Right: Live 360° Interactive 3D Product Preview Before Upload */}
-                <div className="lg:col-span-5">
-                  <Product3DPreview
-                    name={newName}
-                    categoryName={selectedNewCategoryName}
-                    price={newPrice}
-                    barcode={newBarcode}
-                    description={newDescription}
-                    imageUrl={newImagePreview}
-                    assetKey={effectiveAssetKey}
-                    assetKeyIsAuto={!newAssetKey}
-                    pendingUploadLabel={
-                      newImageFile ? "Preview Before Upload" : null
-                    }
-                    heightClassName="h-[320px] lg:h-[340px]"
-                  />
-                </div>
               </div>
 
               <div className="flex justify-end">
@@ -1000,99 +959,6 @@ export default function ProductsPage() {
         </Select>
       </div>
 
-      {/* Circular Categories Medallions Section matching reference */}
-      {categories.length > 0 && (
-        <section className="space-y-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-bold text-white">
-                Categories
-              </h2>
-              <p className="text-xs text-muted">
-                <span className="font-semibold text-[#4CAF50]">
-                  {categories.length}+ New
-                </span>{" "}
-                Categories available in Marketplace
-              </p>
-            </div>
-            <Link
-              href={portalHref(user?.role, "/categories")}
-              className="group inline-flex items-center gap-2 text-xs font-semibold text-white transition-colors hover:text-[#4CAF50]"
-            >
-              <span>View More</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white transition-colors group-hover:bg-[#4CAF50]">
-                ›
-              </span>
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-3.5 overflow-x-auto pb-1.5">
-            <button
-              type="button"
-              onClick={() => setCategoryId("")}
-              className="group flex shrink-0 flex-col items-center gap-1.5 cursor-pointer"
-            >
-              <span
-                className={cn(
-                  "flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-lg transition-all",
-                  categoryId === ""
-                    ? "ring-2 ring-[#4CAF50] text-[#4CAF50] scale-105"
-                    : "opacity-85 hover:opacity-100 hover:scale-105",
-                )}
-              >
-                <SupermarketGridIcon className="h-6 w-6" />
-              </span>
-              <span
-                className={cn(
-                  "max-w-[76px] truncate text-[11px] font-semibold",
-                  categoryId === "" ? "text-[#4CAF50]" : "text-[#d4d4d8]",
-                )}
-              >
-                All Items
-              </span>
-            </button>
-            {categories.map((cat, idx) => {
-              const active = categoryId === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(active ? "" : cat.id)}
-                  className="group flex shrink-0 flex-col items-center gap-1.5 cursor-pointer"
-                >
-                  <span
-                    className={cn(
-                      "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-lg transition-all",
-                      active
-                        ? "ring-2 ring-[#4CAF50] text-[#4CAF50] scale-105"
-                        : "opacity-85 hover:opacity-100 hover:scale-105",
-                    )}
-                  >
-                    {cat.image_available ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={`/api/categories/${cat.id}/image`}
-                        alt={cat.name}
-                        className="h-11 w-11 rounded-full object-cover"
-                      />
-                    ) : (
-                      <SupermarketCategoryIcon index={idx} className="h-6 w-6" />
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      "max-w-[82px] truncate text-[11px] font-semibold",
-                      active ? "text-[#4CAF50]" : "text-[#d4d4d8]",
-                    )}
-                  >
-                    {cat.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
 
       {/* Popular Products Section Header */}
       <div className="flex items-center justify-between gap-3 pt-1">
@@ -1325,70 +1191,6 @@ function ProductCard({
         </div>
       </div>
     </div>
-  );
-}
-
-function SupermarketGridIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </svg>
-  );
-}
-
-function SupermarketCategoryIcon({ index, className }: { index: number; className?: string }) {
-  const variant = index % 6;
-  if (variant === 0) {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-        <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-        <line x1="12" y1="22.08" x2="12" y2="12" />
-      </svg>
-    );
-  }
-  if (variant === 1) {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-        <line x1="7" y1="7" x2="7.01" y2="7" />
-      </svg>
-    );
-  }
-  if (variant === 2) {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-        <path d="M3 6h18" />
-        <path d="M16 10a4 4 0 0 1-8 0" />
-      </svg>
-    );
-  }
-  if (variant === 3) {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 4v16M20 4v16M4 8h16M4 14h16M4 20h16" />
-      </svg>
-    );
-  }
-  if (variant === 4) {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="9" cy="21" r="1" />
-        <circle cx="20" cy="21" r="1" />
-        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-      </svg>
-    );
-  }
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
-      <path d="M3 7l9 5 9-5" />
-      <path d="M12 22V12" />
-    </svg>
   );
 }
 
