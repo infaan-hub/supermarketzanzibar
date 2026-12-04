@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   PRODUCT_CATEGORY_ROUTES,
   SUGGESTED_CATEGORY_NAMES,
+  categoryRouteDescription,
   normalizeCategoryName,
+  planCategoryRouteSeeding,
   planCategoryShelfPlacement,
   resolveCategoryRoute,
   resolveCategoryRouteAsset,
@@ -392,5 +394,58 @@ describe("Product category routing — automatic shelf placement", () => {
     expect(plan.shelfCode).toBe("SH-GRO-02");
     expect(plan.positionId).toBe("gro-2-pos-1");
     expect(plan.isFallbackShelf).toBe(true);
+  });
+});
+
+describe("Product category routing — seeding shelf-aligned categories", () => {
+  it("plans all 18 routes when no categories exist", () => {
+    const plan = planCategoryRouteSeeding([]);
+    expect(plan.covered).toHaveLength(0);
+    expect(plan.missing).toHaveLength(18);
+    expect(plan.missing.map((route) => route.category)).toEqual([
+      ...SUGGESTED_CATEGORY_NAMES,
+    ]);
+  });
+
+  it("treats canonical names, aliases, and case variants as existing", () => {
+    const plan = planCategoryRouteSeeding([
+      "Bakery",
+      "Soft Drinks",
+      "oils, sauces & spreads",
+      "FRESH FRUITS",
+    ]);
+    expect(plan.covered.map((route) => route.category).sort()).toEqual(
+      [
+        "Bakery",
+        "Fresh Fruits",
+        "Oils, Sauces & Spreads",
+        "Soft Drinks & Juices",
+      ].sort(),
+    );
+    expect(plan.missing).toHaveLength(14);
+  });
+
+  it("does not let generic unmapped names cover a route", () => {
+    const plan = planCategoryRouteSeeding([
+      "Dairy",
+      "Groceries",
+      "Miscellaneous",
+    ]);
+    expect(plan.covered).toHaveLength(0);
+    expect(plan.missing).toHaveLength(18);
+  });
+
+  it("counts duplicate aliases for the same route only once", () => {
+    const plan = planCategoryRouteSeeding(["Bakery", "Bread", "Pastries"]);
+    expect(plan.covered.map((route) => route.category)).toEqual(["Bakery"]);
+    expect(plan.missing).toHaveLength(17);
+  });
+
+  it("builds a description with department label, code, and shelf code", () => {
+    const route = resolveCategoryRoute("Staples & Grains")!;
+    const description = categoryRouteDescription(route);
+    expect(description).toContain("Groceries");
+    expect(description).toContain("GRO");
+    expect(description).toContain("SH-GRO-01");
   });
 });

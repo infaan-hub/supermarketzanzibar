@@ -605,6 +605,52 @@ export function resolveCategoryRoute(
   return ROUTE_BY_NORMALIZED_NAME.get(key) ?? null;
 }
 
+export interface CategoryRouteSeedingPlan {
+  /** Routes that have no matching category yet, in catalogue order. */
+  missing: ProductCategoryRoute[];
+  /** Routes already covered by a canonical name or an alias. */
+  covered: ProductCategoryRoute[];
+}
+
+/**
+ * Compare the existing category names against the 18 shelf-aligned routes.
+ *
+ * A route counts as covered when any existing category resolves to it, so a
+ * pre-existing alias such as "Bakery & Bread" prevents a duplicate "Bakery"
+ * row. Unmapped generic names (for example "Dairy") never cover a route.
+ */
+export function planCategoryRouteSeeding(
+  existingCategoryNames: readonly string[],
+): CategoryRouteSeedingPlan {
+  const coveredNames = new Set<string>();
+  for (const name of existingCategoryNames) {
+    const route = resolveCategoryRoute(name);
+    if (route) coveredNames.add(route.category);
+  }
+
+  const missing: ProductCategoryRoute[] = [];
+  const covered: ProductCategoryRoute[] = [];
+  for (const route of PRODUCT_CATEGORY_ROUTES) {
+    if (coveredNames.has(route.category)) {
+      covered.push(route);
+    } else {
+      missing.push(route);
+    }
+  }
+
+  return { missing, covered };
+}
+
+/** Description stored on auto-created shelf-aligned categories. */
+export function categoryRouteDescription(
+  route: ProductCategoryRoute,
+): string {
+  const departmentLabel =
+    getAssetEntry(route.defaultAssetKey)?.departmentLabel ??
+    route.departmentCode;
+  return `Shelf-aligned category for ${departmentLabel} (${route.departmentCode}) · auto-routed to ${route.shelfCode}.`;
+}
+
 export interface CategoryRouteAssetResolution {
   /** The matched route, or `null` when the category is unmapped. */
   route: ProductCategoryRoute | null;

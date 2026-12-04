@@ -223,6 +223,13 @@ export interface CategoriesResponse {
   pagination: Pagination;
 }
 
+export interface SeedCategoryRoutesResponse {
+  total: number;
+  created: string[];
+  createdCount: number;
+  alreadyExisted: number;
+}
+
 // ---- Customers -------------------------------------------------------------
 
 export interface Customer {

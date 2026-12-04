@@ -28,6 +28,7 @@ import type {
   ReportsResponse,
   SaleDetail,
   SalesResponse,
+  SeedCategoryRoutesResponse,
   StockAdjustmentRequest,
   StockAdjustmentResponse,
   StockMovementsResponse,
@@ -456,6 +457,12 @@ export async function updateCategory(
 export async function deleteCategory(id: string): Promise<{ detail: string }> {
   return request<{ detail: string }>(`/api/categories/${encodeURIComponent(id)}`, {
     method: "DELETE",
+  });
+}
+
+export async function seedCategoryRoutes(): Promise<SeedCategoryRoutesResponse> {
+  return request<SeedCategoryRoutesResponse>("/api/categories/seed-routes", {
+    method: "POST",
   });
 }
 
