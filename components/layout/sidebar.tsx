@@ -34,7 +34,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Overview", icon: <LayoutIcon />, exact: true },
       { href: "/digital-twin", label: "3D Digital Twin", icon: <CubeIcon /> },
-      { href: "/reports", label: "Reports & Z-Report", icon: <ChartIcon /> },
     ],
   },
   {
@@ -412,14 +411,6 @@ function LayoutIcon() {
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <line x1="3" y1="9" x2="21" y2="9" />
       <line x1="9" y1="21" x2="9" y2="9" />
-    </svg>
-  );
-}
-function ChartIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 3v18h18" />
-      <path d="m19 9-5 5-4-4-3 3" />
     </svg>
   );
 }

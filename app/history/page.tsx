@@ -135,43 +135,6 @@ export default function CustomerPurchaseHistoryPage() {
         }
       />
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Unique Products Bought</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-white tabular-nums">
-            {data?.summary.uniqueProductsBought ?? 0}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">Distinct store items</p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Total Units Bought</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-[#4CAF50] tabular-nums">
-            {data?.summary.totalItemsBought ?? 0}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">
-            Across {data?.summary.totalOrders ?? 0} orders
-          </p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Total Spent</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-white tabular-nums">
-            {formatMoney(data?.summary.totalSpent ?? 0)}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">Lifetime purchases</p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Loyalty Points</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-[#4CAF50] tabular-nums">
-            {data?.customer.loyaltyPoints ?? 0} pts
-          </p>
-          <p className="mt-1 text-[11px] text-muted">Earned on every order</p>
-        </div>
-      </div>
-
       {/* Controls: Search, Sort, View Toggle */}
       <div className="flex flex-col gap-3 rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:max-w-sm">

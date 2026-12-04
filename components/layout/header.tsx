@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
@@ -14,38 +13,6 @@ import {
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
 
-function pageLabelForPath(pathname: string): string {
-  const clean = pathname.replace(/^\/(?:admin|manager|market)(?=\/|$)/, "") || "/";
-  if (clean === "/" || clean === "/dashboard") return "Dashboard";
-  if (clean.startsWith("/orders")) return "My Orders";
-  if (clean.startsWith("/history")) return "Purchase History";
-  if (clean.startsWith("/3d-store") || clean.startsWith("/store-3d")) return "3D Store";
-  if (clean.startsWith("/digital-twin")) return "3D Digital Twin";
-  if (clean.startsWith("/pos")) return "Point of Sale";
-  if (clean.startsWith("/shopping-cart")) return "Shopping Cart";
-  if (clean.startsWith("/sales")) return "Sales Orders";
-  if (clean.startsWith("/receipt")) return "Receipts";
-  if (clean.startsWith("/payments")) return "Payments";
-  if (clean.startsWith("/departments")) return "Departments";
-  if (clean.startsWith("/shelves")) return "Shelves & Locations";
-  if (clean.startsWith("/warehouse")) return "Warehouse";
-  if (clean.startsWith("/products")) return "Products";
-  if (clean.startsWith("/categories")) return "Categories";
-  if (clean.startsWith("/stock/movements")) return "Stock Movements";
-  if (clean.startsWith("/stock")) return "Inventory & Batches";
-  if (clean.startsWith("/purchase-orders")) return "Purchase Orders";
-  if (clean.startsWith("/goods-received")) return "Goods Received";
-  if (clean.startsWith("/barcodes")) return "Print Labels";
-  if (clean.startsWith("/reports")) return "Reports";
-  if (clean.startsWith("/customers")) return "Customers";
-  if (clean.startsWith("/suppliers")) return "Suppliers";
-  if (clean.startsWith("/supplier")) return "Supplier Portal";
-  if (clean.startsWith("/users")) return "Users & Permissions";
-  if (clean.startsWith("/settings")) return "Settings";
-  if (clean.startsWith("/profile")) return "My Profile";
-  return "Workspace";
-}
-
 export function Header({
   title,
   sidebarOpen,
@@ -55,7 +22,6 @@ export function Header({
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
 }) {
-  const pathname = usePathname();
   const { user } = useAuth();
   const { settings } = useStoreSettings();
   const [cartCount, setCartCount] = useState(0);
@@ -75,7 +41,6 @@ export function Header({
   const initials = (user?.full_name || user?.username || "SZ")
     .slice(0, 2)
     .toUpperCase();
-  const activeSection = pageLabelForPath(pathname);
 
   return (
     <header className="app-header sticky top-0 z-30 shrink-0 border-b border-white/[0.06] bg-[#1c1c1e]/95 backdrop-blur-md print:hidden">
@@ -104,8 +69,7 @@ export function Header({
             <span className="truncate">
               <strong className="font-semibold text-white">
                 {displayStore}
-              </strong>{" "}
-              · {activeSection} — Search products, categories, or shelves…
+              </strong>
             </span>
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#48484f] text-white">
               <SearchIcon />

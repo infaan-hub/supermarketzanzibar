@@ -54,7 +54,7 @@ export function StorefrontHeader({
             </div>
           </Link>
 
-          <nav className="flex items-center gap-1.5" aria-label="Marketplace">
+          <nav className="hidden items-center gap-1.5 sm:flex" aria-label="Marketplace">
             <Link
               href={isAuthenticated && isCustomerRole(user?.role) ? "/dashboard" : "/"}
               className={cn(
@@ -866,13 +866,6 @@ export function MarketplaceStorefrontContent({
                 <h1 className="font-display text-xl font-bold text-white">
                   Welcome back, {user.full_name || user.username}
                 </h1>
-                <p className="mt-0.5 text-xs text-muted">
-                  <span className="font-semibold text-[#4CAF50]">
-                    Marketplace Customer Dashboard ·{" "}
-                  </span>
-                  Shop products, walk the 3D Store, track your orders, and review
-                  your purchase history.
-                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href="/3d-store">
@@ -890,35 +883,6 @@ export function MarketplaceStorefrontContent({
                 </Link>
               </div>
             </div>
-
-            {customerData && (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl bg-[#1c1c1e] px-3.5 py-2.5">
-                  <span className="block text-[10px] text-muted">Total Orders</span>
-                  <span className="font-display text-base font-bold text-white tabular-nums">
-                    {customerData.summary.totalOrders}
-                  </span>
-                </div>
-                <div className="rounded-2xl bg-[#1c1c1e] px-3.5 py-2.5">
-                  <span className="block text-[10px] text-muted">Products Bought</span>
-                  <span className="font-display text-base font-bold text-[#4CAF50] tabular-nums">
-                    {customerData.summary.totalItemsBought}
-                  </span>
-                </div>
-                <div className="rounded-2xl bg-[#1c1c1e] px-3.5 py-2.5">
-                  <span className="block text-[10px] text-muted">Total Spent</span>
-                  <span className="font-display text-base font-bold text-white tabular-nums">
-                    {formatMoney(customerData.summary.totalSpent)}
-                  </span>
-                </div>
-                <div className="rounded-2xl bg-[#1c1c1e] px-3.5 py-2.5">
-                  <span className="block text-[10px] text-muted">Loyalty Points</span>
-                  <span className="font-display text-base font-bold text-[#4CAF50] tabular-nums">
-                    {customerData.customer.loyaltyPoints} pts
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
         )}
 

@@ -141,49 +141,6 @@ export default function CustomerOrdersPage() {
         }
       />
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Total Orders</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-white tabular-nums">
-            {data?.summary.totalOrders ?? 0}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">
-            {data?.summary.totalItemsBought ?? 0} total units ordered
-          </p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Completed</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-[#4CAF50] tabular-nums">
-            {data?.summary.completedOrders ?? 0}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">
-            Confirmed &amp; fulfilled
-          </p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Pending</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-white tabular-nums">
-            {data?.summary.pendingOrders ?? 0}
-          </p>
-          <p className="mt-1 text-[11px] text-muted">
-            Awaiting completion
-          </p>
-        </div>
-
-        <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-          <p className="text-xs font-medium text-muted">Total Spent</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold text-white tabular-nums">
-            {formatMoney(data?.summary.totalSpent ?? 0)}
-          </p>
-          <p className="mt-1 text-[11px] text-[#4CAF50]">
-            {data?.customer.loyaltyPoints ?? 0} loyalty pts earned
-          </p>
-        </div>
-      </div>
-
       {/* Filter Pills + Search Bar */}
       <div className="flex flex-col gap-3 rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">

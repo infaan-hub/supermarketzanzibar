@@ -354,40 +354,51 @@ export async function getDashboardOverview(
     expiringSoonCount: 0,
     expiredCount: 0,
     pendingPurchaseOrdersCount: 0,
+    activeBatchesCount: 0,
+    totalPurchaseOrdersCount: 0,
     warehouseUnitsTotal: 0,
     departmentPerformance: [],
   };
 
   try {
     const soon = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-    const [expiringSoonCount, expiredCount, pendingPoCount, whSum, deptRows] =
-      await Promise.all([
-        prisma.inventoryBatch.count({
-          where: { quantity: { gt: 0 }, expiryDate: { gte: now, lte: soon } },
-        }),
-        prisma.inventoryBatch.count({
-          where: {
-            quantity: { gt: 0 },
-            OR: [{ status: "expired" }, { expiryDate: { lt: now } }],
-          },
-        }),
-        prisma.purchaseOrder.count({
-          where: { status: { in: ["draft", "ordered", "partially_received"] } },
-        }),
-        prisma.inventory.aggregate({ _sum: { quantityOnHand: true } }),
-        prisma.department.findMany({
-          include: {
-            shelves: {
-              include: {
-                positions: {
-                  select: { productId: true, quantity: true, reorderLevel: true },
-                },
+    const [
+      expiringSoonCount,
+      expiredCount,
+      pendingPoCount,
+      totalPoCount,
+      activeBatchCount,
+      whSum,
+      deptRows,
+    ] = await Promise.all([
+      prisma.inventoryBatch.count({
+        where: { quantity: { gt: 0 }, expiryDate: { gte: now, lte: soon } },
+      }),
+      prisma.inventoryBatch.count({
+        where: {
+          quantity: { gt: 0 },
+          OR: [{ status: "expired" }, { expiryDate: { lt: now } }],
+        },
+      }),
+      prisma.purchaseOrder.count({
+        where: { status: { in: ["draft", "ordered", "partially_received"] } },
+      }),
+      prisma.purchaseOrder.count(),
+      prisma.inventoryBatch.count({ where: { quantity: { gt: 0 } } }),
+      prisma.inventory.aggregate({ _sum: { quantityOnHand: true } }),
+      prisma.department.findMany({
+        include: {
+          shelves: {
+            include: {
+              positions: {
+                select: { productId: true, quantity: true, reorderLevel: true },
               },
             },
           },
-          orderBy: { code: "asc" },
-        }),
-      ]);
+        },
+        orderBy: { code: "asc" },
+      }),
+    ]);
 
     const departmentPerformance: DashboardDepartmentSummary[] = deptRows.map(
       (dept) => {
@@ -412,6 +423,8 @@ export async function getDashboardOverview(
       expiringSoonCount,
       expiredCount,
       pendingPurchaseOrdersCount: pendingPoCount,
+      activeBatchesCount: activeBatchCount,
+      totalPurchaseOrdersCount: totalPoCount,
       warehouseUnitsTotal: whSum._sum.quantityOnHand ?? 0,
       departmentPerformance,
     };

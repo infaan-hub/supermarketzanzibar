@@ -68,7 +68,10 @@ export function DashboardPageView() {
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
         <MetricStrip data={data} />
 
-        <DigitalTwinOperations operations={data.operations} />
+        <DigitalTwinOperations
+          operations={data.operations}
+          inventory={data.inventory}
+        />
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <SalesChart trend={data.trend} range={data.range} />

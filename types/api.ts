@@ -726,6 +726,10 @@ export interface DashboardOverview {
     expiringSoonCount: number;
     expiredCount: number;
     pendingPurchaseOrdersCount: number;
+    /** Batches with quantity on hand (the denominator for expiry gauges). */
+    activeBatchesCount?: number;
+    /** All purchase orders, used for the open-order share gauge. */
+    totalPurchaseOrdersCount?: number;
     warehouseUnitsTotal: number;
     departmentPerformance: DashboardDepartmentSummary[];
   };
