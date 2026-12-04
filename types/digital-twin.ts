@@ -228,7 +228,8 @@ export interface RealtimeInventoryEvent {
     | "stock_transferred"
     | "goods_received"
     | "shelf_updated"
-    | "twin_initialized";
+    | "twin_initialized"
+    | "product_deleted";
   timestamp: string;
   productId?: string;
   shelfId?: string;

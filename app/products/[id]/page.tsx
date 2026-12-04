@@ -66,7 +66,7 @@ export default function ProductDetailPage({
   const router = useRouter();
   const { user } = useAuth();
   const canEdit = isProductRole(user?.role);
-  const canArchive = isProductRole(user?.role);
+  const canDelete = isProductRole(user?.role);
   const canAdjustStock = isInventoryRole(user?.role);
   const productsHref = portalHref(user?.role, "/products");
 
@@ -329,17 +329,29 @@ export default function ProductDetailPage({
     }
   };
 
-  const handleArchive = async () => {
-    if (!product || !canArchive) return;
-    if (!window.confirm(`Archive "${product.name}"? It will be hidden from POS.`)) {
+  const handleDelete = async () => {
+    if (!product || !canDelete) return;
+    if (!window.confirm(`Delete "${product.name}"? It will be hidden from POS.`)) {
       return;
     }
     try {
       await archiveProduct(product.id);
+      // Mirror the deletion into the POS product log so the live POS shows the
+      // product as deleted for the current cashier session.
+      window.dispatchEvent(
+        new CustomEvent("sz:pos-product-deleted", {
+          detail: {
+            productId: product.id,
+            productName: product.name,
+            barcode: product.barcode,
+            price: Number(product.price),
+          },
+        }),
+      );
       router.push(productsHref);
     } catch (err) {
       setSaveError(
-        err instanceof Error ? err.message : "Unable to archive product.",
+        err instanceof Error ? err.message : "Unable to delete product.",
       );
     }
   };
@@ -1001,13 +1013,13 @@ export default function ProductDetailPage({
                   <Button type="submit" isLoading={saving}>
                     Save Changes
                   </Button>
-                  {canArchive && product.isActive && (
+                  {canDelete && product.isActive && (
                     <Button
                       type="button"
                       variant="danger"
-                      onClick={() => void handleArchive()}
+                      onClick={() => void handleDelete()}
                     >
-                      Archive Product
+                      Delete Product
                     </Button>
                   )}
                 </div>

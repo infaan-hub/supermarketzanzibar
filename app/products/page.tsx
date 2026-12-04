@@ -21,7 +21,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
-import { useSuppliers } from "@/hooks/useSuppliers";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   createProduct,
@@ -75,7 +74,6 @@ export default function ProductsPage() {
   const [newCostPrice, setNewCostPrice] = useState("");
   const [newQuantity, setNewQuantity] = useState("0");
   const [newCategoryId, setNewCategoryId] = useState("");
-  const [newSupplierId, setNewSupplierId] = useState("");
   const [newBarcode, setNewBarcode] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newAssetKey, setNewAssetKey] = useState("");
@@ -104,7 +102,6 @@ export default function ProductsPage() {
     loading: catsLoading,
     error: catsError,
   } = useCategories();
-  const { data: suppliersData } = useSuppliers();
   const { data, loading, error, refresh } = useProducts({
     categoryId: categoryId || undefined,
     take: 200,
@@ -131,10 +128,6 @@ export default function ProductsPage() {
   const categories = useMemo(
     () => categoriesData?.categories ?? [],
     [categoriesData],
-  );
-  const suppliers = useMemo(
-    () => suppliersData?.suppliers ?? [],
-    [suppliersData],
   );
   const allProducts = useMemo(() => data?.products ?? [], [data]);
 
@@ -325,7 +318,6 @@ export default function ProductsPage() {
         costPrice: newCostPrice.trim() || undefined,
         quantity: Math.max(0, Number.parseInt(newQuantity || "0", 10) || 0),
         categoryId: newCategoryId || null,
-        supplierId: newSupplierId || null,
         sourceBarcode: newBarcode.trim() || undefined,
         description: newDescription.trim() || undefined,
         assetKey: effectiveAssetKey || null,
@@ -361,7 +353,6 @@ export default function ProductsPage() {
       setNewCostPrice("");
       setNewQuantity("0");
       setNewCategoryId("");
-      setNewSupplierId("");
       setNewBarcode("");
       setNewDescription("");
       setNewAssetKey("");
@@ -570,18 +561,6 @@ export default function ProductsPage() {
                           </option>
                         );
                       })}
-                    </Select>
-                    <Select
-                      value={newSupplierId}
-                      onChange={(e) => setNewSupplierId(e.target.value)}
-                      aria-label="Product supplier"
-                    >
-                      <option value="">No supplier</option>
-                      {suppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.companyName}
-                        </option>
-                      ))}
                     </Select>
                     <Input
                       placeholder="Scanned barcode (optional)"

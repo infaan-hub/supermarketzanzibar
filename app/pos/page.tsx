@@ -973,11 +973,15 @@ export default function PosPage() {
                                 ? "Barcode Scanned"
                                 : entry.source === "checkout"
                                   ? "POS Sale Completed"
-                                  : "Added to POS Cart"}
+                                  : entry.source === "product_deleted"
+                                    ? "Product Deleted"
+                                    : "Added to POS Cart"}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-mono font-bold text-white tabular-nums">
-                            +{entry.quantity}
+                            {entry.source === "product_deleted"
+                              ? `-${entry.quantity}`
+                              : `+${entry.quantity}`}
                           </TableCell>
                           <TableCell className="text-right font-semibold text-white tabular-nums">
                             {formatMoney(entry.price)}

@@ -71,7 +71,7 @@ export interface PosProductLogEntry {
   barcode: string | null;
   price: number;
   quantity: number;
-  source: "card_tap" | "barcode_scan" | "pickup_qr" | "checkout";
+  source: "card_tap" | "barcode_scan" | "pickup_qr" | "checkout" | "product_deleted";
   timestamp: string;
 }
 
@@ -175,6 +175,33 @@ export function usePosCart() {
   );
 
   const scanInputRef = useRef<HTMLInputElement>(null);
+
+  // Record product deletions into the live POS log (source: product_deleted) so
+  // managers deleting a product from product management also see it in the POS Log.
+  useEffect(() => {
+    const handleProductDeleted = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{
+          productId?: string;
+          productName?: string;
+          barcode?: string | null;
+          price?: number;
+        }>
+      ).detail;
+      if (!detail?.productId) return;
+      appendPosLog({
+        productId: detail.productId,
+        productName: detail.productName ?? "Deleted Product",
+        barcode: detail.barcode ?? null,
+        price: Number(detail.price ?? 0),
+        quantity: 1,
+        source: "product_deleted",
+      });
+    };
+    window.addEventListener("sz:pos-product-deleted", handleProductDeleted);
+    return () =>
+      window.removeEventListener("sz:pos-product-deleted", handleProductDeleted);
+  }, [appendPosLog]);
 
   useEffect(() => {
     try {

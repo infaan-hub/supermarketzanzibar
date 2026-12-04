@@ -1,6 +1,6 @@
 // GET    /api/products/[id] - Product detail including barcodes & recent movements.
 // PATCH  /api/products/[id] - Update product details (marketmaster/manager/admin).
-// DELETE /api/products/[id] - Archive (deactivate) product (marketmaster/manager/admin).
+// DELETE /api/products/[id] - Delete (archive) product (marketmaster/manager/admin).
 
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -447,11 +447,21 @@ export async function DELETE(
   if (!productId) return badRequest("Invalid product ID.");
 
   try {
-    await prisma.product.update({
+    const deletedProduct = await prisma.product.update({
       where: { id: productId },
       data: { isActive: false },
+      select: { id: true, name: true, barcode: true, price: true },
     });
-    return json({ detail: "Product archived." });
+
+    publishInventoryEvent({
+      type: "product_deleted",
+      productId: deletedProduct.id.toString(),
+      quantity: 0,
+      delta: 0,
+      summary: `Product ${deletedProduct.name} deleted`,
+    });
+
+    return json({ detail: "Product deleted." });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -459,7 +469,7 @@ export async function DELETE(
     ) {
       return notFound("Product not found.");
     }
-    console.error("Archive product failed:", error);
-    return serverError("Unable to archive product.");
+    console.error("Delete product failed:", error);
+    return serverError("Unable to delete product.");
   }
 }
