@@ -41,7 +41,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/pos", label: "Point of Sale", icon: <PosIcon />, badge: "cart" },
       { href: "/sales", label: "Sales", icon: <ReceiptIcon /> },
-      { href: "/payments", label: "Payments", icon: <WalletIcon /> },
     ],
   },
   {
@@ -428,14 +427,6 @@ function ReceiptIcon() {
     <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
       <path d="M8 7h8M8 11h8M8 15h5" />
-    </svg>
-  );
-}
-function WalletIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect width="20" height="14" x="2" y="5" rx="2" />
-      <line x1="2" y1="10" x2="22" y2="10" />
     </svg>
   );
 }

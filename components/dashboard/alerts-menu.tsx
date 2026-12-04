@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { canAccessPath, portalHref } from "@/lib/auth/roles";
+import {
+  canAccessPath,
+  isManagerOnlyRole,
+  portalHref,
+} from "@/lib/auth/roles";
 import {
   formatCount,
   formatMoneyAdaptive,
@@ -144,7 +148,10 @@ export function AlertsMenu({
 
                 {pendingCount > 0 ? (
                   <Link
-                    href={portalHref(user?.role, "/payments")}
+                    href={portalHref(
+                      user?.role,
+                      isManagerOnlyRole(user?.role) ? "/sales" : "/payments",
+                    )}
                     className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface-subtle"
                     onClick={() => setOpen(false)}
                   >
