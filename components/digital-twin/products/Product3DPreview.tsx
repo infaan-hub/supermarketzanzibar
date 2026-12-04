@@ -42,6 +42,8 @@ export interface Product3DPreviewProps {
   imageUrl?: string | null;
   /** Explicit 3D shape assetKey from ASSET_MANIFEST (empty/null = auto-detect from name & category). */
   assetKey?: string | null;
+  /** True when `assetKey` came from automatic category routing rather than a manual choice. */
+  assetKeyIsAuto?: boolean;
   /** Optional badge notice when previewing an unuploaded local image or unsaved changes. */
   pendingUploadLabel?: string | null;
   /** Compact height variant for inline cards vs taller studio stage. */
@@ -289,6 +291,7 @@ export function Product3DPreview({
   description = "",
   imageUrl = null,
   assetKey = null,
+  assetKeyIsAuto = false,
   pendingUploadLabel = null,
   heightClassName = "h-[300px]",
 }: Product3DPreviewProps) {
@@ -308,7 +311,7 @@ export function Product3DPreview({
       ? explicitEntry
       : autoResolved;
   const isExplicit = Boolean(
-    explicitEntry && explicitEntry.category === "product",
+    explicitEntry && explicitEntry.category === "product" && !assetKeyIsAuto,
   );
 
   const numericPrice = Number(price);
