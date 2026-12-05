@@ -89,6 +89,7 @@ type ProductListRecord = {
   updatedAt: Date;
   category: { id: bigint; name: string } | null;
   supplier: { id: bigint; companyName: string } | null;
+  supermarketId?: bigint | null;
   modelAsset?: { assetKey: string; version: string } | null;
   shelfPositions?: ShelfPositionWithHierarchy[];
 };
@@ -120,6 +121,9 @@ function serializeProduct(product: ProductListRecord) {
           companyName: product.supplier.companyName,
         }
       : null,
+    supermarketId: product.supermarketId
+      ? product.supermarketId.toString()
+      : null,
     image_available: Boolean(
       product.imageName || product.imageContentType || product.imageData,
     ),
@@ -141,6 +145,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search")?.trim();
     const categoryId = searchParams.get("categoryId")?.trim();
     const supplierId = searchParams.get("supplierId")?.trim();
+    const supermarketId = searchParams.get("supermarketId")?.trim();
     const lowStock = searchParams.get("lowStock") === "true";
     const includeInactive = searchParams.get("includeInactive") === "true";
     const take = searchParams.get("take");
@@ -153,6 +158,18 @@ export async function GET(request: NextRequest) {
     }
     if (supplierId && /^\d+$/.test(supplierId)) {
       where.supplierId = BigInt(supplierId);
+    }
+    // Supermarket scope: products assigned to that supermarket plus the
+    // shared (unassigned) catalogue.
+    if (supermarketId && /^\d+$/.test(supermarketId)) {
+      where.AND = [
+        {
+          OR: [
+            { supermarketId: BigInt(supermarketId) },
+            { supermarketId: null },
+          ],
+        },
+      ];
     }
     if (lowStock) {
       where.quantity = { lte: LOW_STOCK_THRESHOLD };
@@ -188,6 +205,7 @@ export async function GET(request: NextRequest) {
             updatedAt: true,
             category: { select: { id: true, name: true } },
             supplier: { select: { id: true, companyName: true } },
+            supermarketId: true,
             modelAsset: { select: { assetKey: true, version: true } },
             shelfPositions: {
               include: {
@@ -225,6 +243,7 @@ export async function GET(request: NextRequest) {
               updatedAt: true,
               category: { select: { id: true, name: true } },
               supplier: { select: { id: true, companyName: true } },
+              supermarketId: true,
             },
             orderBy: { name: "asc" },
             take: takeNum,
@@ -351,6 +370,30 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  let supermarketId: bigint | null = null;
+  if (
+    input.supermarketId !== undefined &&
+    input.supermarketId !== null &&
+    input.supermarketId !== ""
+  ) {
+    try {
+      supermarketId = BigInt(String(input.supermarketId));
+    } catch {
+      return validation("supermarketId", "Supermarket must be a numeric id.");
+    }
+    if (supermarketId <= 0n) {
+      return validation("supermarketId", "Supermarket must be a numeric id.");
+    }
+  } else {
+    // Default to the creator's own supermarket (managers/marketmasters);
+    // admins without a supermarket leave the product in the shared catalogue.
+    const creator = await prisma.user.findUnique({
+      where: { id: guard.user.id },
+      select: { supermarketId: true },
+    });
+    supermarketId = creator?.supermarketId ?? null;
+  }
+
   const description =
     typeof input.description === "string" ? input.description.trim() : "";
   if (description.length > 5000) {
@@ -389,6 +432,15 @@ export async function POST(request: NextRequest) {
         select: { id: true },
       });
       if (!supplier) return validation("supplierId", "Supplier not found.");
+    }
+
+    if (supermarketId !== null) {
+      const supermarket = await prisma.supermarket.findUnique({
+        where: { id: supermarketId },
+        select: { id: true },
+      });
+      if (!supermarket)
+        return validation("supermarketId", "Supermarket not found.");
     }
 
     if (sourceBarcode) {
@@ -433,6 +485,7 @@ export async function POST(request: NextRequest) {
           slug,
           categoryId,
           supplierId,
+          supermarketId,
           modelAssetId,
           price,
           costPrice,

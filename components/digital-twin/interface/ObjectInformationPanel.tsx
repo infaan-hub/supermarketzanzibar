@@ -145,26 +145,29 @@ export function ObjectInformationPanel({
             >
               Open POS
             </Link>
-            <Link
-              href={href("/warehouse")}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
-            >
-              Warehouse
-            </Link>
-            <Link
-              href={href("/shelves")}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
-            >
-              Shelves
-            </Link>
-            {normalizeRole(user?.role) !== "manager" && (
-              <Link
-                href={href("/purchase-orders")}
-                className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
-              >
-                Purchase orders
-              </Link>
-            )}
+            {normalizeRole(user?.role) !== "manager" &&
+              normalizeRole(user?.role) !== "admin" && (
+                <>
+                  <Link
+                    href={href("/warehouse")}
+                    className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
+                  >
+                    Warehouse
+                  </Link>
+                  <Link
+                    href={href("/shelves")}
+                    className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
+                  >
+                    Shelves
+                  </Link>
+                  <Link
+                    href={href("/purchase-orders")}
+                    className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
+                  >
+                    Purchase orders
+                  </Link>
+                </>
+              )}
           </div>
         </div>
       </div>

@@ -102,6 +102,7 @@ export interface Product {
   isActive?: boolean;
   category: ProductCategory | null;
   supplier: ProductSupplier | null;
+  supermarketId?: string | null;
   image_available: boolean;
   /** Explicit or auto-resolved 3D product shape key from ASSET_MANIFEST. */
   assetKey?: string | null;
@@ -143,6 +144,7 @@ export interface CreateProductRequest {
   quantity?: number;
   categoryId?: string | null;
   supplierId?: string | null;
+  supermarketId?: string | null;
   description?: string;
   /** Optional explicit 3D product shape key (empty/null = auto-detect). */
   assetKey?: string | null;
@@ -1145,6 +1147,7 @@ export interface ListOptions {
   search?: string;
   categoryId?: string;
   supplierId?: string;
+  supermarketId?: string;
   status?: string;
   method?: string;
   type?: string;

@@ -9,6 +9,8 @@ import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard/dashboard-error";
 import { DashboardNotice } from "@/components/dashboard/dashboard-notice";
 import { MetricStrip } from "@/components/dashboard/metric-strip";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { PaymentMethods } from "@/components/dashboard/payment-methods";
 import { LowStockTable } from "@/components/dashboard/low-stock";
@@ -27,8 +29,13 @@ export function DashboardPageView({
   const hideOpsSections = variant === "manager" || variant === "admin";
   const [range, setRange] = useState<DashboardRange>("today");
   const { user } = useAuth();
+  const { supermarketId: adminScopeId } = useSupermarketScope();
+  const scopedSupermarketId =
+    variant === "admin" && adminScopeId !== "all"
+      ? adminScopeId
+      : undefined;
   const { data, loading, refreshing, error, lastUpdated, refresh } =
-    useDashboard(range);
+    useDashboard(range, scopedSupermarketId);
 
   const userName =
     user?.full_name?.trim().split(/\s+/)[0] ||
@@ -72,6 +79,8 @@ export function DashboardPageView({
       ) : null}
 
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
+        <SupermarketScopeSelect />
+
         <MetricStrip data={data} />
 
         {!hideOpsSections && (

@@ -73,6 +73,8 @@ model Supermarket {
 
   users User[]
 
+  products Product[]
+
   @@map("supermarketzanzibar_supermarket")
 }
 
@@ -129,6 +131,7 @@ model Product {
   modelAssetId     String?  @map("model_asset_id")
   categoryId       BigInt?  @map("category_id")
   supplierId       BigInt?  @map("supplier_id")
+  supermarketId    BigInt?  @map("supermarket_id")
   price            Decimal  @db.Decimal(10, 2)
   costPrice        Decimal  @map("cost_price") @db.Decimal(10, 2)
   quantity         Int      @default(0)
@@ -143,6 +146,7 @@ model Product {
 
   category           Category?           @relation(fields: [categoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   supplier           Supplier?           @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supermarket        Supermarket?        @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   modelAsset         ThreeDAsset?        @relation(fields: [modelAssetId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   saleItems          SaleItem[]
   stockMovements     StockMovement[]

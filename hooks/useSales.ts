@@ -8,12 +8,14 @@ export function useSales({
   search,
   status,
   method,
+  supermarketId,
   page = 1,
   take = 50,
 }: {
   search?: string;
   status?: string;
   method?: string;
+  supermarketId?: string;
   page?: number;
   take?: number;
 } = {}) {
@@ -28,7 +30,14 @@ export function useSales({
       try {
         setLoading(true);
         setError(null);
-        const d = await fetchSales({ search, status, method, page, take });
+        const d = await fetchSales({
+          search,
+          status,
+          method,
+          supermarketId,
+          page,
+          take,
+        });
         if (!cancelled) setData(d);
       } catch (err) {
         if (!cancelled)
@@ -40,7 +49,7 @@ export function useSales({
     return () => {
       cancelled = true;
     };
-  }, [search, status, method, page, take, tick]);
+  }, [search, status, method, supermarketId, page, take, tick]);
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
   return { data, loading, error, refresh };

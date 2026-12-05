@@ -236,6 +236,8 @@ function queryString(options?: ListOptions): string {
   if (options?.search) params.set("search", options.search);
   if (options?.categoryId) params.set("categoryId", options.categoryId);
   if (options?.supplierId) params.set("supplierId", options.supplierId);
+  if (options?.supermarketId)
+    params.set("supermarketId", options.supermarketId);
   if (options?.status) params.set("status", options.status);
   if (options?.method) params.set("method", options.method);
   if (options?.type) params.set("type", options.type);
@@ -413,8 +415,13 @@ export async function lookupBarcode(
   );
 }
 
-export async function fetchAllBarcodes(): Promise<AllBarcodesResponse> {
-  return request<AllBarcodesResponse>("/api/barcodes");
+export async function fetchAllBarcodes(
+  supermarketId?: string,
+): Promise<AllBarcodesResponse> {
+  const query = supermarketId
+    ? `?supermarketId=${encodeURIComponent(supermarketId)}`
+    : "";
+  return request<AllBarcodesResponse>(`/api/barcodes${query}`);
 }
 
 export async function deleteProductBarcodeLabel(
@@ -852,9 +859,13 @@ export async function updatePaymentStatus(
 
 export async function fetchDashboard(
   range: DashboardRange,
+  supermarketId?: string,
 ): Promise<DashboardOverview> {
+  const scope = supermarketId
+    ? `&supermarketId=${encodeURIComponent(supermarketId)}`
+    : "";
   return request<DashboardOverview>(
-    `/api/dashboard/overview?range=${encodeURIComponent(range)}`,
+    `/api/dashboard/overview?range=${encodeURIComponent(range)}${scope}`,
   );
 }
 

@@ -42,11 +42,20 @@ function toNumber(
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** Confirmed revenue: a confirmed payment, or a paid sale with no payment row. */
-function revenueWhere(start: Date, end: Date): Prisma.SaleWhereInput {
+/** Confirmed revenue: a confirmed payment, or a paid sale with no payment row.
+ * When `supermarketId` is given, only sales rung up by that supermarket's
+ * staff count. */
+function revenueWhere(
+  start: Date,
+  end: Date,
+  supermarketId?: bigint,
+): Prisma.SaleWhereInput {
   return {
     createdAt: { gte: start, lt: end },
     status: { not: "cancelled" },
+    ...(supermarketId
+      ? { user: { is: { supermarketId } } }
+      : {}),
     OR: [
       { payment: { is: { status: "confirmed" } } },
       { payment: { is: null }, paymentConfirmed: true },
@@ -94,7 +103,12 @@ interface InventoryRow {
   out_of_stock: number;
 }
 
-async function inventoryTotals(): Promise<DashboardInventory> {
+async function inventoryTotals(
+  supermarketId?: bigint,
+): Promise<DashboardInventory> {
+  const scope = supermarketId
+    ? Prisma.sql`WHERE (supermarket_id = ${supermarketId} OR supermarket_id IS NULL)`
+    : Prisma.empty;
   const [row] = await prisma.$queryRaw<InventoryRow[]>`
     SELECT
       COUNT(*) FILTER (WHERE is_active)::int AS active_products,
@@ -103,6 +117,7 @@ async function inventoryTotals(): Promise<DashboardInventory> {
       COUNT(*) FILTER (WHERE is_active AND quantity <= ${LOW_STOCK_THRESHOLD})::int AS low_stock,
       COUNT(*) FILTER (WHERE is_active AND quantity <= 0)::int AS out_of_stock
     FROM supermarketzanzibar_product
+    ${scope}
   `;
 
   return {
@@ -116,10 +131,18 @@ async function inventoryTotals(): Promise<DashboardInventory> {
 
 export async function getDashboardOverview(
   rangeKey: DashboardRange,
+  supermarketId?: bigint,
 ): Promise<DashboardOverview> {
   const now = new Date();
   const period = buildDashboardPeriod(rangeKey, now);
   const buckets = buildDashboardBuckets(period);
+  // Sales scope: only sales rung up by this supermarket's staff.
+  const saleScope: Prisma.SaleWhereInput = supermarketId
+    ? { user: { is: { supermarketId } } }
+    : {};
+  const saleScopeSql = supermarketId
+    ? Prisma.sql`AND u.supermarket_id = ${supermarketId}`
+    : Prisma.empty;
 
   const [
     trendRows,
@@ -142,9 +165,11 @@ export async function getDashboardOverview(
         COALESCE(SUM(s.final_amount), 0)::text AS revenue
       FROM supermarketzanzibar_sale s
       LEFT JOIN supermarketzanzibar_payment p ON p.sale_id = s.id
+      LEFT JOIN supermarketzanzibar_customuser u ON u.id = s.user_id
       WHERE s.created_at >= ${period.start}
         AND s.created_at < ${period.end}
         AND s.status <> 'cancelled'
+        ${saleScopeSql}
         AND (
           p.status = 'confirmed'
           OR (p.id IS NULL AND s.payment_confirmed = true)
@@ -159,9 +184,11 @@ export async function getDashboardOverview(
         COALESCE(SUM(s.final_amount), 0)::text AS amount
       FROM supermarketzanzibar_sale s
       LEFT JOIN supermarketzanzibar_payment p ON p.sale_id = s.id
+      LEFT JOIN supermarketzanzibar_customuser u ON u.id = s.user_id
       WHERE s.created_at >= ${period.start}
         AND s.created_at < ${period.end}
         AND s.status <> 'cancelled'
+        ${saleScopeSql}
         AND (
           p.status = 'confirmed'
           OR (p.id IS NULL AND s.payment_confirmed = true)
@@ -170,21 +197,34 @@ export async function getDashboardOverview(
       ORDER BY orders DESC, method ASC
     `,
     revenueTotals(
-      revenueWhere(period.previousStart, period.previousEnd),
+      revenueWhere(period.previousStart, period.previousEnd, supermarketId),
     ),
     prisma.sale.aggregate({
       where: {
         status: { not: "cancelled" },
         payment: { is: { status: "pending" } },
+        ...saleScope,
       },
       _count: { _all: true },
       _sum: { finalAmount: true },
     }),
-    inventoryTotals(),
+    inventoryTotals(supermarketId),
     prisma.product.findMany({
       where: {
         isActive: true,
         quantity: { lte: LOW_STOCK_THRESHOLD },
+        ...(supermarketId
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { supermarketId },
+                    { supermarketId: null },
+                  ],
+                },
+              ],
+            }
+          : {}),
       },
       orderBy: [{ quantity: "asc" }, { name: "asc" }],
       take: LOW_STOCK_LIMIT,
@@ -198,6 +238,9 @@ export async function getDashboardOverview(
       },
     }),
     prisma.sale.findMany({
+      where: supermarketId
+        ? { user: { is: { supermarketId } } }
+        : undefined,
       orderBy: { createdAt: "desc" },
       take: RECENT_SALES_LIMIT,
       select: {
@@ -221,12 +264,15 @@ export async function getDashboardOverview(
     }),
     prisma.saleItem.groupBy({
       by: ["productId"],
-      where: { sale: revenueWhere(period.start, period.end) },
+      where: { sale: revenueWhere(period.start, period.end, supermarketId) },
       _sum: { quantity: true, total: true },
       orderBy: [{ _sum: { quantity: "desc" } }, { productId: "asc" }],
       take: TOP_SELLERS_LIMIT,
     }),
     prisma.stockMovement.findMany({
+      where: supermarketId
+        ? { performedBy: { is: { supermarketId } } }
+        : undefined,
       orderBy: { date: "desc" },
       take: STOCK_MOVEMENT_LIMIT,
       select: {

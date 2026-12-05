@@ -25,8 +25,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { fetchStockMovements } from "@/lib/api";
-import { portalHref } from "@/lib/auth/roles";
+import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { formatBusinessDateTime } from "@/lib/format";
 import type { StockMovementRow, StockMovementsResponse } from "@/types/api";
 
@@ -67,6 +69,11 @@ function StockMovementsContent() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [productId, setProductId] = useState(initialProductId);
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
+  const scopedSupermarketId =
+    isAdminRole(user?.role) && scopeSupermarketId !== "all"
+      ? scopeSupermarketId
+      : undefined;
 
   const [data, setData] = useState<StockMovementsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +89,7 @@ function StockMovementsContent() {
         productId: productId || undefined,
         start: start || undefined,
         end: end || undefined,
+        supermarketId: scopedSupermarketId,
         take: 100,
       });
       setData(res);
@@ -92,7 +100,7 @@ function StockMovementsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, type, productId, start, end]);
+  }, [search, type, productId, start, end, scopedSupermarketId]);
 
   useEffect(() => {
     void load();
@@ -108,6 +116,7 @@ function StockMovementsContent() {
         description="Chronological record of goods receipts, warehouse transfers, adjustments, and POS sales."
         actions={
           <>
+            <SupermarketScopeSelect />
             <Link href={portalHref(user?.role, "/stock")}>
               <Button size="sm" variant="secondary">
                 <ArrowLeftIcon className="h-3 w-3" />

@@ -9,12 +9,22 @@ import {
   saveStoreSettings,
   type StoreSettings,
 } from "@/lib/store-settings";
+import { useAuth } from "@/components/auth/auth-provider";
 
-export function useStoreSettings() {
+/**
+ * Store settings for the current scope. Explicit `scopeId` wins; otherwise
+ * the signed-in user's supermarket settings are used (global as fallback),
+ * and admins can pass the admin supermarket scope from the settings page.
+ */
+export function useStoreSettings(scopeId?: string | null) {
+  const { user } = useAuth();
+  const effectiveScopeId =
+    scopeId !== undefined ? scopeId : user?.supermarket_id ?? null;
+
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
 
   useEffect(() => {
-    const sync = () => setSettings(readStoreSettings());
+    const sync = () => setSettings(readStoreSettings(effectiveScopeId));
     sync();
     window.addEventListener("storage", sync);
     window.addEventListener(SETTINGS_EVENT, sync);
@@ -22,16 +32,16 @@ export function useStoreSettings() {
       window.removeEventListener("storage", sync);
       window.removeEventListener(SETTINGS_EVENT, sync);
     };
-  }, []);
+  }, [effectiveScopeId]);
 
   const update = (next: Partial<StoreSettings>) => {
-    const saved = saveStoreSettings(next);
+    const saved = saveStoreSettings(next, effectiveScopeId);
     setSettings(saved);
     return saved;
   };
 
   const reset = () => {
-    const restored = resetStoreSettings();
+    const restored = resetStoreSettings(effectiveScopeId);
     setSettings(restored);
     return restored;
   };

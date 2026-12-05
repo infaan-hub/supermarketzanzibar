@@ -37,6 +37,15 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
 const STORAGE_KEY = "sz_store_settings";
 export const SETTINGS_EVENT = "sz-settings-change";
 
+// Settings can be stored per supermarket (`sz_store_settings:<id>`) so each
+// supermarket has its own receipt branding, tax rate, and thresholds. The
+// unscoped key remains the global/shared settings.
+export function storeSettingsStorageKey(scopeId?: string | null): string {
+  return scopeId && scopeId !== "all"
+    ? `${STORAGE_KEY}:${scopeId}`
+    : STORAGE_KEY;
+}
+
 export function sanitizeStoreSettings(
   raw: Partial<StoreSettings> | null | undefined,
 ): StoreSettings {
@@ -88,10 +97,10 @@ export function sanitizeStoreSettings(
   };
 }
 
-export function readStoreSettings(): StoreSettings {
+export function readStoreSettings(scopeId?: string | null): StoreSettings {
   if (typeof window === "undefined") return DEFAULT_STORE_SETTINGS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storeSettingsStorageKey(scopeId));
     if (!raw) return DEFAULT_STORE_SETTINGS;
     return sanitizeStoreSettings(JSON.parse(raw) as Partial<StoreSettings>);
   } catch {
@@ -101,11 +110,18 @@ export function readStoreSettings(): StoreSettings {
 
 export function saveStoreSettings(
   next: Partial<StoreSettings>,
+  scopeId?: string | null,
 ): StoreSettings {
-  const merged = sanitizeStoreSettings({ ...readStoreSettings(), ...next });
+  const merged = sanitizeStoreSettings({
+    ...readStoreSettings(scopeId),
+    ...next,
+  });
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+      window.localStorage.setItem(
+        storeSettingsStorageKey(scopeId),
+        JSON.stringify(merged),
+      );
       window.dispatchEvent(new Event(SETTINGS_EVENT));
     } catch {
       // ignore storage errors
@@ -114,10 +130,10 @@ export function saveStoreSettings(
   return merged;
 }
 
-export function resetStoreSettings(): StoreSettings {
+export function resetStoreSettings(scopeId?: string | null): StoreSettings {
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(storeSettingsStorageKey(scopeId));
       window.dispatchEvent(new Event(SETTINGS_EVENT));
     } catch {
       // ignore

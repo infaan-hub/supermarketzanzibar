@@ -18,6 +18,8 @@ import { SkeletonText } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-provider";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { fetchAllBarcodes } from "@/lib/api";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { formatMoney } from "@/lib/format";
 import type { BulkBarcodeItem } from "@/types/api";
 
@@ -36,6 +38,9 @@ function safeFilename(value: string): string {
 export default function BarcodesStudioPage() {
   const { user } = useAuth();
   const isViewOnly = isAdminRole(user?.role);
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
+  const scopedSupermarketId =
+    isViewOnly && scopeSupermarketId !== "all" ? scopeSupermarketId : undefined;
   const [items, setItems] = useState<BulkBarcodeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +56,7 @@ export default function BarcodesStudioPage() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetchAllBarcodes();
+        const res = await fetchAllBarcodes(scopedSupermarketId);
         if (!cancelled) setItems(res.barcodes);
       } catch (err) {
         if (!cancelled) {
@@ -66,7 +71,7 @@ export default function BarcodesStudioPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [scopedSupermarketId]);
 
   // The API returns every registered label (primary + per-unit stock labels).
   // The list intentionally shows one card per product: its primary barcode.
@@ -149,6 +154,8 @@ export default function BarcodesStudioPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketScopeSelect />
+
       <PageHeader
         title="Product Barcodes"
         description={

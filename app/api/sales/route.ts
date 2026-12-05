@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search")?.trim();
     const status = searchParams.get("status")?.trim();
     const method = searchParams.get("method")?.trim();
+    const supermarketId = searchParams.get("supermarketId")?.trim();
     const start = searchParams.get("start")?.trim();
     const end = searchParams.get("end")?.trim();
     const take = searchParams.get("take");
@@ -24,6 +25,12 @@ export async function GET(request: NextRequest) {
 
     if (status) where.status = status;
     if (method) where.paymentMethod = method;
+    // Supermarket scope: sales rung up by that supermarket's staff.
+    if (supermarketId && /^\d+$/.test(supermarketId)) {
+      where.AND = [
+        { user: { is: { supermarketId: BigInt(supermarketId) } } },
+      ];
+    }
 
     if (search) {
       const orClauses: Prisma.SaleWhereInput[] = [

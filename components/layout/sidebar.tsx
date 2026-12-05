@@ -172,7 +172,13 @@ export function Sidebar({
             .filter((item) => {
               if (
                 isAdmin &&
-                (item.href === "/stock" || item.href === "/goods-received")
+                (item.href === "/stock" ||
+                  item.href === "/goods-received" ||
+                  item.href === "/departments" ||
+                  item.href === "/shelves" ||
+                  item.href === "/warehouse" ||
+                  item.href === "/purchase-orders" ||
+                  item.href === "/suppliers")
               ) {
                 return false;
               }

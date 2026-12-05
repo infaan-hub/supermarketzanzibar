@@ -20,6 +20,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightIcon, StarIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { useCategories } from "@/hooks/useCategories";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
@@ -27,7 +29,7 @@ import {
   fetchShelves,
   uploadProductImage,
 } from "@/lib/api";
-import { isProductRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import { getAssetEntry, resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
 import {
   SUGGESTED_CATEGORY_NAMES,
@@ -43,6 +45,10 @@ import type { Product, ShelfRecord } from "@/types/api";
 export default function ProductsPage() {
   const { user } = useAuth();
   const canManageProducts = isProductRole(user?.role);
+  const isAdmin = isAdminRole(user?.role);
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
+  const scopedSupermarketId =
+    isAdmin && scopeSupermarketId !== "all" ? scopeSupermarketId : undefined;
   const { settings } = useStoreSettings();
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -83,6 +89,7 @@ export default function ProductsPage() {
   } = useCategories();
   const { data, loading, error, refresh } = useProducts({
     categoryId: categoryId || undefined,
+    supermarketId: scopedSupermarketId,
     take: 200,
   });
 
@@ -295,6 +302,7 @@ export default function ProductsPage() {
         costPrice: newCostPrice.trim() || undefined,
         quantity: Math.max(0, Number.parseInt(newQuantity || "0", 10) || 0),
         categoryId: newCategoryId || null,
+        supermarketId: scopedSupermarketId ?? undefined,
         description: newDescription.trim() || undefined,
         assetKey: effectiveAssetKey || null,
         shelfPlacement: hasShelfPlacement
@@ -439,6 +447,8 @@ export default function ProductsPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketScopeSelect />
+
       <PageHeader
         title="Products"
         description={`${filteredProducts.length} of ${allProducts.length} active products. Register a product, pick a category, and the department, shelf, first free column, and 3D shape are filled automatically.`}

@@ -28,10 +28,15 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const productIdParam = searchParams.get("productId");
+  const supermarketParam = searchParams.get("supermarketId")?.trim();
 
   try {
     if (!productIdParam) {
-      const barcodes = await listAllBarcodes();
+      const supermarketId =
+        supermarketParam && /^\d+$/.test(supermarketParam)
+          ? BigInt(supermarketParam)
+          : undefined;
+      const barcodes = await listAllBarcodes(supermarketId);
       return json({ barcodes });
     }
 

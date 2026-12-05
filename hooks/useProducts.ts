@@ -8,6 +8,7 @@ export function useProducts({
   search,
   categoryId,
   supplierId,
+  supermarketId,
   lowStock,
   includeInactive,
   page = 1,
@@ -16,6 +17,7 @@ export function useProducts({
   search?: string;
   categoryId?: string;
   supplierId?: string;
+  supermarketId?: string;
   lowStock?: boolean;
   includeInactive?: boolean;
   page?: number;
@@ -36,6 +38,7 @@ export function useProducts({
           search,
           categoryId,
           supplierId,
+          supermarketId,
           lowStock,
           includeInactive,
           page,
@@ -52,7 +55,17 @@ export function useProducts({
     return () => {
       cancelled = true;
     };
-  }, [search, categoryId, supplierId, lowStock, includeInactive, page, take, tick]);
+  }, [
+    search,
+    categoryId,
+    supplierId,
+    supermarketId,
+    lowStock,
+    includeInactive,
+    page,
+    take,
+    tick,
+  ]);
 
   const refresh = useCallback(() => {
     invalidateApiCache();

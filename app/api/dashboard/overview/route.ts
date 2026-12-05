@@ -19,9 +19,15 @@ export async function GET(request: NextRequest) {
       'range must be one of "today", "week", "month" or "year".',
     );
   }
+  const rawSupermarketId =
+    request.nextUrl.searchParams.get("supermarketId")?.trim();
+  const supermarketId =
+    rawSupermarketId && /^\d+$/.test(rawSupermarketId)
+      ? BigInt(rawSupermarketId)
+      : undefined;
 
   try {
-    const overview = await getDashboardOverview(rawRange);
+    const overview = await getDashboardOverview(rawRange, supermarketId);
     return json(overview, {
       headers: { "Cache-Control": "no-store" },
     });

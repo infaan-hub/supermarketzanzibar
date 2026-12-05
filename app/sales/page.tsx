@@ -23,6 +23,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSales } from "@/hooks/useSales";
+import { useAuth } from "@/components/auth/auth-provider";
+import { isAdminRole } from "@/lib/auth/roles";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import {
   formatBusinessDateTime,
   formatMoney,
@@ -49,14 +53,20 @@ const METHOD_OPTIONS = [
 ];
 
 export default function SalesPage() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("");
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
 
   const { data, loading, error, refresh } = useSales({
     search: search.trim() || undefined,
     status: statusFilter || undefined,
     method: methodFilter || undefined,
+    supermarketId:
+      isAdminRole(user?.role) && scopeSupermarketId !== "all"
+        ? scopeSupermarketId
+        : undefined,
   });
 
   if (loading && !data) {
@@ -93,6 +103,8 @@ export default function SalesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketScopeSelect />
+
       <PageHeader
         title="Sales"
         description="Completed and pending POS orders. Select any order to inspect items, process refunds, or reprint its receipt."

@@ -24,7 +24,10 @@ export interface UseDashboardResult {
  * - responses from a superseded range are discarded;
  * - errors during a refresh keep the previous figures visible.
  */
-export function useDashboard(range: DashboardRange): UseDashboardResult {
+export function useDashboard(
+  range: DashboardRange,
+  supermarketId?: string,
+): UseDashboardResult {
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -33,9 +36,11 @@ export function useDashboard(range: DashboardRange): UseDashboardResult {
 
   const dataRef = useRef<DashboardOverview | null>(null);
   const requestSequence = useRef(0);
-  const inFlight = useRef<{ range: DashboardRange; sequence: number } | null>(
-    null,
-  );
+  const inFlight = useRef<{
+    range: DashboardRange;
+    supermarketId?: string;
+    sequence: number;
+  } | null>(null);
 
   useEffect(() => {
     dataRef.current = data;
@@ -43,10 +48,14 @@ export function useDashboard(range: DashboardRange): UseDashboardResult {
 
   const load = useCallback(
     async () => {
-      if (inFlight.current?.range === range) return;
+      if (
+        inFlight.current?.range === range &&
+        inFlight.current?.supermarketId === supermarketId
+      )
+        return;
 
       const sequence = ++requestSequence.current;
-      inFlight.current = { range, sequence };
+      inFlight.current = { range, supermarketId, sequence };
 
       const hasData = dataRef.current !== null;
       if (!hasData) {
@@ -57,7 +66,7 @@ export function useDashboard(range: DashboardRange): UseDashboardResult {
       setError(null);
 
       try {
-        const overview = await fetchDashboard(range);
+        const overview = await fetchDashboard(range, supermarketId);
         if (requestSequence.current !== sequence) return;
 
         setData(overview);
@@ -76,7 +85,7 @@ export function useDashboard(range: DashboardRange): UseDashboardResult {
         }
       }
     },
-    [range],
+    [range, supermarketId],
   );
 
   useEffect(() => {
