@@ -14,16 +14,12 @@ import {
 } from "@/lib/auth/roles";
 import {
   createCustomerOrder,
-  fetchCustomerOrders,
   fetchPublicCatalog,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { encodePickupCode } from "@/lib/storefront/pickup-code";
 import { cn } from "@/lib/utils";
-import type {
-  CustomerOrdersResponse,
-  PublicCatalogResponse,
-} from "@/types/api";
+import type { PublicCatalogResponse } from "@/types/api";
 
 export function StorefrontHeader({
   cartCount = 0,
@@ -796,12 +792,10 @@ export function MarketplaceStorefrontContent({
   showCustomerSummary?: boolean;
   showFloatingCart?: boolean;
 }) {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [catalog, setCatalog] = React.useState<PublicCatalogResponse | null>(
     null,
   );
-  const [customerData, setCustomerData] =
-    React.useState<CustomerOrdersResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
@@ -828,26 +822,12 @@ export function MarketplaceStorefrontContent({
     }
   }, [search, selectedCategory]);
 
-  const loadCustomerSummary = React.useCallback(async () => {
-    if (!showCustomerSummary || !isAuthenticated) return;
-    try {
-      const res = await fetchCustomerOrders();
-      setCustomerData(res);
-    } catch {
-      // non-fatal
-    }
-  }, [showCustomerSummary, isAuthenticated]);
-
   React.useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadCatalog();
     }, 150);
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
-
-  React.useEffect(() => {
-    void loadCustomerSummary();
-  }, [loadCustomerSummary]);
 
   const categories = React.useMemo(
     () => catalog?.categories ?? [],
@@ -859,35 +839,8 @@ export function MarketplaceStorefrontContent({
     <div className="flex min-w-0 flex-1 flex-col gap-6 xl:flex-row xl:items-start">
       {/* CENTER MAIN COLUMN */}
       <div className="min-w-0 flex-1 space-y-7">
-        {/* Welcome KPI Strip for Signed-In Customer Dashboard */}
-        {showCustomerSummary && user && (
-          <div className="rounded-[24px] border border-white/[0.07] bg-[#2a2a2e] p-5 shadow-card">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h1 className="font-display text-xl font-bold text-white">
-                  Welcome back, {user.full_name || user.username}
-                </h1>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href="/3d-store">
-                  <Button size="sm">Open 3D Store</Button>
-                </Link>
-                <Link href="/orders">
-                  <Button size="sm" variant="secondary">
-                    My Orders ({customerData?.summary.totalOrders ?? 0})
-                  </Button>
-                </Link>
-                <Link href="/history">
-                  <Button size="sm" variant="secondary">
-                    History ({customerData?.summary.uniqueProductsBought ?? 0})
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Top Pill Search Bar + Dedicated 3D Store Page Button */}
+        {/* Top Pill Search Bar + Dedicated 3D Store Page Button (public storefront only) */}
+        {!showCustomerSummary && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex flex-1 items-center">
             <Input
@@ -929,6 +882,7 @@ export function MarketplaceStorefrontContent({
             )}
           </div>
         </div>
+        )}
 
         {/* CATEGORIES SECTION */}
         <section className="space-y-3.5">
@@ -1203,7 +1157,6 @@ export function MarketplaceStorefrontContent({
           }
           onClear={basket.clearBasket}
           onOrderSuccess={() => {
-            void loadCustomerSummary();
             void loadCatalog();
           }}
         />
