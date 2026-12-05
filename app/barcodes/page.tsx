@@ -2,6 +2,7 @@
 //
 // One premium card per product showing only its primary Code 128 barcode.
 // Tapping a product opens `/barcodes/[id]` with every stock-unit barcode.
+// Each card also offers a one-click PDF containing all of that product's labels.
 
 "use client";
 
@@ -23,12 +24,24 @@ function labelSvgUrl(barcode: string): string {
   return `/api/barcodes/label?value=${encodeURIComponent(barcode)}&format=svg&height=11&scale=2`;
 }
 
+function allBarcodesPdfUrl(productId: string): string {
+  return `/api/barcodes/label/pdf/all?productId=${encodeURIComponent(productId)}`;
+}
+
+function safeFilename(value: string): string {
+  return value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40) || "product";
+}
+
 export default function BarcodesStudioPage() {
   const { user } = useAuth();
   const isViewOnly = isAdminRole(user?.role);
   const [items, setItems] = useState<BulkBarcodeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [downloadingProductId, setDownloadingProductId] = useState<string | null>(
+    null,
+  );
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
 
@@ -76,6 +89,43 @@ export default function BarcodesStudioPage() {
     );
   }, [primaryItems, search]);
 
+  const downloadAllBarcodes = async (item: BulkBarcodeItem) => {
+    setDownloadError(null);
+    setDownloadingProductId(item.productId);
+    try {
+      const response = await fetch(allBarcodesPdfUrl(item.productId));
+      if (!response.ok) {
+        let detail = "Unable to generate the barcode PDF.";
+        try {
+          const body = (await response.json()) as { detail?: string };
+          if (body.detail) detail = body.detail;
+        } catch {
+          // Keep the generic message when the error body is not JSON.
+        }
+        throw new Error(detail);
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `barcodes-${safeFilename(item.productName)}.pdf`;
+      anchor.rel = "noopener";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate the barcode PDF.",
+      );
+    } finally {
+      setDownloadingProductId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="mx-auto max-w-[1400px] space-y-6">
@@ -103,7 +153,7 @@ export default function BarcodesStudioPage() {
         description={
           isViewOnly
             ? `Viewing the primary Code 128 barcode for ${primaryItems.length} products across the store (View-Only mode). Tap a product to see its stock barcodes.`
-            : "Each card shows a product's primary Code 128 barcode. Tap a product to view all of its stock-unit barcodes and download PDF labels."
+            : "Each card shows a product's primary Code 128 barcode. Tap a product to view its stock barcodes, or use All barcodes to download every label in one PDF."
         }
         className="print:hidden"
         actions={
@@ -121,6 +171,19 @@ export default function BarcodesStudioPage() {
           <CardTitle>Products ({filtered.length})</CardTitle>
         </CardHeader>
         <CardContent>
+          {downloadError && (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger-soft px-3 py-2 text-xs text-danger">
+              <span>{downloadError}</span>
+              <button
+                type="button"
+                onClick={() => setDownloadError(null)}
+                className="shrink-0 font-semibold underline underline-offset-2"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {filtered.length === 0 ? (
             <EmptyState
               title="No product barcodes found"
@@ -129,12 +192,17 @@ export default function BarcodesStudioPage() {
           ) : (
             <div className="grid max-h-[720px] grid-cols-1 gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((item) => (
-                <Link
+                <div
                   key={item.id}
-                  href={portalHref(user?.role, `/barcodes/${item.productId}`)}
-                  className="group flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                  className="group relative flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <Link
+                    href={portalHref(user?.role, `/barcodes/${item.productId}`)}
+                    aria-label={`View all barcodes for ${item.productName}`}
+                    className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
+                  />
+
+                  <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
                         {item.productName}
@@ -146,7 +214,7 @@ export default function BarcodesStudioPage() {
                     <Badge variant="success">Primary</Badge>
                   </div>
 
-                  <div className="mt-3 flex h-16 items-center justify-center rounded-lg border border-border/70 bg-white px-3 py-2">
+                  <div className="pointer-events-none relative z-10 mt-3 flex h-16 items-center justify-center rounded-lg border border-border/70 bg-white px-3 py-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={labelSvgUrl(item.barcode)}
@@ -156,22 +224,42 @@ export default function BarcodesStudioPage() {
                     />
                   </div>
 
-                  <p className="mt-2.5 truncate text-center font-mono text-[11px] font-semibold text-foreground">
+                  <p className="pointer-events-none relative z-10 mt-2.5 truncate text-center font-mono text-[11px] font-semibold text-foreground">
                     {item.barcode}
                   </p>
 
-                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
-                    <span className="truncate text-muted">
+                  <div className="relative z-10 mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
+                    <span className="pointer-events-none truncate text-muted">
                       <span className="font-semibold text-foreground">
                         {formatMoney(item.price)}
                       </span>{" "}
                       · {item.stock} in stock
                     </span>
-                    <span className="shrink-0 font-semibold text-primary group-hover:underline">
-                      View labels →
+                    <span className="pointer-events-none flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void downloadAllBarcodes(item)}
+                        disabled={downloadingProductId === item.productId}
+                        aria-label={`Download all barcodes for ${item.productName} as one PDF`}
+                        title="Download every barcode for this product as one PDF"
+                        className="pointer-events-auto font-semibold text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:text-primary-hover disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {downloadingProductId === item.productId
+                          ? "Preparing…"
+                          : "All barcodes"}
+                      </button>
+                      <span
+                        className="pointer-events-none text-muted"
+                        aria-hidden="true"
+                      >
+                        ·
+                      </span>
+                      <span className="pointer-events-none font-semibold text-primary group-hover:underline">
+                        View →
+                      </span>
                     </span>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}
