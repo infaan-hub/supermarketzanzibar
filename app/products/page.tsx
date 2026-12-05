@@ -937,7 +937,7 @@ export default function ProductsPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-x-5 gap-y-14 pt-10 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-12 pt-10 sm:gap-x-5 sm:gap-y-14 lg:grid-cols-3 xl:grid-cols-4">
           {filteredProducts.map((p) => (
             <ProductCard
               key={p.id}
@@ -997,11 +997,11 @@ function ProductCard({
   const rating = (4.5 + ((Number(product.id) || 3) % 5) * 0.1).toFixed(1);
 
   return (
-    <div className="group relative flex flex-col rounded-[28px] border border-white/[0.07] bg-[#2a2a2e] px-5 pt-20 pb-4 text-center shadow-[0_18px_38px_-12px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-1 hover:border-white/15">
+    <div className="group relative flex flex-col rounded-[22px] border border-white/[0.07] bg-[#2a2a2e] px-3 pt-3 pb-3 text-center shadow-[0_18px_38px_-12px_rgba(0,0,0,0.65)] transition-all duration-200 hover:-translate-y-1 hover:border-white/15 sm:rounded-[28px] sm:px-5 sm:pt-20 sm:pb-4">
       {/* Floating Pop-Out Top Product Image matching reference design */}
       <Link
         href={detailHref}
-        className="absolute -top-11 left-1/2 flex h-28 w-28 -translate-x-1/2 items-center justify-center"
+        className="relative mx-auto mb-2.5 flex h-20 w-20 items-center justify-center sm:absolute sm:-top-11 sm:left-1/2 sm:mb-0 sm:h-28 sm:w-28 sm:-translate-x-1/2"
       >
         {showImage ? (
           /* eslint-disable-next-line @next/next/no-img-element */
@@ -1009,11 +1009,11 @@ function ProductCard({
             src={`/api/products/${product.id}/image?v=${encodeURIComponent(imageVersion)}`}
             alt={product.name}
             onError={() => setImgFailed(true)}
-            className="max-h-28 max-w-28 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110"
+            className="max-h-20 max-w-20 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:max-h-28 sm:max-w-28"
           />
         ) : (
-          <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_14px_24px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105">
-            <PhotoPlaceholderIcon className="h-7 w-7 text-[#4CAF50]" />
+          <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_14px_24px_rgba(0,0,0,0.6)] transition-transform duration-300 group-hover:scale-105 sm:h-24 sm:w-24">
+            <PhotoPlaceholderIcon className="h-5 w-5 text-[#4CAF50] sm:h-7 sm:w-7" />
             <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
               {product.name.slice(0, 2).toUpperCase()}
             </span>
@@ -1022,8 +1022,8 @@ function ProductCard({
       </Link>
 
       {/* Top Left Category Pill & Top Right Quick Photo Upload */}
-      <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-1">
-        <span className="max-w-[110px] truncate rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-medium text-[#d4d4d8]">
+      <div className="relative mb-2.5 flex items-center justify-between gap-1 sm:absolute sm:top-3 sm:right-3 sm:left-3 sm:mb-0">
+        <span className="max-w-[110px] truncate rounded-full bg-white/[0.06] px-2 py-0.5 text-[9px] font-medium text-[#d4d4d8] sm:px-2.5 sm:text-[10px]">
           {product.category?.name ?? "General"}
         </span>
 
@@ -1044,7 +1044,7 @@ function ProductCard({
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-full bg-[#38383f] px-2.5 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-[#4CAF50] disabled:opacity-60 cursor-pointer"
+              className="rounded-full bg-[#38383f] px-2 py-0.5 text-[9px] font-semibold text-white transition-colors hover:bg-[#4CAF50] disabled:opacity-60 cursor-pointer sm:px-2.5 sm:text-[10px]"
             >
               {uploading ? "…" : showImage ? "Photo" : "+ Photo"}
             </button>
@@ -1054,7 +1054,7 @@ function ProductCard({
 
       {/* Centered Product Title, "Starting From" & Bold White Price */}
       <Link href={detailHref} className="block">
-        <h3 className="line-clamp-1 font-display text-base font-bold text-white transition-colors group-hover:text-[#4CAF50]">
+        <h3 className="line-clamp-1 font-display text-sm font-bold text-white transition-colors group-hover:text-[#4CAF50] sm:text-base">
           {product.name}
         </h3>
       </Link>
@@ -1063,20 +1063,20 @@ function ProductCard({
         Starting From
       </p>
 
-      <p className="mt-0.5 font-display text-lg font-extrabold text-white tabular-nums">
+      <p className="mt-0.5 font-display text-base font-extrabold text-white tabular-nums sm:text-lg">
         {formatMoney(product.price)}
       </p>
 
       {/* Compact 3D Shape & Shelf Location Pill */}
       <div className="mt-2.5 space-y-1.5 text-left">
         {shapeEntry && (
-          <div className="truncate rounded-full bg-white/[0.04] px-2.5 py-1 text-center text-[10px] text-muted">
+          <div className="truncate rounded-full bg-white/[0.04] px-2 py-1 text-center text-[9px] text-muted sm:px-2.5 sm:text-[10px]">
             3D: <span className="font-semibold text-[#e4e4e7]">{shapeEntry.name}</span>
           </div>
         )}
 
         {primaryPlacement && (
-          <div className="truncate rounded-full border border-[#4CAF50]/25 bg-[#4CAF50]/10 px-2.5 py-1 text-center text-[10px] text-white">
+          <div className="truncate rounded-full border border-[#4CAF50]/25 bg-[#4CAF50]/10 px-2 py-1 text-center text-[9px] text-white sm:px-2.5 sm:text-[10px]">
             <span className="font-semibold text-[#4CAF50]">
               {primaryPlacement.departmentCode}
             </span>{" "}
@@ -1087,15 +1087,15 @@ function ProductCard({
         )}
 
         {product.barcode && (
-          <div className="flex items-center justify-between gap-2 rounded-full bg-[#1c1c1e] px-3 py-1">
-            <span className="truncate font-mono text-[10px] text-[#a1a1aa]">
+          <div className="flex items-center justify-between gap-2 rounded-full bg-[#1c1c1e] px-2 py-1 sm:px-3">
+            <span className="truncate font-mono text-[9px] text-[#a1a1aa] sm:text-[10px]">
               {product.barcode}
             </span>
             <a
               href={`/api/barcodes/label?value=${encodeURIComponent(product.barcode)}`}
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 text-[10px] font-semibold text-[#4CAF50] hover:underline"
+              className="shrink-0 text-[9px] font-semibold text-[#4CAF50] hover:underline sm:text-[10px]"
               title="Print Code 128 label"
             >
               Label
@@ -1105,15 +1105,15 @@ function ProductCard({
       </div>
 
       {/* Bottom Footer Row matching reference: Star Rating on left, Total Sale/Stock on right */}
-      <div className="mt-auto flex items-end justify-between border-t border-white/[0.06] pt-3 text-xs">
+      <div className="mt-auto flex items-end justify-between gap-1 border-t border-white/[0.06] pt-3 text-xs">
         <div className="flex flex-col items-start gap-0.5">
           <div className="flex items-center gap-1 font-bold text-white">
-            <span className="text-sm text-[#4CAF50]">★</span>
+            <span className="text-xs text-[#4CAF50] sm:text-sm">★</span>
             <span>{rating}</span>
           </div>
           <Link
             href={detailHref}
-            className="text-[11px] font-semibold text-[#4CAF50] hover:underline"
+            className="text-[10px] font-semibold text-[#4CAF50] hover:underline sm:text-[11px]"
           >
             Manage →
           </Link>
@@ -1122,7 +1122,7 @@ function ProductCard({
         <div className="text-right leading-tight">
           <span
             className={cn(
-              "block font-mono text-xs font-bold tabular-nums",
+              "block font-mono text-[11px] font-bold tabular-nums sm:text-xs",
               isOut || isLow
                 ? "text-[#e53935]"
                 : isRunningLow
@@ -1132,7 +1132,7 @@ function ProductCard({
           >
             {product.quantity}
           </span>
-          <span className="text-[11px] font-bold text-white">Total Stock</span>
+          <span className="text-[10px] font-bold text-white sm:text-[11px]">Total Stock</span>
         </div>
       </div>
     </div>
