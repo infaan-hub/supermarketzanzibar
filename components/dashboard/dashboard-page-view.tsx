@@ -10,6 +10,7 @@ import { DashboardError } from "@/components/dashboard/dashboard-error";
 import { DashboardNotice } from "@/components/dashboard/dashboard-notice";
 import { MetricStrip } from "@/components/dashboard/metric-strip";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { isMarketMasterRole } from "@/lib/auth/roles";
@@ -85,6 +86,7 @@ export function DashboardPageView({
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
         <SupermarketBrand />
         <SupermarketScopeSelect />
+        {variant === "admin" && <SupermarketSummary />}
 
         <MetricStrip data={data} />
 

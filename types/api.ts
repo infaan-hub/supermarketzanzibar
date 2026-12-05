@@ -391,6 +391,31 @@ export interface SupermarketDetailResponse {
   marketmasters: SupermarketStaffMember[];
 }
 
+export interface SupermarketSummaryRow extends Supermarket {
+  productsCount: number;
+  salesOrders: number;
+  salesRevenue: number;
+  movementsIn: number;
+  movementsOut: number;
+}
+
+export interface SupermarketsSummaryResponse {
+  supermarkets: SupermarketSummaryRow[];
+  totals: {
+    supermarkets: number;
+    managers: number;
+    marketmasters: number;
+    products: number;
+    sharedProducts: number;
+    salesOrders: number;
+    salesRevenue: number;
+    movementsIn: number;
+    movementsOut: number;
+  };
+  managerLimit: number;
+  marketmasterLimit: number;
+}
+
 // ---- Sales -----------------------------------------------------------------
 
 export interface SaleItem {

@@ -35,6 +35,7 @@ import type {
   Supermarket,
   SupermarketDetailResponse,
   SupermarketsResponse,
+  SupermarketsSummaryResponse,
   Supplier,
   SupplierDetail,
   SuppliersResponse,
@@ -670,6 +671,12 @@ export async function deleteSupermarket(
   return request<{ detail: string }>(
     `/api/admin/supermarkets/${encodeURIComponent(id)}`,
     { method: "DELETE" },
+  );
+}
+
+export async function fetchSupermarketsSummary(): Promise<SupermarketsSummaryResponse> {
+  return request<SupermarketsSummaryResponse>(
+    "/api/admin/supermarkets/summary",
   );
 }
 

@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-// Admin supermarket scope shared across admin pages. The selected id ("all"
-// or a supermarket id) is persisted in localStorage so navigating between
-// Sales, Products, Barcodes, Stock Movements, Settings, and the admin
-// dashboard keeps the same supermarket context.
+// Admin supermarket scope shared across admin pages. Admin pages default to
+// the all-supermarkets summary ("all"); an admin may narrow a page to one
+// supermarket with the scope selector, which resets on the next page load
+// rather than persisting a single-supermarket view.
 
-const STORAGE_KEY = "sz_admin_supermarket_scope";
 const SCOPE_EVENT = "sz-supermarket-scope-change";
 
 export function useSupermarketScope(): {
@@ -18,29 +17,22 @@ export function useSupermarketScope(): {
 
   useEffect(() => {
     const sync = () => {
-      try {
-        setSupermarketIdState(
-          window.localStorage.getItem(STORAGE_KEY) || "all",
-        );
-      } catch {
-        setSupermarketIdState("all");
-      }
+      // Selection resets to "all" whenever a page (re)mounts the hook from a
+      // storage event payload is not used; keep the in-memory value synced
+      // across components on the same page via the custom event detail.
+      const detail = (window as unknown as { __szSupermarketScope?: string })
+        .__szSupermarketScope;
+      if (detail) setSupermarketIdState(detail);
     };
-    sync();
-    window.addEventListener("storage", sync);
     window.addEventListener(SCOPE_EVENT, sync);
     return () => {
-      window.removeEventListener("storage", sync);
       window.removeEventListener(SCOPE_EVENT, sync);
     };
   }, []);
 
   const setSupermarketId = useCallback((value: string) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, value);
-    } catch {
-      // ignore storage errors
-    }
+    (window as unknown as { __szSupermarketScope?: string }).__szSupermarketScope =
+      value;
     setSupermarketIdState(value);
     window.dispatchEvent(new Event(SCOPE_EVENT));
   }, []);

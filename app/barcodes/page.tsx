@@ -19,6 +19,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { isAdminRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { fetchAllBarcodes } from "@/lib/api";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { formatMoney } from "@/lib/format";
@@ -161,6 +162,7 @@ export default function BarcodesStudioPage() {
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
       <SupermarketBrand />
+      <SupermarketSummary />
 
       <PageHeader
         title="Product Barcodes"

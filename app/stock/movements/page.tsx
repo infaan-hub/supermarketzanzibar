@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { fetchStockMovements } from "@/lib/api";
 import { isAdminRole, portalHref } from "@/lib/auth/roles";
@@ -111,6 +112,8 @@ function StockMovementsContent() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketSummary />
+
       <PageHeader
         title="Stock Movement Ledger"
         description="Chronological record of goods receipts, warehouse transfers, adjustments, and POS sales."

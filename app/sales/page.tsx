@@ -26,6 +26,7 @@ import { useSales } from "@/hooks/useSales";
 import { useAuth } from "@/components/auth/auth-provider";
 import { isAdminRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import {
@@ -108,6 +109,7 @@ export default function SalesPage() {
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
       <SupermarketBrand />
+      <SupermarketSummary />
 
       <PageHeader
         title="Sales"

@@ -14,6 +14,7 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { fetchSystemInfo } from "@/lib/api";
 import type { ReceiptPaperWidth } from "@/lib/store-settings";
@@ -94,6 +95,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-[1160px] space-y-6">
       <SupermarketScopeSelect />
+      <SupermarketSummary />
 
       <PageHeader
         title="Store & POS Settings"

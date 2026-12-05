@@ -21,6 +21,7 @@ import { ArrowRightIcon, StarIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { useCategories } from "@/hooks/useCategories";
@@ -454,6 +455,7 @@ export default function ProductsPage() {
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
       <SupermarketBrand />
+      <SupermarketSummary />
 
       <PageHeader
         title="Products"
