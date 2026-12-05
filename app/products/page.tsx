@@ -867,14 +867,15 @@ export default function ProductsPage() {
         </Card>
       )}
 
-      {/* Top Pill Search Bar & Filters matching Marketplace reference */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex flex-1 items-center">
+      {/* Top Pill Search Bar & Filters matching Marketplace reference.
+          Stacks full-width on phones; side-by-side only from lg up. */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative flex min-w-0 flex-1 items-center">
           <Input
             placeholder="Search Marketplace products, categories, barcode, or shelf…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-sm text-white placeholder:text-[#71717a]"
+            className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-base text-white placeholder:text-[#71717a] sm:text-sm"
           />
           <span
             aria-hidden="true"
@@ -894,33 +895,37 @@ export default function ProductsPage() {
             </svg>
           </span>
         </div>
-        <Select
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          className="h-11 w-full sm:w-56"
-          aria-label="Filter by category"
-        >
-          <option value="">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.productCount})
+        <div className="w-full lg:w-56 lg:shrink-0">
+          <Select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="h-11 w-full text-base sm:text-sm"
+            aria-label="Filter by category"
+          >
+            <option value="">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.productCount})
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="w-full lg:w-44 lg:shrink-0">
+          <Select
+            value={stockFilter}
+            onChange={(e) =>
+              setStockFilter(e.target.value as "all" | "low" | "out")
+            }
+            className="h-11 w-full text-base sm:text-sm"
+            aria-label="Filter by stock level"
+          >
+            <option value="all">All Stock Levels</option>
+            <option value="low">
+              Low Stock (≤ {settings.lowStockThreshold})
             </option>
-          ))}
-        </Select>
-        <Select
-          value={stockFilter}
-          onChange={(e) =>
-            setStockFilter(e.target.value as "all" | "low" | "out")
-          }
-          className="h-11 w-full sm:w-44"
-          aria-label="Filter by stock level"
-        >
-          <option value="all">All Stock Levels</option>
-          <option value="low">
-            Low Stock (≤ {settings.lowStockThreshold})
-          </option>
-          <option value="out">Out of Stock (0)</option>
-        </Select>
+            <option value="out">Out of Stock (0)</option>
+          </Select>
+        </div>
       </div>
 
 
