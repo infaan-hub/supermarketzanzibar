@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 export type MiniChartSegment = {
@@ -14,8 +13,8 @@ function normalise(values: number[]): number[] {
 }
 
 /**
- * Smooth area/line sparkline used by the live KPI cards. The path is drawn
- * with a CSS dash animation so a refresh visibly redraws the series.
+ * Flat area/line sparkline for the KPI cards: solid line with a translucent
+ * area fill under it (no gradient wash or draw-on animation).
  */
 export function Sparkline({
   values,
@@ -30,7 +29,6 @@ export function Sparkline({
   label: string;
   className?: string;
 }) {
-  const gradientId = useId().replace(/:/g, "");
   const series = normalise(values);
   const width = 240;
   const height = 60;
@@ -70,19 +68,8 @@ export function Sparkline({
         role="img"
         aria-label={label}
       >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.34" />
-            <stop offset="100%" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
         {variant === "area" && areaPath ? (
-          <path
-            d={areaPath}
-            fill={`url(#${gradientId})`}
-            className="chart-area"
-          />
+          <path d={areaPath} fill={color} fillOpacity={0.12} />
         ) : null}
 
         {series.length > 1 ? (
@@ -94,8 +81,6 @@ export function Sparkline({
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
-            pathLength={1}
-            className="chart-line"
           />
         ) : null}
 
@@ -141,7 +126,7 @@ export function MiniBars({
           return (
             <span
               key={index}
-              className="chart-bar min-w-0 flex-1 rounded-t-[3px]"
+              className="min-w-0 flex-1 rounded-t-[3px]"
               style={{
                 height: `${height}%`,
                 backgroundColor:
@@ -150,7 +135,6 @@ export function MiniBars({
                       ? color
                       : `${color}59`
                     : "rgba(255,255,255,0.10)",
-                animationDelay: `${Math.min(index * 22, 420)}ms`,
               }}
             />
           );
@@ -222,7 +206,6 @@ export function DonutChart({
               strokeWidth={thickness}
               strokeDasharray={`${length} ${circumference - length}`}
               strokeDashoffset={dashOffset}
-              className="chart-ring"
             />
           );
         })}

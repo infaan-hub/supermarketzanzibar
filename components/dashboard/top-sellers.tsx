@@ -23,7 +23,7 @@ export function TopSellers({
       <PanelHeader
         titleId={titleId}
         title="Popular Products"
-        description={`20+ New top-selling items · ${rangeLabel}`}
+        description={`Top-selling items · ${rangeLabel}`}
         action={<PanelLink href="/products">View More</PanelLink>}
       />
 

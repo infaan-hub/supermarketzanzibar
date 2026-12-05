@@ -22,8 +22,8 @@ import {
 
 const COLORS = {
   sales: "#4CAF50",
-  orders: "#38BDF8",
-  average: "#A78BFA",
+  orders: "#4CAF50",
+  average: "#4CAF50",
   healthy: "#4CAF50",
   low: "#F59E0B",
   out: "#EF4444",
@@ -35,17 +35,12 @@ function percentOf(part: number, total: number): number {
   return total > 0 ? Math.max(0, Math.min(1, part / total)) : 0;
 }
 
-function changeLabel(
-  delta: DashboardMetricDelta,
-  formatChange: (value: number) => string,
-): string {
-  const sign = delta.change >= 0 ? "+" : "−";
-  const absoluteChange = Math.abs(delta.change);
-
+function changeLabel(delta: DashboardMetricDelta): string {
   if (delta.direction === "new") {
-    return `${sign}${formatChange(absoluteChange)} (new)`;
+    return "New";
   }
 
+  const sign = delta.change >= 0 ? "+" : "−";
   const absolutePercent = Math.abs(delta.changePercent ?? 0);
   if (absolutePercent > 999 && delta.previous > 0) {
     const multiple = Math.abs(delta.current / delta.previous);
@@ -61,37 +56,19 @@ function granularityLabel(granularity: DashboardTrend["granularity"]): string {
   return "daily";
 }
 
-function LiveBadge() {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.03] px-2 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#4CAF50]">
-      <span className="relative flex h-1.5 w-1.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#4CAF50] opacity-60" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#4CAF50]" />
-      </span>
-      Live
-    </span>
-  );
-}
-
-function DeltaPill({
-  delta,
-  formatChange,
-}: {
-  delta: DashboardMetricDelta;
-  formatChange: (value: number) => string;
-}) {
+function DeltaPill({ delta }: { delta: DashboardMetricDelta }) {
   const flat = delta.direction === "flat";
   const positive = delta.direction === "up" || delta.direction === "new";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold tabular-nums",
+        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums",
         flat
           ? "bg-white/[0.06] text-muted"
           : positive
-            ? "bg-[#4CAF50]/15 text-[#4CAF50]"
-            : "bg-[#e53935]/15 text-[#ff8a80]",
+            ? "bg-[#4CAF50]/10 text-[#7ed784]"
+            : "bg-[#e53935]/10 text-[#ff8a80]",
       )}
     >
       {flat ? (
@@ -101,7 +78,7 @@ function DeltaPill({
       ) : (
         <TrendDownIcon className="h-3 w-3" />
       )}
-      {flat ? "No change" : changeLabel(delta, formatChange)}
+      {flat ? "No change" : changeLabel(delta)}
     </span>
   );
 }
@@ -110,46 +87,33 @@ function KpiCard({
   label,
   value,
   title,
-  accent,
   delta,
-  deltaFormat,
   chart,
   footer,
 }: {
   label: string;
   value: React.ReactNode;
   title?: string;
-  accent: string;
   delta?: DashboardMetricDelta;
-  deltaFormat?: (value: number) => string;
   chart: React.ReactNode;
   footer: React.ReactNode;
 }) {
   return (
-    <div className="group relative flex h-full min-h-[196px] flex-col overflow-hidden rounded-[22px] border border-white/[0.07] bg-[#2a2a2e] p-4 shadow-card transition-colors hover:border-white/[0.14]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-16 -right-12 h-36 w-36 rounded-full opacity-[0.10] blur-2xl transition-opacity duration-500 group-hover:opacity-[0.18]"
-        style={{ backgroundColor: accent }}
-      />
+    <div className="flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-4">
+      <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+        {label}
+      </dt>
 
-      <div className="relative flex items-center justify-between gap-2">
-        <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-          {label}
-        </dt>
-        <LiveBadge />
-      </div>
-
-      <dd className="relative mt-2 flex flex-1 flex-col">
+      <dd className="mt-2 flex flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="font-display text-[22px] font-bold leading-none tracking-tight text-white tabular-nums"
+            className="font-display text-2xl font-semibold leading-none tracking-tight text-white tabular-nums"
             title={title}
           >
             {value}
           </span>
           {delta ? (
-            <DeltaPill delta={delta} formatChange={deltaFormat ?? formatCount} />
+            <DeltaPill delta={delta} />
           ) : null}
         </div>
 
@@ -185,7 +149,7 @@ function DonutBody({
         thickness={8}
         label={ariaLabel}
       >
-        <span className="font-display text-sm font-bold leading-none text-white tabular-nums">
+        <span className="font-display text-sm font-semibold leading-none text-white tabular-nums">
           {centerValue}
         </span>
         <span className="mt-1 text-[8px] font-semibold uppercase tracking-wider text-muted">
@@ -248,19 +212,9 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
       <dl className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard
           label="Net sales"
-          accent={COLORS.sales}
-          value={
-            <>
-              {formatMoneyAdaptive(metrics.revenue.current)}
-              <span className="sr-only">
-                {" "}
-                ({formatMoney(metrics.revenue.current)})
-              </span>
-            </>
-          }
+                    value={formatMoneyAdaptive(metrics.revenue.current)}
           title={formatMoney(metrics.revenue.current)}
           delta={metrics.revenue}
-          deltaFormat={formatMoney}
           chart={
             <Sparkline
               values={revenueSeries}
@@ -275,10 +229,8 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
 
         <KpiCard
           label="Orders"
-          accent={COLORS.orders}
-          value={formatCount(metrics.orders.current)}
+                    value={formatCount(metrics.orders.current)}
           delta={metrics.orders}
-          deltaFormat={formatCount}
           chart={
             <MiniBars
               values={orderSeries}
@@ -293,19 +245,9 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
 
         <KpiCard
           label="Average order"
-          accent={COLORS.average}
-          value={
-            <>
-              {formatMoneyAdaptive(metrics.averageOrderValue.current)}
-              <span className="sr-only">
-                {" "}
-                ({formatMoney(metrics.averageOrderValue.current)})
-              </span>
-            </>
-          }
+                    value={formatMoneyAdaptive(metrics.averageOrderValue.current)}
           title={formatMoney(metrics.averageOrderValue.current)}
           delta={metrics.averageOrderValue}
-          deltaFormat={formatMoney}
           chart={
             <Sparkline
               values={averageOrderSeries}
@@ -321,8 +263,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
 
         <KpiCard
           label="Low stock"
-          accent={COLORS.low}
-          value={formatCount(inventory.lowStockCount)}
+                    value={formatCount(inventory.lowStockCount)}
           chart={
             <DonutBody
               segments={stockSegments}
@@ -331,7 +272,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
                 percentOf(inventory.lowStockCount, inventory.activeProducts),
                 0,
               )}
-              centerLabel="affected"
+              centerLabel="low stock"
               ariaLabel={`Stock health: ${formatCount(
                 healthyProducts,
               )} healthy, ${formatCount(lowOnly)} low stock, ${formatCount(
@@ -352,8 +293,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
 
         <KpiCard
           label="Pending payments"
-          accent={COLORS.pending}
-          value={formatCount(pendingPayments.count)}
+                    value={formatCount(pendingPayments.count)}
           chart={
             <DonutBody
               segments={paymentSegments}
@@ -386,8 +326,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
 
         <KpiCard
           label="Active products"
-          accent={COLORS.healthy}
-          value={formatCount(inventory.activeProducts)}
+                    value={formatCount(inventory.activeProducts)}
           chart={
             <div className="space-y-2.5">
               <StackedBar

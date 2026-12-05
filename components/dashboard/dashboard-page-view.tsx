@@ -18,7 +18,12 @@ import { TopSellers } from "@/components/dashboard/top-sellers";
 import { StockActivity } from "@/components/dashboard/stock-activity";
 import { DigitalTwinOperations } from "@/components/dashboard/digital-twin-operations";
 
-export function DashboardPageView() {
+export function DashboardPageView({
+  variant = "default",
+}: {
+  variant?: "default" | "manager";
+}) {
+  const isManagerView = variant === "manager";
   const [range, setRange] = useState<DashboardRange>("today");
   const { user } = useAuth();
   const { data, loading, refreshing, error, lastUpdated, refresh } =
@@ -68,10 +73,13 @@ export function DashboardPageView() {
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
         <MetricStrip data={data} />
 
-        <DigitalTwinOperations
-          operations={data.operations}
-          inventory={data.inventory}
-        />
+        {/* Manager view: inventory/sales only — no operations or order-report panels. */}
+        {!isManagerView && (
+          <DigitalTwinOperations
+            operations={data.operations}
+            inventory={data.inventory}
+          />
+        )}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <SalesChart trend={data.trend} range={data.range} />
@@ -86,16 +94,23 @@ export function DashboardPageView() {
           <InventorySummary inventory={data.inventory} />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <RecentSales sales={data.recentSales} />
-          <div className="space-y-5">
-            <TopSellers
-              sellers={data.topSellers}
-              rangeLabel={data.range.label}
-            />
+        {isManagerView ? (
+          <div className="grid gap-5 xl:grid-cols-2">
+            <TopSellers sellers={data.topSellers} rangeLabel={data.range.label} />
             <StockActivity movements={data.stockMovements} />
           </div>
-        </div>
+        ) : (
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <RecentSales sales={data.recentSales} />
+            <div className="space-y-5">
+              <TopSellers
+                sellers={data.topSellers}
+                rangeLabel={data.range.label}
+              />
+              <StockActivity movements={data.stockMovements} />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

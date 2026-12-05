@@ -15,7 +15,7 @@ import { useElementWidth } from "@/hooks/useElementWidth";
 import { Panel, PanelEmpty, PanelHeader, PanelLink } from "./panel";
 
 const CHART_HEIGHT = 244;
-const SERIES_COLOR = "#0f766e";
+const SERIES_COLOR = "#4CAF50";
 
 function niceTicks(max: number): number[] {
   if (!(max > 0)) return [0];
@@ -74,7 +74,6 @@ function ChartPlot({
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const gradientId = useId().replace(/:/g, "");
   const summaryId = useId();
 
   useEffect(() => {
@@ -167,21 +166,6 @@ function ChartPlot({
         }}
         onPointerLeave={() => setActiveIndex(null)}
       >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop
-              offset="0%"
-              stopColor={SERIES_COLOR}
-              stopOpacity="0.16"
-            />
-            <stop
-              offset="100%"
-              stopColor={SERIES_COLOR}
-              stopOpacity="0.01"
-            />
-          </linearGradient>
-        </defs>
-
         <text
           x={0}
           y={11}
@@ -229,7 +213,7 @@ function ChartPlot({
 
         {points.length > 1 ? (
           <>
-            <path d={areaPath} fill={`url(#${gradientId})`} />
+            <path d={areaPath} fill={SERIES_COLOR} fillOpacity={0.1} />
             <path
               d={linePath}
               fill="none"
@@ -247,7 +231,7 @@ function ChartPlot({
             cy={yFor(points[0].revenue)}
             r={4}
             fill={SERIES_COLOR}
-            stroke="#ffffff"
+            stroke="#2a2a2e"
             strokeWidth={2}
           />
         ) : null}
@@ -287,7 +271,7 @@ function ChartPlot({
               cy={yFor(active.revenue)}
               r={4}
               fill={SERIES_COLOR}
-              stroke="#ffffff"
+              stroke="#2a2a2e"
               strokeWidth={2}
             />
           </>
@@ -296,7 +280,7 @@ function ChartPlot({
 
       {active ? (
         <div
-          className="pointer-events-none absolute top-0 z-10 w-[190px] -translate-x-1/2 rounded-md border border-border bg-white px-3 py-2 shadow-[var(--shadow-popover)]"
+          className="pointer-events-none absolute top-0 z-10 w-[190px] -translate-x-1/2 rounded-md border border-white/10 bg-[#232327] px-3 py-2 shadow-card"
           style={{ left: tooltipLeft }}
           aria-hidden="true"
         >

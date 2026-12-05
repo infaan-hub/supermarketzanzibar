@@ -15,7 +15,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-[22px] border border-white/[0.07] bg-[#2a2a2e] shadow-card",
+        "overflow-hidden rounded-2xl border border-white/[0.07] bg-[#2a2a2e]",
         className,
       )}
       {...props}
@@ -48,15 +48,12 @@ export function PanelHeader({
       <div className="min-w-0">
         <h2
           id={titleId}
-          className="font-display text-base font-bold tracking-tight text-white"
+          className="font-display text-base font-semibold tracking-tight text-white"
         >
           {title}
         </h2>
         {description ? (
-          <p className="mt-0.5 text-xs text-muted">
-            <span className="font-semibold text-[#4CAF50]">Live · </span>
-            {description}
-          </p>
+          <p className="mt-0.5 text-xs text-muted">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
