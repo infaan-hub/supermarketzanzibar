@@ -22,6 +22,10 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261205000000_add_barcode_sold_state/migration.sql",
   ),
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261205010000_add_supermarkets/migration.sql",
+  ),
 ];
 
 function isUsableDatabaseUrl(url) {

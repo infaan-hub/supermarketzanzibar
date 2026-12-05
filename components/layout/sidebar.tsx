@@ -69,6 +69,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "People",
     items: [
       { href: "/customers", label: "Customers", icon: <UsersIcon /> },
+      { href: "/supermarket", label: "Supermarkets", icon: <CubeIcon /> },
       { href: "/suppliers", label: "Suppliers", icon: <TruckIcon /> },
       { href: "/users", label: "Users & Permissions", icon: <UserIcon /> },
     ],

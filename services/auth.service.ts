@@ -19,6 +19,7 @@ import {
   verifyRefreshToken,
 } from "@/lib/auth/jwt";
 import { ALL_ROLES, normalizeRole } from "@/lib/auth/roles";
+import { supermarketSeatError } from "@/services/supermarket.service";
 import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
 
 export class AuthError extends Error {
@@ -50,6 +51,7 @@ export interface AuthUserDTO {
   created_at: string;
   profile_image_available?: boolean;
   profile_image_url?: string | null;
+  supermarket_id?: string | null;
 }
 
 export function toAuthUserDTO(user: {
@@ -67,6 +69,7 @@ export function toAuthUserDTO(user: {
   profileImageName?: string;
   profileImageContentType?: string;
   profileImageData?: Uint8Array | Buffer | null;
+  supermarketId?: bigint | null;
 }): AuthUserDTO {
   const hasProfileImage = Boolean(
     user.profileImageName ||
@@ -92,6 +95,7 @@ export function toAuthUserDTO(user: {
     profile_image_url: hasProfileImage
       ? `/api/auth/me/image?u=${user.id.toString()}&v=${versionTs}`
       : null,
+    supermarket_id: user.supermarketId ? user.supermarketId.toString() : null,
   };
 }
 
@@ -279,6 +283,7 @@ export interface RegisterInput {
   passwordConfirm?: string;
   role?: string;
   companyName?: string;
+  supermarketId?: bigint | null;
 }
 
 async function ensureUniqueUserFields(
@@ -360,6 +365,24 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
   }
 
   await ensureUniqueUserFields(input.username, input.email, input.phone);
+
+  // Supermarket staff seats: managers/marketmasters may be assigned to a
+  // supermarket, capped at 2 managers and 3 marketmasters per supermarket.
+  const supermarketId = input.supermarketId ?? null;
+  if (supermarketId !== null) {
+    const supermarket = await prisma.supermarket.findUnique({
+      where: { id: supermarketId },
+      select: { id: true },
+    });
+    if (!supermarket) {
+      throw new AuthError("Supermarket not found.", 404, "not_found");
+    }
+    const seatError = await supermarketSeatError(supermarketId, role);
+    if (seatError) {
+      throw new AuthError(seatError, 400, "bad_request");
+    }
+  }
+
   const companyName = input.companyName?.trim() || `${input.fullName} Supplies`;
 
   const user = await prisma.user.create({
@@ -374,6 +397,7 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
       isStaff: role === "admin" || role === "manager" || role === "marketmaster",
       isSuperuser: role === "admin",
       password: hashPassword(input.password),
+      supermarketId,
       ...(role === "supplier"
         ? {
             supplierProfile: {

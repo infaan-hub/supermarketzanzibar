@@ -15,6 +15,10 @@ import { requireAdmin } from "@/lib/auth/request";
 import { ALL_ROLES, normalizeRole } from "@/lib/auth/roles";
 import { hashPassword } from "@/lib/auth/password";
 import { isEmailValid } from "@/lib/validation";
+import {
+  parseSupermarketId,
+  supermarketSeatError,
+} from "@/services/supermarket.service";
 import { recordAuditLog } from "@/lib/audit";
 
 function isMissingOptionalTable(error: unknown): boolean {
@@ -138,6 +142,43 @@ export async function PATCH(
     data.isSuperuser = normalized === "admin";
   }
 
+  // Supermarket assignment: assign/unassign staff to a supermarket, capped
+  // at 2 managers and 3 marketmasters per supermarket (active accounts).
+  let targetSupermarketId: bigint | null | undefined;
+  if (body.supermarketId !== undefined) {
+    const parsed = parseSupermarketId(body.supermarketId);
+    if (parsed === undefined) return badRequest("Invalid supermarket ID.");
+    targetSupermarketId = parsed;
+    if (parsed !== null) {
+      const supermarket = await prisma.supermarket.findUnique({
+        where: { id: parsed },
+        select: { id: true },
+      });
+      if (!supermarket) return badRequest("Supermarket not found.");
+    }
+    if (parsed !== null) {
+      data.supermarket = { connect: { id: parsed } };
+    } else {
+      data.supermarket = { disconnect: true };
+    }
+  }
+
+  const effectiveRole = nextRole ?? existing.role;
+  const effectiveSupermarketId =
+    targetSupermarketId !== undefined
+      ? targetSupermarketId
+      : existing.supermarketId;
+  if (effectiveSupermarketId !== null && effectiveSupermarketId !== undefined) {
+    if (targetSupermarketId !== undefined || nextRole !== undefined) {
+      const seatError = await supermarketSeatError(
+        effectiveSupermarketId,
+        effectiveRole,
+        targetId,
+      );
+      if (seatError) return badRequest(seatError);
+    }
+  }
+
   if (body.is_active !== undefined || body.isActive !== undefined) {
     const nextActive = Boolean(
       body.is_active !== undefined ? body.is_active : body.isActive,
@@ -182,6 +223,7 @@ export async function PATCH(
           address: true,
           role: true,
           isActive: true,
+          supermarketId: true,
           lastLogin: true,
           createdAt: true,
         },
@@ -259,6 +301,9 @@ export async function PATCH(
       address: updated.address ?? "",
       role: updated.role,
       is_active: updated.isActive,
+      supermarket_id: updated.supermarketId
+        ? updated.supermarketId.toString()
+        : null,
       lastLogin: updated.lastLogin,
       createdAt: updated.createdAt,
     });

@@ -14,6 +14,7 @@ import {
 import { requireAdmin } from "@/lib/auth/request";
 import { isEmailValid } from "@/lib/validation";
 import { AuthError, adminCreateUser } from "@/services/auth.service";
+import { parseSupermarketId } from "@/services/supermarket.service";
 
 export async function GET(request: NextRequest) {
   const guard = await requireAdmin(request);
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const role = searchParams.get("role")?.trim();
+    const supermarketParam = searchParams.get("supermarketId")?.trim();
     const take = searchParams.get("take");
     const page = searchParams.get("page");
 
@@ -36,6 +38,12 @@ export async function GET(request: NextRequest) {
       ];
     }
     if (role) where.role = role;
+    if (supermarketParam) {
+      if (!/^\d+$/.test(supermarketParam)) {
+        return badRequest("Invalid supermarket ID.");
+      }
+      where.supermarketId = BigInt(supermarketParam);
+    }
 
     const takeNum = take ? Math.min(Math.max(Number(take), 1), 100) : 50;
     const pageNum = page ? Math.max(Number(page), 1) : 1;
@@ -52,6 +60,7 @@ export async function GET(request: NextRequest) {
           address: true,
           role: true,
           isActive: true,
+          supermarketId: true,
           lastLogin: true,
           createdAt: true,
         },
@@ -72,6 +81,7 @@ export async function GET(request: NextRequest) {
         address: u.address ?? "",
         role: u.role,
         is_active: u.isActive,
+        supermarket_id: u.supermarketId ? u.supermarketId.toString() : null,
         lastLogin: u.lastLogin,
         createdAt: u.createdAt,
       })),
@@ -115,6 +125,10 @@ export async function POST(request: NextRequest) {
   const role = typeof body.role === "string" ? body.role.trim() : "manager";
   const companyName =
     typeof body.companyName === "string" ? body.companyName.trim() : undefined;
+  const supermarketId = parseSupermarketId(body.supermarketId);
+  if (supermarketId === undefined) {
+    return badRequest("Invalid supermarket ID.");
+  }
 
   const errors: Record<string, string[]> = {};
   if (!username) errors.username = ["Username is required."];
@@ -128,7 +142,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const user = await adminCreateUser(
-      { username, email, fullName, phone, address, password, companyName },
+      { username, email, fullName, phone, address, password, companyName, supermarketId },
       role,
     );
     return created({
@@ -140,6 +154,7 @@ export async function POST(request: NextRequest) {
       address: user.address,
       role: user.role,
       is_active: user.is_active,
+      supermarket_id: user.supermarket_id ?? null,
       createdAt: user.created_at,
     });
   } catch (error) {

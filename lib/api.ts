@@ -32,6 +32,9 @@ import type {
   StockAdjustmentResponse,
   StockMovementsResponse,
   StockResponse,
+  Supermarket,
+  SupermarketDetailResponse,
+  SupermarketsResponse,
   Supplier,
   SupplierDetail,
   SuppliersResponse,
@@ -572,6 +575,7 @@ export async function createUser(input: {
   role: string;
   password: string;
   companyName?: string;
+  supermarketId?: string | null;
 }): Promise<User> {
   return request<User>("/api/users", {
     method: "POST",
@@ -592,6 +596,7 @@ export async function updateUser(
     full_name?: string;
     password?: string;
     companyName?: string;
+    supermarketId?: string | null;
   },
 ): Promise<User> {
   return request<User>(`/api/users/${encodeURIComponent(id)}`, {
@@ -603,6 +608,80 @@ export async function updateUser(
 
 export async function deleteUser(id: string): Promise<{ detail: string }> {
   return request<{ detail: string }>(`/api/users/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Supermarkets (admin)                                               */
+/* ------------------------------------------------------------------ */
+
+export async function fetchSupermarkets(
+  search?: string,
+): Promise<SupermarketsResponse> {
+  const query = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  return request<SupermarketsResponse>(`/api/admin/supermarkets${query}`);
+}
+
+export async function fetchSupermarket(
+  id: string,
+): Promise<SupermarketDetailResponse> {
+  return request<SupermarketDetailResponse>(
+    `/api/admin/supermarkets/${encodeURIComponent(id)}`,
+  );
+}
+
+export async function createSupermarket(input: {
+  name: string;
+  location: string;
+  phone: string;
+}): Promise<Supermarket> {
+  return request<Supermarket>("/api/admin/supermarkets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateSupermarket(
+  id: string,
+  input: { name?: string; location?: string; phone?: string },
+): Promise<Supermarket> {
+  return request<Supermarket>(
+    `/api/admin/supermarkets/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function deleteSupermarket(
+  id: string,
+): Promise<{ detail: string }> {
+  return request<{ detail: string }>(
+    `/api/admin/supermarkets/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function uploadSupermarketImage(
+  id: string,
+  file: File,
+): Promise<{ id: string; image_available: boolean; updatedAt: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request(`/api/admin/supermarkets/${encodeURIComponent(id)}/image`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function deleteSupermarketImage(
+  id: string,
+): Promise<{ id: string; image_available: boolean; updatedAt: string }> {
+  return request(`/api/admin/supermarkets/${encodeURIComponent(id)}/image`, {
     method: "DELETE",
   });
 }

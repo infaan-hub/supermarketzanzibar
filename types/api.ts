@@ -22,6 +22,7 @@ export interface AuthUser {
   created_at: string;
   profile_image_available?: boolean;
   profile_image_url?: string | null;
+  supermarket_id?: string | null;
 }
 
 export interface LoginResponse {
@@ -333,6 +334,7 @@ export interface User {
   address?: string;
   role: string;
   is_active: boolean;
+  supermarketId?: string | null;
   lastLogin?: string | null;
   createdAt: string;
 }
@@ -340,6 +342,44 @@ export interface User {
 export interface UsersResponse {
   users: User[];
   pagination: Pagination;
+}
+
+// ---- Supermarkets ----------------------------------------------------------
+
+export interface Supermarket {
+  id: string;
+  name: string;
+  location: string;
+  phone: string;
+  image_available: boolean;
+  image_url: string | null;
+  createdAt: string;
+  updatedAt: string;
+  managersCount: number;
+  marketmastersCount: number;
+  managerLimit: number;
+  marketmasterLimit: number;
+}
+
+export interface SupermarketsResponse {
+  supermarkets: Supermarket[];
+}
+
+export interface SupermarketStaffMember {
+  id: string;
+  username: string;
+  email: string;
+  phone: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  createdAt: string;
+}
+
+export interface SupermarketDetailResponse {
+  supermarket: Supermarket;
+  managers: SupermarketStaffMember[];
+  marketmasters: SupermarketStaffMember[];
 }
 
 // ---- Sales -----------------------------------------------------------------

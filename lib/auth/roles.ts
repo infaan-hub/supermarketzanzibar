@@ -401,7 +401,9 @@ export function requiredRolesForPath(
     pathname === "/users" ||
     pathname.startsWith("/users/") ||
     pathname === "/settings" ||
-    pathname.startsWith("/settings/")
+    pathname.startsWith("/settings/") ||
+    pathname === "/supermarket" ||
+    pathname.startsWith("/supermarket/")
   ) {
     return ADMIN_ROLES;
   }
