@@ -1,8 +1,8 @@
 // Product Barcode Detail (`/barcodes/[id]`).
 //
-// View every barcode registered for one product — the primary product label
-// plus the per-unit stock labels generated on Add Stock — with preview and
-// print actions.
+// Shows the product's primary barcode plus every per-unit stock barcode
+// generated on registration and Add Stock, with preview and PDF download
+// actions. Cards use the dark charcoal / brand-green design system.
 
 "use client";
 
@@ -14,9 +14,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useAuth } from "@/components/auth/auth-provider";
+import { portalHref } from "@/lib/auth/roles";
 import { fetchProductDetail } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import type { ProductDetail } from "@/types/api";
+
+function labelSvgUrl(barcode: string): string {
+  return `/api/barcodes/label?value=${encodeURIComponent(barcode)}&format=svg&height=11&scale=2`;
+}
+
+function labelPdfUrl(barcode: string): string {
+  return `/api/barcodes/label/pdf?value=${encodeURIComponent(barcode)}`;
+}
 
 export default function ProductBarcodeDetailPage({
   params,
@@ -25,6 +35,8 @@ export default function ProductBarcodeDetailPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const { user } = useAuth();
+  const backHref = portalHref(user?.role, "/barcodes");
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +84,7 @@ export default function ProductBarcodeDetailPage({
           type="button"
           variant="secondary"
           size="sm"
-          onClick={() => router.push("/barcodes")}
+          onClick={() => router.push(backHref)}
         >
           Back to Barcode List
         </Button>
@@ -80,18 +92,17 @@ export default function ProductBarcodeDetailPage({
     );
   }
 
-  const labels = product.barcodes ?? [];
+  const primaryBarcode = product.barcode;
+  const stockLabels = (product.barcodes ?? []).filter((b) => !b.isPrimary);
 
   const openPreview = (barcode: string) => {
-    window.open(
-      `/api/barcodes/label?value=${encodeURIComponent(barcode)}&format=svg&height=12&scale=2`,
-      "_blank",
-    );
+    window.open(labelSvgUrl(barcode), "_blank");
   };
 
-  const downloadLabel = (barcode: string) => {
+  const downloadPdf = (barcode: string) => {
     const anchor = document.createElement("a");
-    anchor.href = `/api/barcodes/label?value=${encodeURIComponent(barcode)}&format=svg&download=1`;
+    anchor.href = labelPdfUrl(barcode);
+    anchor.download = `barcode-${barcode}.pdf`;
     anchor.rel = "noopener";
     document.body.appendChild(anchor);
     anchor.click();
@@ -101,14 +112,14 @@ export default function ProductBarcodeDetailPage({
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <Link href="/barcodes" className="text-sm font-medium text-primary hover:underline">
+        <Link href={backHref} className="text-sm font-medium text-primary hover:underline">
           ← All Barcodes
         </Link>
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          onClick={() => router.push("/barcodes")}
+          onClick={() => router.push(backHref)}
         >
           Back to Barcode List
         </Button>
@@ -119,21 +130,48 @@ export default function ProductBarcodeDetailPage({
           <CardTitle>{product.name}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Primary barcode
-              </p>
-            </div>
-            {product.barcode && (
-              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2">
-                <Badge variant="success">Primary</Badge>
-                <span className="font-mono font-semibold text-foreground">
-                  {product.barcode}
-                </span>
+          {primaryBarcode && (
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-lg bg-white p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={labelSvgUrl(primaryBarcode)}
+                    alt={`Primary barcode ${primaryBarcode}`}
+                    className="max-h-12 w-auto max-w-full"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="success">Primary</Badge>
+                    <span className="truncate font-mono text-sm font-semibold text-foreground">
+                      {primaryBarcode}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted">
+                    Product master barcode
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openPreview(primaryBarcode)}
+                >
+                  Preview
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => downloadPdf(primaryBarcode)}
+                >
+                  Download PDF
+                </Button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-4 text-sm text-muted">
             <span>
@@ -162,32 +200,47 @@ export default function ProductBarcodeDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Registered Barcodes ({labels.length})</CardTitle>
+          <CardTitle>Stock Barcodes ({stockLabels.length})</CardTitle>
         </CardHeader>
         <CardContent>
-          {labels.length === 0 ? (
+          {stockLabels.length === 0 ? (
             <EmptyState
-              title="No barcodes"
-              description="Register products on the Stock page to generate Code 128 labels."
+              title="No stock barcodes yet"
+              description="Add stock to this product to generate one unique barcode per unit."
             />
           ) : (
-            <div className="grid gap-2.5">
-              {labels.map((b) => (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {stockLabels.map((b) => (
                 <div
                   key={b.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+                  className="flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md"
                 >
-                  <div className="min-w-0">
-                    <p className="font-mono font-semibold text-foreground truncate">
-                      {b.barcode}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-muted">
+                      Stock unit
                     </p>
                     {b.isPrimary && <Badge variant="success">Primary</Badge>}
                   </div>
-                  <div className="flex items-center gap-2">
+
+                  <div className="mt-3 flex items-center justify-center rounded-lg bg-white p-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={labelSvgUrl(b.barcode)}
+                      alt={`Barcode ${b.barcode}`}
+                      className="max-h-14 w-auto max-w-full"
+                    />
+                  </div>
+
+                  <p className="mt-3 truncate text-center font-mono text-xs font-semibold text-foreground">
+                    {b.barcode}
+                  </p>
+
+                  <div className="mt-3 flex items-center gap-2">
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
+                      className="flex-1"
                       onClick={() => openPreview(b.barcode)}
                     >
                       Preview
@@ -195,10 +248,10 @@ export default function ProductBarcodeDetailPage({
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
-                      onClick={() => downloadLabel(b.barcode)}
+                      className="flex-1"
+                      onClick={() => downloadPdf(b.barcode)}
                     >
-                      Print / PDF
+                      Download PDF
                     </Button>
                   </div>
                 </div>
