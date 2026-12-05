@@ -510,6 +510,26 @@ export async function POST(request: NextRequest) {
       await syncLabel(sourceBarcode, false, "scanned");
     }
 
+    if (quantity > 0) {
+      const unitBarcodeBase = product.barcode;
+      for (let index = 1; index <= quantity; index += 1) {
+        const unitBarcode = `${unitBarcodeBase}-${randomUUID().slice(0, 8).toUpperCase()}-${index}`;
+        try {
+          await createProductBarcode({
+            productId: product.id,
+            barcode: unitBarcode,
+            isPrimary: false,
+          });
+        } catch (labelError) {
+          if (
+            !(labelError instanceof BarcodeError && labelError.code === "unavailable")
+          ) {
+            console.error("Per-unit barcode generation failed:", labelError);
+          }
+        }
+      }
+    }
+
     if (
       shelfPlacementInput &&
       (shelfPlacementInput.positionId || shelfPlacementInput.shelfId)
