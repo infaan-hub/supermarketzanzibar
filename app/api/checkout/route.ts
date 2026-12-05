@@ -19,6 +19,13 @@ import {
   syncTwinDeductionInTx,
 } from "@/services/digital-twin.service";
 import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
+import {
+  BarcodeSaleError,
+  markSaleBarcodesSold,
+  markScannedBarcodesSold,
+  resolveScannedBarcodes,
+  type ResolvedScannedBarcode,
+} from "@/services/barcode-sale.service";
 
 const VALID_METHODS = new Set(["cash", "mobile_money", "card", "bank_transfer"]);
 
@@ -123,8 +130,13 @@ export async function POST(request: NextRequest) {
     }
 
     const items = (body.items ?? []) as CheckoutItem[];
-    if (!Array.isArray(items) || items.length === 0) {
-      return badRequest("At least one item is required.");
+    const barcodes = (Array.isArray(body.barcodes) ? body.barcodes : [])
+      .map((value) => (typeof value === "string" ? value.trim() : ""))
+      .filter(Boolean)
+      .slice(0, 500);
+
+    if (barcodes.length === 0 && (!Array.isArray(items) || items.length === 0)) {
+      return badRequest("At least one item or scanned barcode is required.");
     }
 
     const customerEmail = cleanText(body.customerEmail) ?? "";
@@ -164,23 +176,64 @@ export async function POST(request: NextRequest) {
 
     const sale = await prisma.$transaction(async (tx) => {
       const requestedQuantities = new Map<string, number>();
+      const lines: Array<{
+        productId: bigint;
+        productName: string;
+        quantity: number;
+        price: Prisma.Decimal;
+        total: Prisma.Decimal;
+      }> = [];
+      let scannedLines: ResolvedScannedBarcode[] = [];
 
-      for (const item of items) {
-        if (!item?.productId || !/^\d+$/.test(String(item.productId))) {
-          throw new CheckoutError("Invalid product ID in cart.", 400);
+      if (barcodes.length > 0) {
+        scannedLines = await resolveScannedBarcodes(tx, barcodes);
+        for (const scan of scannedLines) {
+          if (!scan.isActive) {
+            throw new CheckoutError(
+              `Product "${scan.productName}" is not active.`,
+              404,
+            );
+          }
+          if (
+            !Number.isInteger(scan.quantityMultiplier) ||
+            scan.quantityMultiplier <= 0
+          ) {
+            throw new CheckoutError(
+              `Barcode ${scan.barcode} uses a fractional pack size that POS cannot sell.`,
+              400,
+            );
+          }
+          const pid = scan.productId.toString();
+          requestedQuantities.set(
+            pid,
+            (requestedQuantities.get(pid) ?? 0) + scan.quantityMultiplier,
+          );
+          lines.push({
+            productId: scan.productId,
+            productName: scan.productName,
+            quantity: scan.quantityMultiplier,
+            price: scan.unitPrice,
+            total: scan.unitPrice.times(scan.quantityMultiplier),
+          });
         }
-        const quantity = Number(item.quantity);
-        if (!Number.isInteger(quantity) || quantity <= 0) {
-          throw new CheckoutError(
-            `Invalid quantity for product ${item.productId}.`,
-            400,
+      } else {
+        for (const item of items) {
+          if (!item?.productId || !/^\d+$/.test(String(item.productId))) {
+            throw new CheckoutError("Invalid product ID in cart.", 400);
+          }
+          const quantity = Number(item.quantity);
+          if (!Number.isInteger(quantity) || quantity <= 0) {
+            throw new CheckoutError(
+              `Invalid quantity for product ${item.productId}.`,
+              400,
+            );
+          }
+          const pid = String(item.productId);
+          requestedQuantities.set(
+            pid,
+            (requestedQuantities.get(pid) ?? 0) + quantity,
           );
         }
-        const pid = String(item.productId);
-        requestedQuantities.set(
-          pid,
-          (requestedQuantities.get(pid) ?? 0) + quantity,
-        );
       }
 
       const uniqueIds = Array.from(requestedQuantities.keys()).map((id) =>
@@ -191,39 +244,33 @@ export async function POST(request: NextRequest) {
         select: { id: true, name: true, quantity: true, price: true },
       });
 
-      const lines: Array<{
-        productId: bigint;
-        productName: string;
-        quantity: number;
-        price: Prisma.Decimal;
-        total: Prisma.Decimal;
-      }> = [];
-
-      for (const item of items) {
-        const pid = BigInt(item.productId);
-        const product = products.find((p) => p.id === pid);
+      for (const [pidStr, qty] of requestedQuantities.entries()) {
+        const product = products.find((p) => p.id === BigInt(pidStr));
         if (!product) {
-          throw new CheckoutError(`Product not found: ${item.productId}`, 404);
+          throw new CheckoutError(`Product not found: ${pidStr}`, 404);
         }
-
-        const totalRequested =
-          requestedQuantities.get(String(item.productId)) ?? Number(item.quantity);
-        if (product.quantity < totalRequested) {
+        if (product.quantity < qty) {
           throw new CheckoutError(
-            `Insufficient stock for "${product.name}". Available: ${product.quantity}, requested: ${totalRequested}.`,
+            `Insufficient stock for "${product.name}". Available: ${product.quantity}, requested: ${qty}.`,
             409,
           );
         }
+      }
 
-        const quantity = Number(item.quantity);
-        const price = new Prisma.Decimal(product.price);
-        lines.push({
-          productId: product.id,
-          productName: product.name,
-          quantity,
-          price,
-          total: price.times(quantity),
-        });
+      if (barcodes.length === 0) {
+        for (const item of items) {
+          const pid = BigInt(item.productId);
+          const product = products.find((p) => p.id === pid)!;
+          const quantity = Number(item.quantity);
+          const price = new Prisma.Decimal(product.price);
+          lines.push({
+            productId: product.id,
+            productName: product.name,
+            quantity,
+            price,
+            total: price.times(quantity),
+          });
+        }
       }
 
       // Deduct stock atomically per product AND synchronize 3D Digital Twin
@@ -332,6 +379,23 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      // Mark the exact scanned labels sold, or consume unsold unit labels FIFO
+      // for product-quantity carts. This keeps the barcode viewer in sync.
+      if (scannedLines.length > 0) {
+        await markScannedBarcodesSold(tx, createdSale.id, scannedLines);
+      } else {
+        await markSaleBarcodesSold(
+          tx,
+          createdSale.id,
+          new Map(
+            Array.from(requestedQuantities.entries()).map(([id, qty]) => [
+              BigInt(id),
+              qty,
+            ]),
+          ),
+        );
+      }
+
       // Award loyalty points (1 pt per 1,000 TZS) for linked customer accounts.
       if (validCustomerId !== null) {
         const earnedPoints = Math.floor(Number(finalAmount) / 1000);
@@ -366,6 +430,7 @@ export async function POST(request: NextRequest) {
         ...createdSale,
         payment,
         lines,
+        scannedCount: scannedLines.length,
         touchedShelfIds,
         touchedPositionIds,
         positionUpdates,
@@ -409,16 +474,13 @@ export async function POST(request: NextRequest) {
       controlNumber: sale.payment.controlNumber,
       customerFullName,
       customerEmail,
-      items: sale.items.map((i) => {
-        const line = sale.lines.find((l) => l.productId === i.productId);
-        return {
-          productId: i.productId.toString(),
-          productName: line?.productName ?? "",
-          price: Number(i.price),
-          quantity: i.quantity,
-          lineTotal: Number(i.total),
-        };
-      }),
+      items: sale.lines.map((line) => ({
+        productId: line.productId.toString(),
+        productName: line.productName,
+        price: Number(line.price),
+        quantity: line.quantity,
+        lineTotal: Number(line.total),
+      })),
       subtotal,
       discount,
       taxAmount,
@@ -457,6 +519,15 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof CheckoutError) {
       return json({ detail: error.message }, { status: error.status });
+    }
+    if (error instanceof BarcodeSaleError) {
+      const status =
+        error.code === "sold"
+          ? 409
+          : error.code === "not_found" || error.code === "inactive"
+            ? 404
+            : 400;
+      return json({ detail: error.message }, { status });
     }
     console.error("Checkout failed:", error);
     return serverError(

@@ -2,7 +2,7 @@
 // POST /api/barcodes/lookup { barcode }  - Same, for scanner clients that POST.
 
 import type { NextRequest } from "next/server";
-import { badRequest, json, notFound, serverError } from "@/lib/http";
+import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { resolveBarcode } from "@/services/barcode.service";
@@ -29,6 +29,12 @@ async function lookup(rawBarcode: string | null | undefined) {
 
     if (!result.product.isActive) {
       return notFound(`Product "${result.product.name}" is not active.`);
+    }
+
+    if (result.isSold) {
+      return conflict(
+        `Barcode "${barcode}" has already been sold and cannot be scanned again.`,
+      );
     }
 
     return json(result, {

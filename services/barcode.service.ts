@@ -32,6 +32,8 @@ export interface BarcodeLookupResult {
   stock: number;
   availableUnits: number;
   inStock: boolean;
+  /** True when this exact stock-unit label was already sold. */
+  isSold: boolean;
 }
 
 export class BarcodeError extends Error {
@@ -88,12 +90,14 @@ export async function resolveBarcode(
   const quantityMultiplier = record?.quantityMultiplier ?? new Prisma.Decimal(1);
   const unitPrice = new Prisma.Decimal(product.price);
   const packagePrice = unitPrice.times(quantityMultiplier);
-  const availableUnits = quantityMultiplier.gt(0)
-    ? new Prisma.Decimal(product.quantity)
-        .div(quantityMultiplier)
-        .floor()
-        .toNumber()
-    : 0;
+  const isSold = Boolean(record?.soldAt) && !record?.isPrimary;
+  const availableUnits =
+    !isSold && quantityMultiplier.gt(0)
+      ? new Prisma.Decimal(product.quantity)
+          .div(quantityMultiplier)
+          .floor()
+          .toNumber()
+      : 0;
 
   return {
     barcode,
@@ -119,7 +123,8 @@ export async function resolveBarcode(
     price: packagePrice.toFixed(2),
     stock: product.quantity,
     availableUnits,
-    inStock: product.isActive && availableUnits > 0,
+    inStock: product.isActive && !isSold && availableUnits > 0,
+    isSold,
   };
 }
 
@@ -133,17 +138,27 @@ const barcodeSelect = {
   createdAt: true,
 } satisfies Prisma.ProductBarcodeSelect;
 
-/** List all labels attached to a product, primary label first. */
+/** List all unsold labels attached to a product, primary label first. */
 export async function listProductBarcodes(productId: bigint) {
   try {
     return await prisma.productBarcode.findMany({
-      where: { productId },
+      where: { productId, soldAt: null },
       select: barcodeSelect,
       orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
     });
   } catch (error) {
-    if (isMissingBarcodeTable(error)) return [];
-    throw error;
+    if (!isMissingBarcodeTable(error)) throw error;
+    // Legacy database without the sold-state migration: every label is unsold.
+    try {
+      return await prisma.productBarcode.findMany({
+        where: { productId },
+        select: barcodeSelect,
+        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+      });
+    } catch (fallbackError) {
+      if (isMissingBarcodeTable(fallbackError)) return [];
+      throw fallbackError;
+    }
   }
 }
 
@@ -168,11 +183,19 @@ export async function listAllBarcodes() {
 
   try {
     extraLabels = await prisma.productBarcode.findMany({
-      where: { product: { isActive: true } },
+      where: { product: { isActive: true }, soldAt: null },
       orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
     });
   } catch (error) {
     if (!isMissingBarcodeTable(error)) throw error;
+    try {
+      extraLabels = await prisma.productBarcode.findMany({
+        where: { product: { isActive: true } },
+        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+      });
+    } catch (fallbackError) {
+      if (!isMissingBarcodeTable(fallbackError)) throw fallbackError;
+    }
   }
 
   const productById = new Map(products.map((p) => [p.id.toString(), p]));

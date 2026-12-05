@@ -9,6 +9,7 @@ import { requirePos, requireStaff } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
 import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 import { isMissingTwinTables } from "@/services/digital-twin.service";
+import { releaseSaleBarcodes } from "@/services/barcode-sale.service";
 
 function parseSaleId(raw: string): bigint | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -213,6 +214,9 @@ export async function PATCH(
             data: { status: "refunded" },
           });
         }
+
+        // Put the physical labels back on sale.
+        await releaseSaleBarcodes(tx, saleId);
       }
     });
 

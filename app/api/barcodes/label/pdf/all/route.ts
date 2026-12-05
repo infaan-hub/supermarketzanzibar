@@ -50,12 +50,21 @@ export async function GET(request: Request) {
     let registeredLabels: Array<{ barcode: string }> = [];
     try {
       registeredLabels = await prisma.productBarcode.findMany({
-        where: { productId },
+        where: { productId, soldAt: null },
         orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
         select: { barcode: true },
       });
     } catch (error) {
       if (!isMissingBarcodeTable(error)) throw error;
+      try {
+        registeredLabels = await prisma.productBarcode.findMany({
+          where: { productId },
+          orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+          select: { barcode: true },
+        });
+      } catch (fallbackError) {
+        if (!isMissingBarcodeTable(fallbackError)) throw fallbackError;
+      }
     }
 
     // Primary first, then every per-unit stock label, without duplicates.

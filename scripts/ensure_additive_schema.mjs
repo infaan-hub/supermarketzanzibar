@@ -2,11 +2,10 @@
 // Non-destructive additive schema applier run during production deploys
 // (`npm run build`) or manually (`npm run prisma:deploy:safe`).
 //
-// Reads the exact idempotent SQL in
-// `prisma/migrations/20261122000000_add_digital_twin_models/migration.sql`
-// and executes each statement safely without requiring a baselined
-// `_prisma_migrations` table on legacy Django-origin Neon databases.
-// Skips cleanly during offline/placeholder builds.
+// Reads the exact idempotent SQL in the additive migrations below and executes
+// each statement safely without requiring a baselined `_prisma_migrations`
+// table on legacy Django-origin Neon databases. Skips cleanly during
+// offline/placeholder builds.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -14,10 +13,16 @@ import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const migrationPath = path.resolve(
-  __dirname,
-  "../prisma/migrations/20261122000000_add_digital_twin_models/migration.sql",
-);
+const migrationPaths = [
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261122000000_add_digital_twin_models/migration.sql",
+  ),
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261205000000_add_barcode_sold_state/migration.sql",
+  ),
+];
 
 function isUsableDatabaseUrl(url) {
   if (!url || typeof url !== "string") return false;
@@ -73,8 +78,9 @@ async function main() {
     return;
   }
 
-  const sql = fs.readFileSync(migrationPath, "utf8");
-  const statements = splitSqlStatements(sql);
+  const statements = migrationPaths.flatMap((migrationPath) =>
+    splitSqlStatements(fs.readFileSync(migrationPath, "utf8")),
+  );
   const prisma = new PrismaClient();
 
   try {
@@ -85,7 +91,7 @@ async function main() {
       await prisma.$executeRawUnsafe(stmt);
     }
     console.log(
-      "[ensure-schema] Digital Twin additive tables & columns are up to date.",
+      "[ensure-schema] Additive tables & columns are up to date.",
     );
   } catch (error) {
     console.warn(

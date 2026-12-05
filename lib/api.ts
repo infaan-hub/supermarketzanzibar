@@ -631,7 +631,9 @@ export async function updateSaleStatus(
 }
 
 export interface CheckoutPayload {
-  items: Array<{ productId: string; quantity: number; price?: number }>;
+  items?: Array<{ productId: string; quantity: number; price?: number }>;
+  /** Exact stock-unit barcodes scanned by the market POS camera. */
+  barcodes?: string[];
   customerId?: string | null;
   customerFullName?: string;
   customerEmail?: string;
@@ -669,6 +671,48 @@ export async function submitCheckout(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export async function fetchPosPreorders(options?: {
+  search?: string;
+  status?: string;
+}): Promise<import("@/types/api").PosPreordersResponse> {
+  const params = new URLSearchParams();
+  if (options?.search?.trim()) params.set("search", options.search.trim());
+  if (options?.status && options.status !== "all") {
+    params.set("status", options.status);
+  }
+  const query = params.toString();
+  return request<import("@/types/api").PosPreordersResponse>(
+    `/api/pos/preorders${query ? `?${query}` : ""}`,
+  );
+}
+
+export async function confirmPosPreorder(id: string): Promise<{
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+}> {
+  return request(`/api/pos/preorders/${encodeURIComponent(id)}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
+}
+
+export async function confirmPosPreorderPayment(
+  id: string,
+  paymentMethod: "cash" | "mobile_money" | "card" | "bank_transfer",
+): Promise<import("@/types/api").PosPreorderPaymentResponse> {
+  return request<import("@/types/api").PosPreorderPaymentResponse>(
+    `/api/pos/preorders/${encodeURIComponent(id)}/payment`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentMethod }),
+    },
+  );
 }
 
 /* ------------------------------------------------------------------ */

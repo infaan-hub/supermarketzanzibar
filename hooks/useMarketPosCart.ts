@@ -1,0 +1,308 @@
+// Market POS barcode-level cart.
+//
+// Each scan is one physical stock label, so duplicate scans can be rejected
+// and the checkout API can stamp the exact sold labels. State is persisted to
+// localStorage between the camera, cart, and receipt routes.
+
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { submitCheckout } from "@/lib/api";
+import { useStoreSettings } from "@/hooks/useStoreSettings";
+
+export interface MarketPosScan {
+  barcode: string;
+  productId: string;
+  productName: string;
+  /** Price of the scanned package (unit price × quantity multiplier). */
+  price: number;
+  unitPrice: number;
+  quantityMultiplier: number;
+  unitId: string | null;
+  scannedAt: string;
+}
+
+export interface MarketPosGroup {
+  productId: string;
+  productName: string;
+  unitPrice: number;
+  quantityMultiplier: number;
+  quantity: number;
+  total: number;
+  scans: MarketPosScan[];
+}
+
+export type MarketPosPaymentMethod =
+  | "cash"
+  | "mobile_money"
+  | "card"
+  | "bank_transfer";
+
+export interface MarketPosReceipt {
+  saleId: string;
+  controlNumber: string;
+  customerFullName: string;
+  customerEmail: string;
+  subtotal: number;
+  discount: number;
+  taxAmount: number;
+  taxRatePercent: number;
+  grandTotal: number;
+  items: Array<{
+    productName: string;
+    quantity: number;
+    price: number;
+    total: number;
+  }>;
+  paymentMethod: string;
+  createdAt: string;
+}
+
+export const MARKET_POS_SCANS_KEY = "ss_market_pos_scans";
+export const MARKET_POS_PAYMENT_KEY = "ss_market_pos_payment";
+export const MARKET_POS_RECEIPT_KEY = "ss_market_pos_receipt";
+
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function readMarketPosReceipt(): MarketPosReceipt | null {
+  return readJson<MarketPosReceipt | null>(MARKET_POS_RECEIPT_KEY, null);
+}
+
+export function useMarketPosCart() {
+  const { settings } = useStoreSettings();
+  const [scans, setScans] = useState<MarketPosScan[]>(() =>
+    readJson<MarketPosScan[]>(MARKET_POS_SCANS_KEY, []),
+  );
+  // Mirror state in a ref so a second camera frame cannot add the same label
+  // before React has committed the first scan.
+  const scansRef = useRef<MarketPosScan[]>(scans);
+  const [paymentMethod, setPaymentMethod] = useState<MarketPosPaymentMethod>(
+    () => readJson<MarketPosPaymentMethod>(MARKET_POS_PAYMENT_KEY, "cash"),
+  );
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<MarketPosReceipt | null>(null);
+
+  useEffect(() => {
+    scansRef.current = scans;
+    try {
+      window.localStorage.setItem(MARKET_POS_SCANS_KEY, JSON.stringify(scans));
+    } catch {
+      // ignore
+    }
+  }, [scans]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        MARKET_POS_PAYMENT_KEY,
+        JSON.stringify(paymentMethod),
+      );
+    } catch {
+      // ignore
+    }
+  }, [paymentMethod]);
+
+  const groups = useMemo(() => {
+    const byProduct = new Map<string, MarketPosGroup>();
+    for (const scan of scans) {
+      let group = byProduct.get(scan.productId);
+      if (!group) {
+        group = {
+          productId: scan.productId,
+          productName: scan.productName,
+          unitPrice: scan.unitPrice,
+          quantityMultiplier: scan.quantityMultiplier,
+          quantity: 0,
+          total: 0,
+          scans: [],
+        };
+        byProduct.set(scan.productId, group);
+      }
+      group.quantity += 1;
+      group.total += scan.price;
+      group.scans.push(scan);
+    }
+    return Array.from(byProduct.values());
+  }, [scans]);
+
+  const subtotal = useMemo(
+    () => scans.reduce((sum, scan) => sum + scan.price, 0),
+    [scans],
+  );
+  const taxRatePercent = settings.taxRatePercent;
+  const taxAmount = subtotal * (taxRatePercent / 100);
+  const grandTotal = subtotal + taxAmount;
+  const itemCount = scans.length;
+  const baseUnitCount = useMemo(
+    () =>
+      scans.reduce(
+        (sum, scan) => sum + Math.max(1, Math.ceil(scan.quantityMultiplier)),
+        0,
+      ),
+    [scans],
+  );
+
+  const hasBarcode = useCallback(
+    (barcode: string) =>
+      scansRef.current.some((scan) => scan.barcode === barcode),
+    [],
+  );
+
+  /** Add one scanned label. Returns false when it is already in the cart. */
+  const addScan = useCallback(
+    (scan: Omit<MarketPosScan, "scannedAt">): boolean => {
+      if (
+        scansRef.current.some((item) => item.barcode === scan.barcode)
+      ) {
+        return false;
+      }
+      const next = [
+        ...scansRef.current,
+        { ...scan, scannedAt: new Date().toISOString() },
+      ];
+      scansRef.current = next;
+      setScans(next);
+      return true;
+    },
+    [],
+  );
+
+  const removeScan = useCallback((barcode: string) => {
+    const next = scansRef.current.filter(
+      (scan) => scan.barcode !== barcode,
+    );
+    scansRef.current = next;
+    setScans(next);
+  }, []);
+
+  const removeLastProductScan = useCallback((productId: string) => {
+    const next = [...scansRef.current];
+    for (let index = next.length - 1; index >= 0; index -= 1) {
+      if (next[index].productId === productId) {
+        next.splice(index, 1);
+        break;
+      }
+    }
+    scansRef.current = next;
+    setScans(next);
+  }, []);
+
+  const clearScans = useCallback(() => {
+    scansRef.current = [];
+    setScans([]);
+    setCheckoutError(null);
+    setReceipt(null);
+    try {
+      window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const checkout = useCallback(async (): Promise<MarketPosReceipt | null> => {
+    if (scans.length === 0) {
+      setCheckoutError("Scan at least one barcode before confirming payment.");
+      return null;
+    }
+
+    const barcodes = Array.from(new Set(scans.map((scan) => scan.barcode)));
+    const idempotencyKey =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `market-pos-${crypto.randomUUID()}`
+        : `market-pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    setCheckingOut(true);
+    setCheckoutError(null);
+
+    try {
+      const result = await submitCheckout({
+        barcodes,
+        paymentMethod,
+        taxRatePercent,
+        customerFullName: "Walk-in Customer",
+        idempotencyKey,
+      });
+
+      const newReceipt: MarketPosReceipt = {
+        saleId: result.sale.id,
+        controlNumber: result.sale.controlNumber,
+        customerFullName: result.sale.customerFullName,
+        customerEmail: result.sale.customerEmail,
+        subtotal: result.sale.subtotal,
+        discount: result.sale.discount,
+        taxAmount: result.sale.taxAmount,
+        taxRatePercent,
+        grandTotal: result.sale.grandTotal,
+        items: scans.map((scan) => ({
+          productName: scan.productName,
+          quantity: Math.max(1, Math.ceil(scan.quantityMultiplier)),
+          price: scan.unitPrice,
+          total: scan.price,
+        })),
+        paymentMethod: result.sale.paymentMethod,
+        createdAt: result.sale.createdAt,
+      };
+
+      setReceipt(newReceipt);
+      try {
+        window.localStorage.setItem(
+          MARKET_POS_RECEIPT_KEY,
+          JSON.stringify(newReceipt),
+        );
+        // Keep the shared receipt page working for the market POS too.
+        window.localStorage.setItem("ss_receipt", JSON.stringify(newReceipt));
+      } catch {
+        // ignore
+      }
+
+      scansRef.current = [];
+      setScans([]);
+      try {
+        window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
+      } catch {
+        // ignore
+      }
+      return newReceipt;
+    } catch (error) {
+      setCheckoutError(
+        error instanceof Error ? error.message : "Unable to confirm payment.",
+      );
+      return null;
+    } finally {
+      setCheckingOut(false);
+    }
+  }, [paymentMethod, scans, taxRatePercent]);
+
+  return {
+    scans,
+    groups,
+    paymentMethod,
+    setPaymentMethod,
+    checkingOut,
+    checkoutError,
+    setCheckoutError,
+    receipt,
+    itemCount,
+    baseUnitCount,
+    subtotal,
+    taxRatePercent,
+    taxAmount,
+    grandTotal,
+    hasBarcode,
+    addScan,
+    removeScan,
+    removeLastProductScan,
+    clearScans,
+    checkout,
+  };
+}

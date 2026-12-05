@@ -26,6 +26,8 @@ export interface BarcodeCameraScannerProps {
   continuous?: boolean;
   /** Play a short confirmation beep for every accepted scan. */
   beepOnScan?: boolean;
+  /** Play a lower double buzz when `onScan` returns false (duplicate/rejected). */
+  rejectBeepOnScan?: boolean;
   className?: string;
   startLabel?: string;
   /** Text shown under the live camera preview. */
@@ -65,6 +67,47 @@ function playBeep(context: AudioContext | null): void {
 
   try {
     navigator.vibrate?.(60);
+  } catch {
+    // Vibration is optional.
+  }
+}
+
+function playRejectBeep(context: AudioContext | null): void {
+  if (!context) return;
+
+  try {
+    if (context.state === "suspended") void context.resume();
+
+    const start = context.currentTime;
+    const first = context.createOscillator();
+    const firstGain = context.createGain();
+    first.type = "square";
+    first.frequency.setValueAtTime(220, start);
+    firstGain.gain.setValueAtTime(0.0001, start);
+    firstGain.gain.exponentialRampToValueAtTime(0.15, start + 0.01);
+    firstGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
+    first.connect(firstGain);
+    firstGain.connect(context.destination);
+    first.start(start);
+    first.stop(start + 0.13);
+
+    const second = context.createOscillator();
+    const secondGain = context.createGain();
+    second.type = "square";
+    second.frequency.setValueAtTime(170, start + 0.16);
+    secondGain.gain.setValueAtTime(0.0001, start + 0.16);
+    secondGain.gain.exponentialRampToValueAtTime(0.14, start + 0.17);
+    secondGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+    second.connect(secondGain);
+    secondGain.connect(context.destination);
+    second.start(start + 0.16);
+    second.stop(start + 0.32);
+  } catch {
+    // Audio is a nicety; scanning must keep working without it.
+  }
+
+  try {
+    navigator.vibrate?.([70, 50, 70]);
   } catch {
     // Vibration is optional.
   }
@@ -115,6 +158,7 @@ export function BarcodeCameraScanner({
   disabled = false,
   continuous = false,
   beepOnScan = false,
+  rejectBeepOnScan = false,
   className,
   startLabel = "Scan with camera",
   activeHint = "Point the camera at a barcode.",
@@ -138,6 +182,7 @@ export function BarcodeCameraScanner({
   const onScanRef = useRef(onScan);
   const continuousRef = useRef(continuous);
   const beepOnScanRef = useRef(beepOnScan);
+  const rejectBeepOnScanRef = useRef(rejectBeepOnScan);
 
   useEffect(() => {
     onScanRef.current = onScan;
@@ -150,6 +195,10 @@ export function BarcodeCameraScanner({
   useEffect(() => {
     beepOnScanRef.current = beepOnScan;
   }, [beepOnScan]);
+
+  useEffect(() => {
+    rejectBeepOnScanRef.current = rejectBeepOnScan;
+  }, [rejectBeepOnScan]);
 
   useEffect(() => {
     setSupported(cameraIsSupported());
@@ -315,7 +364,11 @@ export function BarcodeCameraScanner({
 
         void Promise.resolve(onScanRef.current(barcode))
           .then((accepted) => {
-            if (accepted !== false && beepOnScanRef.current) {
+            if (accepted === false) {
+              if (rejectBeepOnScanRef.current) {
+                playRejectBeep(audioContextRef.current);
+              }
+            } else if (beepOnScanRef.current) {
               playBeep(audioContextRef.current);
             }
           })

@@ -186,6 +186,7 @@ export interface BarcodeLookupResponse {
   stock: number;
   availableUnits: number;
   inStock: boolean;
+  isSold?: boolean;
 }
 
 export interface BulkBarcodeItem {
@@ -403,6 +404,51 @@ export interface SaleDetail {
 export interface SalesResponse {
   sales: Sale[];
   pagination: Pagination;
+}
+
+export interface PosPreorderRecord {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus: string;
+  paymentMethod: string;
+  controlNumber: string | null;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryLocation: string;
+  itemsCount: number;
+  grandTotal: number;
+  createdAt: string;
+}
+
+export interface PosPreordersResponse {
+  orders: PosPreorderRecord[];
+  summary: {
+    total: number;
+    pending: number;
+    completed: number;
+    cancelled: number;
+  };
+}
+
+export interface PosPreorderPaymentResponse {
+  sale: {
+    id: string;
+    orderNumber: string;
+    customerFullName: string;
+    customerEmail: string;
+    paymentMethod: string;
+    status: string;
+    subtotal: number;
+    discount: number;
+    taxAmount: number;
+    grandTotal: number;
+    paymentStatus: string;
+    controlNumber: string;
+    createdAt: string;
+  };
+  receipt: string;
 }
 
 // ---- Stock & Movements -----------------------------------------------------

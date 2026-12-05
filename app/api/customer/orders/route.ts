@@ -14,6 +14,7 @@ import {
   syncTwinDeductionInTx,
 } from "@/services/digital-twin.service";
 import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
+import { markSaleBarcodesSold } from "@/services/barcode-sale.service";
 
 export const dynamic = "force-dynamic";
 
@@ -404,9 +405,9 @@ export async function POST(request: NextRequest) {
           discount: new Prisma.Decimal("0.00"),
           finalAmount: new Prisma.Decimal(finalNum.toFixed(2)),
           paymentMethod,
-          paymentConfirmed: true,
+          paymentConfirmed: false,
           termsAccepted: true,
-          status: "completed",
+          status: "pending_payment",
           deliveryLocation:
             deliveryAddress ||
             userRecord.address ||
@@ -427,7 +428,7 @@ export async function POST(request: NextRequest) {
         data: {
           controlNumber,
           paymentMethod,
-          status: "confirmed",
+          status: "pending",
           saleId: sale.id,
         },
       });
@@ -473,6 +474,10 @@ export async function POST(request: NextRequest) {
           if (!isMissingTwinTables(err)) throw err;
         }
       }
+
+      // Reserve the physical labels immediately so the barcode viewer matches
+      // the stock that was just deducted for this preorder.
+      await markSaleBarcodesSold(tx, sale.id, normalizedMap);
 
       const loyaltyEarned = Math.max(1, Math.floor(finalNum / 1000));
       await tx.customer.update({
