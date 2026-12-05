@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -327,7 +328,7 @@ export default function WarehousePage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                Transfer Warehouse Reserve → Retail Shelf
+                Transfer Warehouse Reserve <ArrowRightIcon className="h-4 w-4" /> Retail Shelf
               </CardTitle>
             </CardHeader>
             <CardContent>

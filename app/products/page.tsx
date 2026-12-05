@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ArrowRightIcon, StarIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
@@ -542,7 +543,7 @@ export default function ProductsPage() {
                     />
                   </div>
 
-                  {/* Automatic category → department → shelf → product-type routing */}
+                  {/* Automatic category to department to shelf to product-type routing */}
                   <div
                     className={cn(
                       "space-y-2 rounded-lg border p-3.5",
@@ -593,11 +594,11 @@ export default function ProductsPage() {
                               autoRouteAsset.entry.departmentLabel ??
                               categoryRoute.departmentCode}
                           </span>
-                          <span className="mx-1.5 text-muted">→</span>
+                          <span className="mx-1.5 text-muted"><ArrowRightIcon className="h-4 w-4" /></span>
                           <span className="font-mono text-xs">
                             {categoryRoute.shelfCode}
                           </span>
-                          <span className="mx-1.5 text-muted">→</span>
+                          <span className="mx-1.5 text-muted"><ArrowRightIcon className="h-4 w-4" /></span>
                           <span className="font-semibold">
                             {effectiveAssetEntry.name}
                           </span>
@@ -1108,14 +1109,14 @@ function ProductCard({
       <div className="mt-auto flex items-end justify-between gap-1 border-t border-white/[0.06] pt-3 text-xs">
         <div className="flex flex-col items-start gap-0.5">
           <div className="flex items-center gap-1 font-bold text-white">
-            <span className="text-xs text-[#4CAF50] sm:text-sm">★</span>
+            <StarIcon className="h-3.5 w-3.5 text-[#4CAF50]" />
             <span>{rating}</span>
           </div>
           <Link
             href={detailHref}
             className="text-[10px] font-semibold text-[#4CAF50] hover:underline sm:text-[11px]"
           >
-            Manage →
+            Manage <ArrowRightIcon className="h-3 w-3" />
           </Link>
         </div>
 

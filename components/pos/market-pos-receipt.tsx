@@ -8,6 +8,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   formatBusinessDateTime,
@@ -262,7 +263,9 @@ export function MarketPosReceipt({
       </div>
 
       <p className="text-center text-[11px] text-muted print:hidden">
-        A permanent copy is available from Sales → Order #{receipt.saleId}.
+        A permanent copy is available from Sales{" "}
+        <ArrowRightIcon className="inline h-3 w-3 align-[-1px]" /> Order #
+        {receipt.saleId}.
       </p>
     </div>
   );

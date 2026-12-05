@@ -7,6 +7,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, CloseIcon, RotateCcwIcon, RotateCwIcon } from "@/components/ui/icons";
 import { formatMoney } from "@/lib/format";
 import { computeColumnRowPlan } from "@/lib/digital-twin/product-layout";
 import {
@@ -746,7 +747,7 @@ export function Interactive3DStorefront({
                 onClick={() => setShelfSearch("")}
                 aria-label="Clear spotlight search"
               >
-                ✕
+                <CloseIcon className="h-3.5 w-3.5" />
               </Button>
             </>
           )}
@@ -991,7 +992,7 @@ export function Interactive3DStorefront({
                     title="Turn left (Q)"
                     aria-label="Turn left"
                   >
-                    ↺
+                    <RotateCcwIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1000,7 +1001,7 @@ export function Interactive3DStorefront({
                     title="Move forward (W / Up arrow)"
                     aria-label="Move forward"
                   >
-                    ↑
+                    <ArrowUpIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1009,7 +1010,7 @@ export function Interactive3DStorefront({
                     title="Turn right (E)"
                     aria-label="Turn right"
                   >
-                    ↻
+                    <RotateCwIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1018,7 +1019,7 @@ export function Interactive3DStorefront({
                     title="Move left (A / Left arrow)"
                     aria-label="Move left"
                   >
-                    ←
+                    <ArrowLeftIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1027,7 +1028,7 @@ export function Interactive3DStorefront({
                     title="Move back (S / Down arrow)"
                     aria-label="Move back"
                   >
-                    ↓
+                    <ArrowDownIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
@@ -1036,7 +1037,7 @@ export function Interactive3DStorefront({
                     title="Move right (D / Right arrow)"
                     aria-label="Move right"
                   >
-                    →
+                    <ArrowRightIcon className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <p className="hidden max-w-[180px] pr-1 text-[11px] leading-snug text-muted sm:block">

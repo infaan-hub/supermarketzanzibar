@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { SkeletonText } from "@/components/ui/skeleton";
 import {
   Table,
@@ -247,7 +248,7 @@ export default function StockPage() {
             </Badge>
             <Link href={portalHref(user?.role, "/stock/movements")}>
               <Button size="sm" variant="secondary">
-                Stock History →
+                Stock History <ArrowRightIcon className="h-3 w-3" />
               </Button>
             </Link>
           </>

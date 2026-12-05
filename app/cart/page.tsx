@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { MarketplaceOrderTicket } from "@/components/storefront/guest-storefront";
 import { useGuestBasket } from "@/hooks/useGuestBasket";
 
@@ -24,7 +25,8 @@ export default function CartPage() {
         actions={
           <Link href="/dashboard">
             <Button size="sm" variant="secondary">
-              ← Back to Shopping
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              Back to Shopping
             </Button>
           </Link>
         }

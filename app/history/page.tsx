@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ChevronDownIcon, ChevronUpIcon } from "@/components/ui/icons";
 import { useGuestBasket } from "@/hooks/useGuestBasket";
 import { fetchCustomerOrders } from "@/lib/api";
 import {
@@ -396,7 +397,13 @@ export default function CustomerPurchaseHistoryPage() {
                         Purchase log ({item.purchases.length}{" "}
                         {item.purchases.length === 1 ? "entry" : "entries"})
                       </span>
-                      <span>{expanded ? "▲" : "▼"}</span>
+                      <span aria-hidden="true">
+                        {expanded ? (
+                          <ChevronUpIcon className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDownIcon className="h-3.5 w-3.5" />
+                        )}
+                      </span>
                     </button>
 
                     {expanded && (

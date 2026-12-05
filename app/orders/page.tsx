@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { useGuestBasket } from "@/hooks/useGuestBasket";
 import { fetchCustomerOrders } from "@/lib/api";
 import {
@@ -291,7 +292,7 @@ export default function CustomerOrdersPage() {
                       size="sm"
                       onClick={() => router.push("/dashboard")}
                     >
-                      Go to Cart →
+                      Go to Cart <ArrowRightIcon className="h-3 w-3" />
                     </Button>
                   )}
                 </div>

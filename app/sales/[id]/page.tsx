@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
 import {
@@ -148,7 +149,8 @@ export default function SaleDetailPage({
             href="/sales"
             className="text-xs font-medium text-muted hover:text-foreground hover:underline"
           >
-            ← All sales
+            <ArrowLeftIcon className="h-3 w-3" />
+            All sales
           </Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">

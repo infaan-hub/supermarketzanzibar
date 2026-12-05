@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -48,7 +49,8 @@ export default function ShoppingCartPage() {
         actions={
           <Link href="/pos">
             <Button size="sm" variant="secondary">
-              ← Back to POS Terminal
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              Back to POS Terminal
             </Button>
           </Link>
         }

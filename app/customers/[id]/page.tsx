@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -136,9 +137,10 @@ export default function CustomerDetailPage({
       <div className="border-b border-border pb-4">
         <Link
           href="/customers"
-          className="text-xs font-medium text-muted hover:text-foreground hover:underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-foreground hover:underline"
         >
-          ← All customers
+          <ArrowLeftIcon className="h-3 w-3" />
+          All customers
         </Link>
         <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">

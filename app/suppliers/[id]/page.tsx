@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -134,7 +135,8 @@ export default function SupplierDetailPage({
             href={suppliersHref}
             className="text-xs font-medium text-muted hover:text-foreground hover:underline"
           >
-            ← All suppliers
+            <ArrowLeftIcon className="h-3 w-3" />
+            All suppliers
           </Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">

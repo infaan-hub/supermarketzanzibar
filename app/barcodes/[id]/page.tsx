@@ -10,6 +10,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -113,7 +114,8 @@ export default function ProductBarcodeDetailPage({
     <div className="mx-auto max-w-[1400px] space-y-6">
       <div className="flex items-center justify-between gap-3">
         <Link href={backHref} className="text-sm font-medium text-primary hover:underline">
-          ← All Barcodes
+          <ArrowLeftIcon className="h-3 w-3" />
+          All Barcodes
         </Link>
         <Button
           type="button"

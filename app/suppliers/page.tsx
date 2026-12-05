@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -230,7 +231,7 @@ export default function SuppliersPage() {
                       href={portalHref(user?.role, `/suppliers/${s.id}`)}
                       className="text-xs font-medium text-primary hover:underline"
                     >
-                      View →
+                      View <ArrowRightIcon className="h-3 w-3" />
                     </Link>
                   </TableCell>
                 </TableRow>

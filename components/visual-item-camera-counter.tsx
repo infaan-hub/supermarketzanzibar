@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CameraIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { sceneHasNewItem } from "@/lib/visual-item-detection";
 
@@ -295,7 +296,7 @@ export function VisualItemCameraCounter({
     <div className={cn("space-y-2", className)}>
       {status === "idle" && (
         <Button type="button" variant="secondary" onClick={() => void startCamera()} disabled={disabled}>
-          <span aria-hidden="true">📷</span>
+          <CameraIcon className="h-5 w-5" />
           {startLabel}
         </Button>
       )}

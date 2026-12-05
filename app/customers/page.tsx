@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -211,7 +212,7 @@ export default function CustomersPage() {
                       href={`/customers/${c.id}`}
                       className="text-xs font-medium text-primary hover:underline"
                     >
-                      View →
+                      View <ArrowRightIcon className="h-3 w-3" />
                     </Link>
                   </TableCell>
                 </TableRow>

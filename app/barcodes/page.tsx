@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -255,7 +256,7 @@ export default function BarcodesStudioPage() {
                         ·
                       </span>
                       <span className="pointer-events-none font-semibold text-primary group-hover:underline">
-                        View →
+                        View <ArrowRightIcon className="h-3 w-3" />
                       </span>
                     </span>
                   </div>

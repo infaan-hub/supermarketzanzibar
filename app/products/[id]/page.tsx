@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -397,7 +398,8 @@ export default function ProductDetailPage({
             href={productsHref}
             className="text-xs font-medium text-muted hover:text-foreground hover:underline"
           >
-            ← All products
+            <ArrowLeftIcon className="h-3 w-3" />
+            All products
           </Link>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
@@ -1029,7 +1031,7 @@ export default function ProductDetailPage({
             href={`/stock/movements?productId=${product.id}`}
             className="text-xs font-medium text-primary hover:underline"
           >
-            Full audit log →
+            Full audit log <ArrowRightIcon className="h-3 w-3" />
           </Link>
         </CardHeader>
         <CardContent className="p-0">

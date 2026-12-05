@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -109,7 +110,8 @@ function StockMovementsContent() {
           <>
             <Link href={portalHref(user?.role, "/stock")}>
               <Button size="sm" variant="secondary">
-                ← Stock &amp; Counting
+                <ArrowLeftIcon className="h-3 w-3" />
+                Stock &amp; Counting
               </Button>
             </Link>
             {productId && (

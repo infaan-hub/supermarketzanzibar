@@ -13,6 +13,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CloseIcon } from "@/components/ui/icons";
 import { getAssetEntry } from "@/lib/digital-twin/asset-manifest";
 import {
   categoryAccentPalette,
@@ -411,7 +412,8 @@ export function ProductCloseUpModal({
               className="h-7 px-2.5 text-xs"
               onClick={onClose}
             >
-              Close ✕
+              <CloseIcon className="h-4 w-4" />
+              Close
             </Button>
           </div>
 

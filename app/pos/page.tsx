@@ -17,6 +17,7 @@ import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { CloseIcon, StarIcon, ArrowDownIcon, ArrowRightIcon } from "@/components/ui/icons";
 import {
   Table,
   TableBody,
@@ -240,7 +241,7 @@ export default function PosPage() {
               </Link>
               <Link href={portalHref(user?.role, "/sales")}>
                 <Button size="sm" variant="secondary">
-                  Orders →
+                  Orders <ArrowRightIcon className="h-3.5 w-3.5" />
                 </Button>
               </Link>
             </div>
@@ -316,7 +317,7 @@ export default function PosPage() {
                 href="#pos-added-products-log"
                 className="rounded-full bg-[#4CAF50] px-3.5 py-1 font-semibold text-white hover:bg-[#43A047]"
               >
-                Jump to POS Log ({products.length}) ↓
+                Jump to POS Log ({products.length}) <ArrowDownIcon className="h-3.5 w-3.5" />
               </a>
             </div>
           )}
@@ -563,7 +564,7 @@ export default function PosPage() {
 
                       <div className="mt-2.5 flex items-end justify-between gap-1 border-t border-white/[0.06] pt-2 text-[10px] min-[460px]:mt-3 min-[460px]:gap-0 min-[460px]:pt-2.5 min-[460px]:text-[11px]">
                         <div className="flex items-center gap-1 font-bold text-white">
-                          <span className="text-[#4CAF50]">★</span>
+                          <StarIcon className="h-3.5 w-3.5 text-[#4CAF50]" />
                           <span>{rating}</span>
                         </div>
                         <div className="text-right leading-tight">
@@ -732,7 +733,7 @@ export default function PosPage() {
                         title={`Remove ${item.productName}`}
                         className="flex h-7 w-11 items-center justify-center rounded-full bg-white text-xs font-bold text-[#18181b] shadow hover:bg-[#4CAF50] hover:text-white cursor-pointer"
                       >
-                        ✕
+                        <CloseIcon className="h-3.5 w-3.5 text-[#18181b]" />
                       </button>
                       <span className="font-mono text-xs font-bold text-white tabular-nums">
                         {formatMoney(item.price * item.quantity)}
@@ -1206,3 +1207,4 @@ function CartIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+

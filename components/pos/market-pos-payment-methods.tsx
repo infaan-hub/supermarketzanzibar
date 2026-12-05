@@ -2,28 +2,30 @@
 
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { BankIcon, CardIcon, CashIcon, MobileMoneyIcon } from "@/components/ui/icons";
 import type { MarketPosPaymentMethod } from "@/hooks/useMarketPosCart";
 
 export const MARKET_POS_PAYMENT_METHODS: Array<{
   value: MarketPosPaymentMethod;
   label: string;
   hint: string;
-  icon: string;
+  icon: ReactNode;
 }> = [
-  { value: "cash", label: "Cash", hint: "Counter cash", icon: "💵" },
+  { value: "cash", label: "Cash", hint: "Counter cash", icon: <CashIcon className="h-5 w-5" /> },
   {
     value: "mobile_money",
     label: "Mobile money",
     hint: "M-Pesa / Tigo",
-    icon: "📱",
+    icon: <MobileMoneyIcon className="h-5 w-5" />,
   },
-  { value: "card", label: "Card", hint: "Terminal", icon: "💳" },
+  { value: "card", label: "Card", hint: "Terminal", icon: <CardIcon className="h-5 w-5" /> },
   {
     value: "bank_transfer",
     label: "Bank",
     hint: "Transfer",
-    icon: "🏦",
+    icon: <BankIcon className="h-5 w-5" />,
   },
 ];
 

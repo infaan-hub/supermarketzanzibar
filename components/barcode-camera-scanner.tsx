@@ -16,6 +16,7 @@ import type {
   IScannerControls,
 } from "@zxing/browser";
 import { Button } from "@/components/ui/button";
+import { CameraIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 export interface BarcodeCameraScannerProps {
@@ -441,7 +442,7 @@ export function BarcodeCameraScanner({
           onClick={() => void startCamera()}
           disabled={disabled}
         >
-          <span aria-hidden="true">📷</span>
+          <CameraIcon className="h-5 w-5" />
           {startLabel}
         </Button>
       )}

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CloseIcon, QrCodeIcon, StarIcon, ArrowRightIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useGuestBasket, type GuestCartItem } from "@/hooks/useGuestBasket";
 import {
@@ -340,7 +341,8 @@ export function GuestBasketDrawer({
             Marketplace Order Ticket ({count})
           </span>
           <Button size="sm" variant="secondary" onClick={onClose}>
-            Close ✕
+            <CloseIcon className="h-4 w-4" />
+            Close
           </Button>
         </div>
         <MarketplaceOrderTicket
@@ -512,7 +514,7 @@ export function MarketplaceOrderTicket({
               href="/orders"
               className="rounded-full bg-[#4CAF50] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#43A047]"
             >
-              View Orders →
+              View Orders <ArrowRightIcon className="h-3 w-3" />
             </Link>
             <Link
               href="/history"
@@ -666,7 +668,7 @@ export function MarketplaceOrderTicket({
                 title="Show Express Pickup QR"
                 className="flex h-7 w-11 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-[#18181b] shadow transition-colors hover:bg-[#4CAF50] hover:text-white cursor-pointer"
               >
-                ✎
+                <QrCodeIcon className="h-3.5 w-3.5 text-[#18181b]" />
               </button>
             </div>
           ))
@@ -915,7 +917,7 @@ export function MarketplaceStorefrontContent({
           <div className="flex items-center gap-2">
             <Link href="/3d-store">
               <Button size="sm" variant="default">
-                3D Store →
+                3D Store <ArrowRightIcon className="h-3.5 w-3.5" />
               </Button>
             </Link>
             {!isAuthenticated && (
@@ -1170,7 +1172,7 @@ export function MarketplaceStorefrontContent({
                     {/* Bottom Footer Row */}
                     <div className="mt-3.5 flex items-end justify-between border-t border-white/[0.06] pt-2.5 text-xs">
                       <div className="flex items-center gap-1 font-bold text-white">
-                        <span className="text-sm text-[#4CAF50]">★</span>
+                        <StarIcon className="h-3.5 w-3.5 text-[#4CAF50]" />
                         <span>{rating}</span>
                       </div>
                       <div className="text-right leading-tight">
@@ -1207,7 +1209,7 @@ export function MarketplaceStorefrontContent({
         />
       </div>
 
-      {/* Floating Marketplace Cart CTA → /cart */}
+      {/* Floating Marketplace Cart CTA to /cart */}
       {showFloatingCart && (
         <Link
           href="/cart"

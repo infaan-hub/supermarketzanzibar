@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowRightIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { canAccessPath, portalHref } from "@/lib/auth/roles";
 import { formatCount, formatPercent } from "@/lib/format";
@@ -186,7 +187,7 @@ export function DigitalTwinOperations({
                   href={href("/stock")}
                   className="whitespace-nowrap text-[10px] font-semibold text-[#4CAF50] transition-colors hover:text-white"
                 >
-                  Review batches →
+                  Review batches <ArrowRightIcon className="h-3 w-3" />
                 </Link>
               ) : null
             }
@@ -238,7 +239,7 @@ export function DigitalTwinOperations({
                   href={href("/goods-received")}
                   className="whitespace-nowrap text-[10px] font-semibold text-[#4CAF50] transition-colors hover:text-white"
                 >
-                  Receive stock →
+                  Receive stock <ArrowRightIcon className="h-3 w-3" />
                 </Link>
               ) : null
             }
@@ -266,7 +267,7 @@ export function DigitalTwinOperations({
                   href={href("/warehouse")}
                   className="whitespace-nowrap text-[10px] font-semibold text-[#4CAF50] transition-colors hover:text-white"
                 >
-                  Inspect racks →
+                  Inspect racks <ArrowRightIcon className="h-3 w-3" />
                 </Link>
               ) : null
             }
