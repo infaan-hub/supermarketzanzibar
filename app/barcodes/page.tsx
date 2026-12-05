@@ -6,6 +6,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole } from "@/lib/auth/roles";
+import { isAdminRole, portalHref } from "@/lib/auth/roles";
 import { fetchAllBarcodes } from "@/lib/api";
 import type { BulkBarcodeItem } from "@/types/api";
 
@@ -112,9 +113,10 @@ export default function BarcodesStudioPage() {
           ) : (
             <div className="grid max-h-[720px] grid-cols-1 gap-2.5 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((item) => (
-                <div
+                <Link
                   key={item.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+                  href={portalHref(user?.role, `/barcodes/${item.productId}`)}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-surface-subtle"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-foreground">
@@ -125,7 +127,7 @@ export default function BarcodesStudioPage() {
                       {item.isPrimary && <Badge variant="success">Primary</Badge>}
                     </div>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}
