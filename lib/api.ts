@@ -22,7 +22,6 @@ import type {
   Payment,
   PaymentsResponse,
   Product,
-  ProductBarcodeItem,
   ProductDetail,
   ProductsResponse,
   ReportsResponse,
@@ -362,6 +361,21 @@ export async function archiveProduct(id: string): Promise<{ detail: string }> {
   });
 }
 
+export async function addProductStock(
+  id: string,
+  input: { quantity: number },
+): Promise<{ detail: string; quantity: number; barcodesGenerated: number }> {
+  return request<{
+    detail: string;
+    quantity: number;
+    barcodesGenerated: number;
+  }>(`/api/products/${encodeURIComponent(id)}/stock`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
 export async function uploadProductImage(
   id: string,
   file: File,
@@ -398,20 +412,6 @@ export async function lookupBarcode(
 
 export async function fetchAllBarcodes(): Promise<AllBarcodesResponse> {
   return request<AllBarcodesResponse>("/api/barcodes");
-}
-
-export async function createProductBarcodeLabel(input: {
-  productId: string;
-  barcode: string;
-  unitId?: string;
-  quantityMultiplier: number;
-  isPrimary?: boolean;
-}): Promise<ProductBarcodeItem> {
-  return request<ProductBarcodeItem>("/api/barcodes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
 }
 
 export async function deleteProductBarcodeLabel(

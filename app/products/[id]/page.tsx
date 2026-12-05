@@ -1,4 +1,4 @@
-// Product detail, edit & pack barcode manager (`/products/[id]`).
+// Product detail, edit & barcode manager (`/products/[id]`).
 
 "use client";
 
@@ -24,8 +24,8 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import { isInventoryRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import {
+  addProductStock,
   archiveProduct,
-  createProductBarcodeLabel,
   deleteProductBarcodeLabel,
   deleteProductImage,
   fetchProductDetail,
@@ -106,12 +106,10 @@ export default function ProductDetailPage({
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [addStockOpen, setAddStockOpen] = useState(false);
+  const [addStockQuantity, setAddStockQuantity] = useState("1");
+  const [addingStock, setAddingStock] = useState(false);
 
-  // Pack barcode form state
-  const [newBarcode, setNewBarcode] = useState("");
-  const [newUnit, setNewUnit] = useState("carton");
-  const [newMultiplier, setNewMultiplier] = useState("12");
-  const [addingBarcode, setAddingBarcode] = useState(false);
   const [barcodeMsg, setBarcodeMsg] = useState<string | null>(null);
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
 
@@ -346,28 +344,28 @@ export default function ProductDetailPage({
     }
   };
 
-  const handleAddBarcode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!product || !canEdit || addingBarcode) return;
-    setAddingBarcode(true);
-    setBarcodeError(null);
-    setBarcodeMsg(null);
+  const handleAddStock = async () => {
+    if (!product || !canEdit || addingStock) return;
+    const parsedQuantity = Number.parseInt(addStockQuantity, 10);
+    if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
+      setSaveError("Enter a valid stock quantity to add.");
+      return;
+    }
+    setAddingStock(true);
+    setSaveError(null);
+    setSaveMessage(null);
     try {
-      await createProductBarcodeLabel({
-        productId: product.id,
-        barcode: newBarcode.trim(),
-        unitId: newUnit.trim() || "pack",
-        quantityMultiplier: Number(newMultiplier),
-      });
-      setNewBarcode("");
-      setBarcodeMsg("Pack barcode added.");
+      const result = await addProductStock(product.id, { quantity: parsedQuantity });
+      setSaveMessage(
+        `Added ${result.quantity} unit(s) of "${product.name}" to stock with unique barcodes.`,
+      );
       await load();
     } catch (err) {
-      setBarcodeError(
-        err instanceof Error ? err.message : "Unable to add barcode.",
+      setSaveError(
+        err instanceof Error ? err.message : "Unable to add stock.",
       );
     } finally {
-      setAddingBarcode(false);
+      setAddingStock(false);
     }
   };
 
@@ -958,18 +956,62 @@ export default function ProductDetailPage({
               </div>
 
               {canEdit && (
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                  <Button type="submit" isLoading={saving}>
-                    Save Changes
-                  </Button>
-                  {canDelete && product.isActive && (
+                <div className="space-y-2 pt-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="submit" isLoading={saving}>
+                      Save Changes
+                    </Button>
+                    {canDelete && product.isActive && (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        onClick={() => void handleDelete()}
+                      >
+                        Delete Product
+                      </Button>
+                    )}
                     <Button
                       type="button"
-                      variant="danger"
-                      onClick={() => void handleDelete()}
+                      variant="secondary"
+                      disabled={addingStock}
+                      onClick={() => setAddStockOpen(true)}
                     >
-                      Delete Product
+                      Add Stock
                     </Button>
+                  </div>
+                  {addStockOpen && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={addStockQuantity}
+                        onChange={(e) => setAddStockQuantity(e.target.value)}
+                        aria-label="Stock quantity to add"
+                        className="h-9 w-28"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={addingStock}
+                        onClick={() => void handleAddStock()}
+                      >
+                        {addingStock ? "Adding…" : "Confirm Add Stock"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={addingStock}
+                        onClick={() => {
+                          setAddStockOpen(false);
+                          setAddStockQuantity("1");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   )}
                 </div>
               )}
@@ -977,10 +1019,10 @@ export default function ProductDetailPage({
           </CardContent>
         </Card>
 
-        {/* Pack & Shelf Barcodes */}
+        {/* Barcodes */}
         <Card>
           <CardHeader>
-            <CardTitle>Code 128 Barcodes &amp; Pack Multipliers</CardTitle>
+            <CardTitle>Code 128 Barcodes</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {product.barcode && (
@@ -1022,8 +1064,7 @@ export default function ProductDetailPage({
                         {b.barcode}
                       </p>
                       <p className="text-xs text-muted">
-                        {b.unitId || "each"} · ×
-                        {Number(b.quantityMultiplier)} base units
+                        {b.unitId || "each"}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1052,46 +1093,6 @@ export default function ProductDetailPage({
               )}
             </div>
 
-            {canEdit && (
-              <form
-                onSubmit={handleAddBarcode}
-                className="space-y-3 rounded-lg border border-border bg-surface-subtle/60 p-4"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                  Attach Pack / Carton Barcode
-                </p>
-                <Input
-                  placeholder="Barcode value (e.g. ZN-10001-CTN12)"
-                  value={newBarcode}
-                  onChange={(e) => setNewBarcode(e.target.value)}
-                  required
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    placeholder="Unit (carton, pack)"
-                    value={newUnit}
-                    onChange={(e) => setNewUnit(e.target.value)}
-                  />
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="Base units"
-                    value={newMultiplier}
-                    onChange={(e) => setNewMultiplier(e.target.value)}
-                    required
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  size="sm"
-                  isLoading={addingBarcode}
-                  disabled={!newBarcode.trim()}
-                >
-                  + Attach Pack Label
-                </Button>
-              </form>
-            )}
           </CardContent>
         </Card>
       </div>
