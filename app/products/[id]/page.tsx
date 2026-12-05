@@ -33,10 +33,6 @@ import {
   updateProduct,
   uploadProductImage,
 } from "@/lib/api";
-import {
-  PRODUCT_ASSET_GROUPS,
-  resolveProductAsset,
-} from "@/lib/digital-twin/asset-manifest";
 import { useCategories } from "@/hooks/useCategories";
 import { useSuppliers } from "@/hooks/useSuppliers";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
@@ -181,12 +177,6 @@ export default function ProductDetailPage({
       product?.category?.name ??
       null,
     [categoriesData, categoryId, product?.category?.name],
-  );
-
-  const autoDetectedShape = useMemo(
-    () =>
-      resolveProductAsset(name || product?.name || "Product", selectedCategoryName),
-    [name, product?.name, selectedCategoryName],
   );
 
   const clearStagedImage = useCallback(() => {
@@ -692,47 +682,6 @@ export default function ProductDetailPage({
                     </div>
                   </div>
                 )}
-              </div>
-
-              {/* Product Type / 3D Shelf Shape Selector */}
-              <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary-soft/30 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-sm font-semibold text-foreground">
-                    Product Type / 3D Shelf Shape
-                  </label>
-                  <span className="text-[11px] font-medium text-primary">
-                    Live preview updates above
-                  </span>
-                </div>
-                <Select
-                  value={assetKey}
-                  disabled={!canEdit}
-                  onChange={(e) => {
-                    setAssetKey(e.target.value);
-                    setAssetDirty(true);
-                  }}
-                  aria-label="Product Type 3D Shelf Shape"
-                >
-                  <option value="">
-                    Auto-detect from name &amp; category (Currently:{" "}
-                    {autoDetectedShape.name})
-                  </option>
-                  {PRODUCT_ASSET_GROUPS.map((group) => (
-                    <optgroup
-                      key={group.departmentCode}
-                      label={`${group.departmentLabel} (${group.departmentCode})`}
-                    >
-                      {group.assets.map((asset) => (
-                        <option key={asset.key} value={asset.key}>
-                          {asset.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </Select>
-                <p className="text-[11px] text-muted">
-                  Each product type renders as its real sculpted 3D object on supermarket shelves (bottles, cans, sacks, fruit baskets, banana bunches, milk cartons, egg cartons, cheese wedges, bread loaves, cake domes, butcher meat/fish trays, detergent jugs, spray bottles, kettles, batteries, and more).
-                </p>
               </div>
 
               <div className="space-y-1.5">

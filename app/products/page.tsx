@@ -27,11 +27,7 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { isProductRole, portalHref } from "@/lib/auth/roles";
-import {
-  PRODUCT_ASSET_GROUPS,
-  getAssetEntry,
-  resolveProductAsset,
-} from "@/lib/digital-twin/asset-manifest";
+import { getAssetEntry, resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
 import {
   SUGGESTED_CATEGORY_NAMES,
   planCategoryShelfPlacement,
@@ -59,7 +55,6 @@ export default function ProductsPage() {
   const [newQuantity, setNewQuantity] = useState("0");
   const [newCategoryId, setNewCategoryId] = useState("");
   const [newDescription, setNewDescription] = useState("");
-  const [newAssetKey, setNewAssetKey] = useState("");
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
 
@@ -151,9 +146,8 @@ export default function ProductsPage() {
     [selectedNewCategoryName, newName],
   );
 
-  const effectiveAssetKey = newAssetKey || autoRouteAsset.assetKey;
-  const effectiveAssetEntry =
-    getAssetEntry(effectiveAssetKey) ?? autoRouteAsset.entry;
+  const effectiveAssetKey = autoRouteAsset.assetKey;
+  const effectiveAssetEntry = autoRouteAsset.entry;
 
   const categoryRouteById = useMemo(() => {
     const map = new Map<string, ProductCategoryRoute | null>();
@@ -217,7 +211,6 @@ export default function ProductsPage() {
 
   const handleNewCategoryChange = (value: string) => {
     setNewCategoryId(value);
-    setNewAssetKey("");
     setManualPlacement(false);
     setNewDepartmentId("");
     setNewShelfId("");
@@ -336,7 +329,6 @@ export default function ProductsPage() {
       setNewQuantity("0");
       setNewCategoryId("");
       setNewDescription("");
-      setNewAssetKey("");
       handleSelectNewImage(null);
       setNewDepartmentId("");
       setNewShelfId("");
@@ -572,9 +564,6 @@ export default function ProductsPage() {
                         {manualPlacement && (
                           <Badge variant="warning">Manual placement</Badge>
                         )}
-                        {newAssetKey && (
-                          <Badge variant="warning">Manual shape</Badge>
-                        )}
                       </div>
                       <Button
                         type="button"
@@ -620,12 +609,6 @@ export default function ProductsPage() {
                           <p className="text-[11px] text-warning">
                             Advanced placement is overriding the automatic
                             shelf for this product.
-                          </p>
-                        )}
-                        {newAssetKey && (
-                          <p className="text-[11px] text-warning">
-                            Product type manually overridden to{" "}
-                            {effectiveAssetEntry.name}.
                           </p>
                         )}
                       </div>
@@ -690,44 +673,6 @@ export default function ProductsPage() {
                             Reset placement to auto
                           </Button>
                         )}
-                      </div>
-
-                      <div className="space-y-1.5 rounded-lg border border-primary/20 bg-primary-soft/30 p-3.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-xs font-semibold text-foreground">
-                            Product Type / 3D Shelf Shape
-                          </label>
-                          <span className="text-[11px] text-primary">
-                            Auto: {autoRouteAsset.entry.name}
-                          </span>
-                        </div>
-                        <Select
-                          value={newAssetKey}
-                          onChange={(e) => setNewAssetKey(e.target.value)}
-                          aria-label="Product Type 3D Shelf Shape"
-                        >
-                          <option value="">
-                            Auto-detect from category &amp; name (Currently:{" "}
-                            {autoRouteAsset.entry.name})
-                          </option>
-                          {PRODUCT_ASSET_GROUPS.map((group) => (
-                            <optgroup
-                              key={group.departmentCode}
-                              label={`${group.departmentLabel} (${group.departmentCode})`}
-                            >
-                              {group.assets.map((asset) => (
-                                <option key={asset.key} value={asset.key}>
-                                  {asset.name}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                        </Select>
-                        <p className="text-[11px] text-muted">
-                          Leave on auto to use the category route and
-                          product-name keywords. Pick a specific shape to
-                          override the automatic product type.
-                        </p>
                       </div>
 
                       {shelfDepartments.length > 0 ? (
