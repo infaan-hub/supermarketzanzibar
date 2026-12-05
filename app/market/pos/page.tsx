@@ -15,6 +15,7 @@ import {
   ClipboardCheckIcon,
 } from "@/components/ui/icons";
 import { PosHeader, type PosAccent } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { cn } from "@/lib/utils";
 
 const INSTORE_POINTS = [
@@ -72,6 +73,7 @@ export default function MarketPosPage() {
         description="Scan physical barcodes for a walk-in sale, or open a customer preorder and take payment at the counter."
       />
 
+      <SupermarketBrand />
       <div className="grid gap-4 md:grid-cols-2">
         {FLOWS.map((flow) => {
           const amber = flow.accent === "amber";

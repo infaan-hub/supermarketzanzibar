@@ -173,7 +173,20 @@ export async function listAllBarcodes(supermarketId?: bigint) {
         ? { OR: [{ supermarketId }, { supermarketId: null }] }
         : {}),
     },
-    include: { category: true },
+    include: {
+      category: true,
+      supermarket: {
+        select: {
+          id: true,
+          name: true,
+          location: true,
+          phone: true,
+          imageName: true,
+          imageContentType: true,
+          updatedAt: true,
+        },
+      },
+    },
     orderBy: { name: "asc" },
   });
 
@@ -212,6 +225,13 @@ export async function listAllBarcodes(supermarketId?: bigint) {
     productId: string;
     productName: string;
     categoryName: string | null;
+    supermarket: {
+      id: string;
+      name: string;
+      location: string;
+      phone: string;
+      image_url: string | null;
+    } | null;
     price: number;
     stock: number;
     barcode: string;
@@ -220,6 +240,21 @@ export async function listAllBarcodes(supermarketId?: bigint) {
     quantityMultiplier: number;
     isPrimary: boolean;
   }> = [];
+
+  const supermarketFor = (product: (typeof products)[number]) =>
+    product.supermarket
+      ? {
+          id: product.supermarket.id.toString(),
+          name: product.supermarket.name,
+          location: product.supermarket.location,
+          phone: product.supermarket.phone,
+          image_url:
+            product.supermarket.imageName ||
+            product.supermarket.imageContentType
+              ? `/api/admin/supermarkets/${product.supermarket.id.toString()}/image?v=${product.supermarket.updatedAt.getTime()}`
+              : null,
+        }
+      : null;
 
   for (const label of extraLabels) {
     const product = productById.get(label.productId.toString());
@@ -231,6 +266,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       productId: product.id.toString(),
       productName: product.name,
       categoryName: product.category?.name ?? null,
+      supermarket: supermarketFor(product),
       price: Number(product.price) * multiplier,
       stock: product.quantity,
       barcode: label.barcode,
@@ -248,6 +284,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       productId: product.id.toString(),
       productName: product.name,
       categoryName: product.category?.name ?? null,
+      supermarket: supermarketFor(product),
       price: Number(product.price),
       stock: product.quantity,
       barcode: product.barcode,

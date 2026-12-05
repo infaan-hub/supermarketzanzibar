@@ -197,6 +197,13 @@ export interface BulkBarcodeItem {
   productId: string;
   productName: string;
   categoryName: string | null;
+  supermarket?: {
+    id: string;
+    name: string;
+    location: string;
+    phone: string;
+    image_url: string | null;
+  } | null;
   price: number;
   stock: number;
   barcode: string;

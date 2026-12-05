@@ -16,6 +16,7 @@ import {
   type MarketPosReceiptData,
 } from "@/components/pos/market-pos-receipt";
 import { readMarketPosReceipt } from "@/hooks/useMarketPosCart";
+import { useMySupermarket } from "@/hooks/useMySupermarket";
 import { fetchSaleDetail } from "@/lib/api";
 import type { SaleDetail } from "@/types/api";
 
@@ -55,6 +56,7 @@ function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
 }
 
 export default function MarketPosReceiptPage() {
+  const supermarket = useMySupermarket();
   const [receipt, setReceipt] = useState<MarketPosReceiptData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export default function MarketPosReceiptPage() {
       backHref="/market/pos"
       backLabel="POS home"
       newSaleHref="/market/pos/camera"
+      supermarket={supermarket}
       newSaleLabel="New sale"
     />
   );

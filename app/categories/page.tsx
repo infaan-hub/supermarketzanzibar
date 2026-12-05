@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCategories } from "@/hooks/useCategories";
@@ -140,6 +141,8 @@ export default function CategoriesPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketBrand />
+
       <PageHeader
         title="Categories"
         description="Organize products for POS filtering, storefront browsing, and reporting."

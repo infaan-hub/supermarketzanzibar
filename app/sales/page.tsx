@@ -24,8 +24,9 @@ import {
 } from "@/components/ui/table";
 import { useSales } from "@/hooks/useSales";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole } from "@/lib/auth/roles";
+import { isAdminRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import {
   formatBusinessDateTime,
@@ -66,7 +67,9 @@ export default function SalesPage() {
     supermarketId:
       isAdminRole(user?.role) && scopeSupermarketId !== "all"
         ? scopeSupermarketId
-        : undefined,
+        : isMarketMasterRole(user?.role)
+          ? (user?.supermarket_id ?? undefined)
+          : undefined,
   });
 
   if (loading && !data) {
@@ -104,6 +107,7 @@ export default function SalesPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
+      <SupermarketBrand />
 
       <PageHeader
         title="Sales"

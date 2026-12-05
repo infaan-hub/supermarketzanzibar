@@ -16,9 +16,10 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { fetchAllBarcodes } from "@/lib/api";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { formatMoney } from "@/lib/format";
 import type { BulkBarcodeItem } from "@/types/api";
@@ -40,7 +41,11 @@ export default function BarcodesStudioPage() {
   const isViewOnly = isAdminRole(user?.role);
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
   const scopedSupermarketId =
-    isViewOnly && scopeSupermarketId !== "all" ? scopeSupermarketId : undefined;
+    isViewOnly && scopeSupermarketId !== "all"
+      ? scopeSupermarketId
+      : isMarketMasterRole(user?.role)
+        ? (user?.supermarket_id ?? undefined)
+        : undefined;
   const [items, setItems] = useState<BulkBarcodeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -155,6 +160,7 @@ export default function BarcodesStudioPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
+      <SupermarketBrand />
 
       <PageHeader
         title="Product Barcodes"
@@ -221,6 +227,23 @@ export default function BarcodesStudioPage() {
                     </div>
                     <Badge variant="success">Primary</Badge>
                   </div>
+
+                  {item.supermarket && (
+                    <p className="pointer-events-none relative z-10 mt-1.5 flex items-center gap-1.5 text-[10px] text-muted">
+                      {item.supermarket.image_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.supermarket.image_url}
+                          alt=""
+                          className="h-4 w-4 shrink-0 rounded-full object-cover"
+                        />
+                      )}
+                      <span className="truncate">
+                        {item.supermarket.name} · {item.supermarket.location} ·{" "}
+                        {item.supermarket.phone}
+                      </span>
+                    </p>
+                  )}
 
                   <div className="pointer-events-none relative z-10 mt-3 flex h-16 items-center justify-center rounded-lg border border-border/70 bg-white px-3 py-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

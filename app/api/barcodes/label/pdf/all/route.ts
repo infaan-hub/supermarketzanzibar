@@ -40,7 +40,18 @@ export async function GET(request: Request) {
   try {
     const product = await prisma.product.findUnique({
       where: { id: productId },
-      include: { category: true },
+      include: {
+        category: true,
+        supermarket: {
+          select: {
+            name: true,
+            location: true,
+            phone: true,
+            imageData: true,
+            imageContentType: true,
+          },
+        },
+      },
     });
 
     if (!product) {
@@ -79,12 +90,24 @@ export async function GET(request: Request) {
     }
 
     const priceLabel = formatPrice(product.price);
+    const supermarket = product.supermarket
+      ? {
+          name: product.supermarket.name,
+          location: product.supermarket.location,
+          phone: product.supermarket.phone,
+          logoData: product.supermarket.imageData
+            ? new Uint8Array(product.supermarket.imageData)
+            : null,
+          logoContentType: product.supermarket.imageContentType || null,
+        }
+      : null;
     const bytes = await renderBarcodeLabelsPdf(
       Array.from(values).map((value) => ({
         value,
         productName: product.name,
         categoryName: product.category?.name ?? null,
         priceLabel,
+        supermarket,
       })),
     );
 

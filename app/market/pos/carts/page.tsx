@@ -18,6 +18,7 @@ import {
   PosHeader,
   PosTotalBar,
 } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { formatMoney } from "@/lib/format";
 
@@ -50,6 +51,7 @@ export default function MarketPosCartPage() {
   if (itemCount === 0) {
     return (
       <div className="mx-auto w-full max-w-[900px] space-y-5">
+        <SupermarketBrand />
         <PosHeader eyebrow="Market POS · InStore" title="Cart & payment" />
         <EmptyState
           title="The cart is empty"
@@ -98,6 +100,7 @@ export default function MarketPosCartPage() {
         }
       />
 
+      <SupermarketBrand />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-3">
           {groups.map((group) => (

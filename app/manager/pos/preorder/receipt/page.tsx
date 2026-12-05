@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { useMySupermarket } from "@/hooks/useMySupermarket";
 import { PosHeader } from "@/components/pos/pos-ui";
 import {
   MarketPosReceipt,
@@ -54,6 +55,7 @@ function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
 }
 
 export default function ManagerPosPreorderReceiptPage() {
+  const supermarket = useMySupermarket();
   const [receipt, setReceipt] = useState<MarketPosReceiptData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +131,7 @@ export default function ManagerPosPreorderReceiptPage() {
       backHref="/manager/pos/preorder"
       backLabel="All orders"
       newSaleHref="/manager/pos/preorder"
+      supermarket={supermarket}
       newSaleLabel="Next order"
     />
   );

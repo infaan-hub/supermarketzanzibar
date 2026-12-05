@@ -39,25 +39,69 @@ export async function GET(request: Request) {
   let productName: string | null = null;
   let categoryName: string | null = null;
   let priceLabel: string | null = null;
+  let supermarket: {
+    name: string;
+    location: string;
+    phone: string;
+    logoData: Uint8Array | null;
+    logoContentType: string | null;
+  } | null = null;
 
   try {
     const label = await prisma.productBarcode
       .findUnique({
         where: { barcode: value },
-        include: { product: { include: { category: true } } },
+        include: {
+          product: {
+            include: {
+              category: true,
+              supermarket: {
+                select: {
+                  name: true,
+                  location: true,
+                  phone: true,
+                  imageData: true,
+                  imageContentType: true,
+                },
+              },
+            },
+          },
+        },
       })
       .catch(() => null);
     const product =
       label?.product ??
       (await prisma.product.findUnique({
         where: { barcode: value },
-        include: { category: true },
+        include: {
+          category: true,
+          supermarket: {
+            select: {
+              name: true,
+              location: true,
+              phone: true,
+              imageData: true,
+              imageContentType: true,
+            },
+          },
+        },
       }));
 
     if (product) {
       productName = product.name;
       categoryName = product.category?.name ?? null;
       priceLabel = formatPrice(product.price);
+      if (product.supermarket) {
+        supermarket = {
+          name: product.supermarket.name,
+          location: product.supermarket.location,
+          phone: product.supermarket.phone,
+          logoData: product.supermarket.imageData
+            ? new Uint8Array(product.supermarket.imageData)
+            : null,
+          logoContentType: product.supermarket.imageContentType || null,
+        };
+      }
     }
   } catch {
     // A barcode-only label is still generated when the product lookup fails.
@@ -65,7 +109,7 @@ export async function GET(request: Request) {
 
   try {
     const bytes = await renderBarcodeLabelsPdf([
-      { value, productName, categoryName, priceLabel },
+      { value, productName, categoryName, priceLabel, supermarket },
     ]);
     const safeValue =
       value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40) || "label";

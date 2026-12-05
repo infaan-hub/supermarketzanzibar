@@ -90,11 +90,30 @@ export async function GET(request: Request) {
   let price: number | null = null;
   let quantity: number | null = null;
   let packLabel: string | null = null;
+  let supermarketInfo: {
+    id: string;
+    name: string;
+    location: string;
+    phone: string;
+    hasImage: boolean;
+  } | null = null;
+
+  const supermarketSelect = {
+    id: true,
+    name: true,
+    location: true,
+    phone: true,
+    imageName: true,
+    imageContentType: true,
+  } as const;
 
   try {
     const product = await prisma.product.findUnique({
       where: { barcode: value },
-      include: { category: true },
+      include: {
+        category: true,
+        supermarket: { select: supermarketSelect },
+      },
     });
 
     if (product) {
@@ -102,11 +121,28 @@ export async function GET(request: Request) {
       categoryName = product.category?.name ?? null;
       price = Number(product.price);
       quantity = product.quantity;
+      if (product.supermarket) {
+        supermarketInfo = {
+          id: product.supermarket.id.toString(),
+          name: product.supermarket.name,
+          location: product.supermarket.location,
+          phone: product.supermarket.phone,
+          hasImage: Boolean(
+            product.supermarket.imageName ||
+              product.supermarket.imageContentType,
+          ),
+        };
+      }
     } else {
       const pack = await prisma.productBarcode.findUnique({
         where: { barcode: value },
         include: {
-          product: { include: { category: true } },
+          product: {
+            include: {
+              category: true,
+              supermarket: { select: supermarketSelect },
+            },
+          },
         },
       });
       if (pack) {
@@ -114,6 +150,18 @@ export async function GET(request: Request) {
         categoryName = pack.product.category?.name ?? null;
         price = Number(pack.product.price);
         quantity = pack.product.quantity;
+        if (pack.product.supermarket) {
+          supermarketInfo = {
+            id: pack.product.supermarket.id.toString(),
+            name: pack.product.supermarket.name,
+            location: pack.product.supermarket.location,
+            phone: pack.product.supermarket.phone,
+            hasImage: Boolean(
+              pack.product.supermarket.imageName ||
+                pack.product.supermarket.imageContentType,
+            ),
+          };
+        }
         packLabel =
           pack.unitId && pack.unitId !== "each"
             ? `${pack.unitId} · ${Number(pack.quantityMultiplier)} units`
@@ -219,6 +267,21 @@ export async function GET(request: Request) {
       font-weight: 700;
       font-size: 11px;
     }
+    .market-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .market-brand img {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      object-fit: cover;
+    }
+    .market-brand strong { color: var(--ink); font-weight: 600; }
     .title {
       margin: 12px 0 2px;
       font-size: 22px;
@@ -364,6 +427,23 @@ export async function GET(request: Request) {
       </div>
       <h1 class="title">${escapeHtml(displayName)}</h1>
       <p class="subtitle">${escapeHtml(subtitle)}</p>
+      ${
+        supermarketInfo
+          ? `<div class="market-brand">${
+              supermarketInfo.hasImage
+                ? `<img src="/api/admin/supermarkets/${escapeHtml(supermarketInfo.id)}/image" alt="" />`
+                : ""
+            }<span><strong>${escapeHtml(supermarketInfo.name)}</strong>${
+              supermarketInfo.location
+                ? ` · ${escapeHtml(supermarketInfo.location)}`
+                : ""
+            }${
+              supermarketInfo.phone
+                ? ` · ${escapeHtml(supermarketInfo.phone)}`
+                : ""
+            }</span></div>`
+          : ""
+      }
 
       <dl class="meta">
         <div>

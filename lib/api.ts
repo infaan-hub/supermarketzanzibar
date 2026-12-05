@@ -673,6 +673,17 @@ export async function deleteSupermarket(
   );
 }
 
+export async function fetchMySupermarket(): Promise<Supermarket | null> {
+  try {
+    const response = await request<{ supermarket: Supermarket }>(
+      "/api/supermarkets/me",
+    );
+    return response.supermarket;
+  } catch {
+    return null;
+  }
+}
+
 export async function uploadSupermarketImage(
   id: string,
   file: File,

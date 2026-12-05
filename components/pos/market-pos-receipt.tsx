@@ -55,6 +55,13 @@ export interface MarketPosReceiptProps {
   backLabel?: string;
   newSaleHref?: string;
   newSaleLabel?: string;
+  /** Supermarket assigned to the cashier; branded on the receipt when set. */
+  supermarket?: {
+    name: string;
+    location: string;
+    phone: string;
+    image_url?: string | null;
+  } | null;
 }
 
 export function MarketPosReceipt({
@@ -65,6 +72,7 @@ export function MarketPosReceipt({
   backLabel = "Back to POS",
   newSaleHref = "/market/pos/camera",
   newSaleLabel = "New sale",
+  supermarket,
 }: MarketPosReceiptProps) {
   const { settings } = useStoreSettings();
   const taxRate = receipt.taxRatePercent ?? settings.taxRatePercent;
@@ -98,9 +106,18 @@ export function MarketPosReceipt({
 
       <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#2a2a2e] print:border-0">
         <div className="flex items-start gap-4 border-b border-dashed border-white/10 p-5 sm:p-6">
-          <PosIconChip className="h-12 w-12">
-            <CheckIcon className="h-6 w-6" />
-          </PosIconChip>
+          {supermarket?.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={supermarket.image_url}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-xl object-cover"
+            />
+          ) : (
+            <PosIconChip className="h-12 w-12">
+              <CheckIcon className="h-6 w-6" />
+            </PosIconChip>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-display text-lg font-semibold text-white sm:text-xl">
@@ -111,12 +128,18 @@ export function MarketPosReceipt({
               </span>
             </div>
             <p className="mt-1 text-sm text-muted">
-              {settings.storeName} · Order{" "}
+              {supermarket ? supermarket.name : settings.storeName} · Order{" "}
               <span className="font-semibold text-foreground">
                 #{receipt.saleId}
               </span>
             </p>
-            <p className="mt-0.5 text-xs text-muted">{settings.storeAddress}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {supermarket
+                ? [supermarket.location, supermarket.phone]
+                    .filter(Boolean)
+                    .join(" · ")
+                : settings.storeAddress}
+            </p>
           </div>
         </div>
 

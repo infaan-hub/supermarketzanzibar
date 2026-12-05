@@ -27,6 +27,14 @@ export interface BarcodeLabelData {
   productName?: string | null;
   categoryName?: string | null;
   priceLabel?: string | null;
+  /** Assigned supermarket branding printed small at the top of the label. */
+  supermarket?: {
+    name: string;
+    location: string;
+    phone: string;
+    logoData?: Uint8Array | null;
+    logoContentType?: string | null;
+  } | null;
 }
 
 interface LabelFonts {
@@ -57,6 +65,7 @@ function drawLabel(
   label: BarcodeLabelData,
   image: PDFImage,
   fonts: LabelFonts,
+  logoImage?: PDFImage,
 ) {
   const { regular, bold, mono } = fonts;
   const pageWidth = page.getWidth();
@@ -89,11 +98,50 @@ function drawLabel(
     : 0;
   const titleMaxWidth = innerWidth - (priceWidth > 0 ? priceWidth + mm(6) : 0);
 
+  const supermarket = label.supermarket ?? null;
+  const hasSupermarket = Boolean(supermarket?.name);
+  const titleY = pageHeight - mm(hasSupermarket ? 19 : 13);
+  const categoryY = pageHeight - mm(hasSupermarket ? 23 : 17.5);
+
+  if (hasSupermarket && supermarket) {
+    const textX = innerLeft + (logoImage ? mm(8) : 0);
+    if (logoImage) {
+      page.drawImage(logoImage, {
+        x: innerLeft,
+        y: pageHeight - mm(15),
+        width: mm(6),
+        height: mm(6),
+      });
+    }
+    page.drawText(
+      fitText(supermarket.name, bold, 7.5, innerRight - textX),
+      {
+        x: textX,
+        y: pageHeight - mm(11.5),
+        size: 7.5,
+        font: bold,
+        color: INK,
+      },
+    );
+    const sub = [supermarket.location, supermarket.phone]
+      .filter(Boolean)
+      .join(" · ");
+    if (sub) {
+      page.drawText(fitText(sub, regular, 6.5, innerRight - textX), {
+        x: textX,
+        y: pageHeight - mm(15),
+        size: 6.5,
+        font: regular,
+        color: MUTED,
+      });
+    }
+  }
+
   page.drawText(
     fitText(label.productName ?? "Product barcode", bold, 11, titleMaxWidth),
     {
       x: innerLeft,
-      y: pageHeight - mm(13),
+      y: titleY,
       size: 11,
       font: bold,
       color: INK,
@@ -105,7 +153,7 @@ function drawLabel(
       fitText(label.categoryName, regular, 7.5, titleMaxWidth),
       {
         x: innerLeft,
-        y: pageHeight - mm(17.5),
+        y: categoryY,
         size: 7.5,
         font: regular,
         color: MUTED,
@@ -116,7 +164,7 @@ function drawLabel(
   if (priceLabel) {
     page.drawText(priceLabel, {
       x: innerRight - priceWidth,
-      y: pageHeight - mm(13),
+      y: titleY,
       size: 11,
       font: bold,
       color: INK,
@@ -124,7 +172,7 @@ function drawLabel(
   }
 
   const maxWidth = innerWidth;
-  const maxHeight = mm(26);
+  const maxHeight = mm(hasSupermarket ? 21 : 26);
   const imageScale = Math.min(
     maxWidth / image.width,
     maxHeight / image.height,
@@ -179,8 +227,25 @@ export async function renderBarcodeLabelsPdf(
       paddingheight: 2,
     });
     const image = await pdf.embedPng(png);
+    let logoImage: PDFImage | undefined;
+    const logoData = label.supermarket?.logoData;
+    if (logoData && logoData.length > 0) {
+      try {
+        const contentType = label.supermarket?.logoContentType ?? "";
+        if (contentType.includes("png")) {
+          logoImage = await pdf.embedPng(logoData);
+        } else if (
+          contentType.includes("jpeg") ||
+          contentType.includes("jpg")
+        ) {
+          logoImage = await pdf.embedJpg(logoData);
+        }
+      } catch {
+        logoImage = undefined;
+      }
+    }
     const page = pdf.addPage([mm(100), mm(62)]);
-    drawLabel(page, label, image, fonts);
+    drawLabel(page, label, image, fonts, logoImage);
   }
 
   return pdf.save();

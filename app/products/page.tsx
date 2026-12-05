@@ -21,6 +21,7 @@ import { ArrowRightIcon, StarIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { useCategories } from "@/hooks/useCategories";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
@@ -29,7 +30,7 @@ import {
   fetchShelves,
   uploadProductImage,
 } from "@/lib/api";
-import { isAdminRole, isProductRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import { getAssetEntry, resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
 import {
   SUGGESTED_CATEGORY_NAMES,
@@ -48,7 +49,11 @@ export default function ProductsPage() {
   const isAdmin = isAdminRole(user?.role);
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
   const scopedSupermarketId =
-    isAdmin && scopeSupermarketId !== "all" ? scopeSupermarketId : undefined;
+    isAdmin && scopeSupermarketId !== "all"
+      ? scopeSupermarketId
+      : isMarketMasterRole(user?.role)
+        ? (user?.supermarket_id ?? undefined)
+        : undefined;
   const { settings } = useStoreSettings();
   const [search, setSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -448,6 +453,7 @@ export default function ProductsPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketScopeSelect />
+      <SupermarketBrand />
 
       <PageHeader
         title="Products"

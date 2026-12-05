@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useAuth } from "@/components/auth/auth-provider";
 import { isManagerRole, portalHref } from "@/lib/auth/roles";
 import { createDepartment, fetchDepartments } from "@/lib/api";
@@ -69,6 +70,8 @@ export default function DepartmentsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1360px] space-y-6">
+      <SupermarketBrand />
+
       <PageHeader
         title="Store Departments"
         description="Manage retail departments and inspect their aisles in the 3D store."

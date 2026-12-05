@@ -19,6 +19,7 @@ import {
   PosQuantityBadge,
   PosTotalBar,
 } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { MarketPosPaymentMethodPicker } from "@/components/pos/market-pos-payment-methods";
 import { confirmPosPreorderPayment, fetchSaleDetail } from "@/lib/api";
 import {
@@ -177,6 +178,7 @@ export default function MarketPosPreorderPaymentPage() {
         }
       />
 
+      <SupermarketBrand />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e]">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-white/10 p-5 sm:p-6">

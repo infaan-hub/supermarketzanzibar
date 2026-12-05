@@ -11,6 +11,8 @@ import { DashboardNotice } from "@/components/dashboard/dashboard-notice";
 import { MetricStrip } from "@/components/dashboard/metric-strip";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
+import { isMarketMasterRole } from "@/lib/auth/roles";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { PaymentMethods } from "@/components/dashboard/payment-methods";
 import { LowStockTable } from "@/components/dashboard/low-stock";
@@ -33,7 +35,9 @@ export function DashboardPageView({
   const scopedSupermarketId =
     variant === "admin" && adminScopeId !== "all"
       ? adminScopeId
-      : undefined;
+      : isMarketMasterRole(user?.role) && user?.supermarket_id
+        ? user.supermarket_id
+        : undefined;
   const { data, loading, refreshing, error, lastUpdated, refresh } =
     useDashboard(range, scopedSupermarketId);
 
@@ -79,6 +83,7 @@ export function DashboardPageView({
       ) : null}
 
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
+        <SupermarketBrand />
         <SupermarketScopeSelect />
 
         <MetricStrip data={data} />

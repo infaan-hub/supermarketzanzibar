@@ -21,6 +21,7 @@ import {
   PosQuantityBadge,
   PosTotalBar,
 } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { confirmPosPreorder, fetchSaleDetail } from "@/lib/api";
 import {
   formatBusinessDateTime,
@@ -151,6 +152,7 @@ export default function MarketPosPreorderDetailPage({
         }
       />
 
+      <SupermarketBrand />
       <PosPanel className="overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-white/10 p-5 sm:p-6">
           <div className="flex min-w-0 items-start gap-4">
