@@ -867,9 +867,8 @@ export default function ProductsPage() {
         </Card>
       )}
 
-      {/* Top Pill Search Bar & Filters matching Marketplace reference.
-          Stacks full-width on phones; side-by-side only from lg up. */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      {/* Keep the search and filters easy to scan on narrow screens. */}
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_11rem] lg:items-end">
         <div className="relative flex min-w-0 flex-1 items-center">
           <Input
             placeholder="Search Marketplace products, categories, barcode, or shelf…"
@@ -895,11 +894,18 @@ export default function ProductsPage() {
             </svg>
           </span>
         </div>
-        <div className="w-full lg:w-56 lg:shrink-0">
+        <div className="min-w-0">
+          <label
+            htmlFor="product-category-filter"
+            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
+          >
+            Category
+          </label>
           <Select
+            id="product-category-filter"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="h-11 w-full text-base sm:text-sm"
+            className="h-11 w-full text-sm"
             aria-label="Filter by category"
           >
             <option value="">All Categories</option>
@@ -910,13 +916,20 @@ export default function ProductsPage() {
             ))}
           </Select>
         </div>
-        <div className="w-full lg:w-44 lg:shrink-0">
+        <div className="min-w-0">
+          <label
+            htmlFor="product-stock-filter"
+            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
+          >
+            Stock level
+          </label>
           <Select
+            id="product-stock-filter"
             value={stockFilter}
             onChange={(e) =>
               setStockFilter(e.target.value as "all" | "low" | "out")
             }
-            className="h-11 w-full text-base sm:text-sm"
+            className="h-11 w-full text-sm"
             aria-label="Filter by stock level"
           >
             <option value="all">All Stock Levels</option>
