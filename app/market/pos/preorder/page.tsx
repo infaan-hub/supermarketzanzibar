@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { PosHeader, PosTile } from "@/components/pos/pos-ui";
+import { PosHeader } from "@/components/pos/pos-ui";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { fetchPosPreorders } from "@/lib/api";
 import {
@@ -74,12 +74,6 @@ export default function MarketPosPreorderPage() {
   }, [load]);
 
   const orders = useMemo(() => data?.orders ?? [], [data]);
-  const summary = data?.summary ?? {
-    total: 0,
-    pending: 0,
-    completed: 0,
-    cancelled: 0,
-  };
 
   const visibleOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -125,25 +119,6 @@ export default function MarketPosPreorderPage() {
           </>
         }
       />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "Pending", value: summary.pending, tone: "text-[#ffcf85]" },
-          { label: "Completed", value: summary.completed, tone: "text-[#7ed784]" },
-          { label: "Cancelled", value: summary.cancelled, tone: "text-[#ff9a97]" },
-          { label: "All orders", value: summary.total, tone: "text-white" },
-        ].map((tile) => (
-          <PosTile
-            key={tile.label}
-            label={tile.label}
-            value={tile.value}
-            valueClassName={cn(
-              "font-display text-2xl font-semibold tabular-nums",
-              tile.tone,
-            )}
-          />
-        ))}
-      </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
