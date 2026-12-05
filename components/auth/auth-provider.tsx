@@ -24,6 +24,7 @@ import {
   logoutRequest,
   refreshAccessToken,
 } from "@/lib/api";
+import { AppLoading } from "@/components/ui/app-loading";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -184,20 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {waitingForGuard ? (
-        <div className="flex min-h-dvh items-center justify-center bg-canvas px-4">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-sm font-semibold text-white">
-              SZ
-            </div>
-            <p className="text-xs font-medium text-muted">
-              Verifying session…
-            </p>
-          </div>
-        </div>
-      ) : (
-        children
-      )}
+      {waitingForGuard ? <AppLoading /> : children}
     </AuthContext.Provider>
   );
 }

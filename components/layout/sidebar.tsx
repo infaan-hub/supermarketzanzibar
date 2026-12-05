@@ -15,6 +15,7 @@ import {
   roleLabel,
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
+import { SupermarketLogoIcon } from "@/components/ui/icons";
 
 type NavItem = {
   href: string;
@@ -207,7 +208,7 @@ export function Sidebar({
         {/* Top Supermarket Marketplace Emblem Header */}
         <div className="flex h-20 shrink-0 items-center gap-3 px-5">
           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#4CAF50] text-white shadow-[0_6px_18px_rgba(76,175,80,0.4)]">
-            <SupermarketLogoIcon />
+            <SupermarketLogoIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <span className="block truncate font-display text-base font-extrabold tracking-tight text-white">
@@ -390,15 +391,6 @@ export function Sidebar({
   );
 }
 
-function SupermarketLogoIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="9" cy="21" r="1" />
-      <circle cx="20" cy="21" r="1" />
-      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-    </svg>
-  );
-}
 function BellIcon() {
   return (
     <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
