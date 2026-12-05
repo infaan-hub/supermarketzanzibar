@@ -21,9 +21,10 @@ import { DigitalTwinOperations } from "@/components/dashboard/digital-twin-opera
 export function DashboardPageView({
   variant = "default",
 }: {
-  variant?: "default" | "manager";
+  variant?: "default" | "manager" | "admin";
 }) {
-  const isManagerView = variant === "manager";
+  // Manager/Admin views: inventory/sales only — no operations or order-report panels.
+  const hideOpsSections = variant === "manager" || variant === "admin";
   const [range, setRange] = useState<DashboardRange>("today");
   const { user } = useAuth();
   const { data, loading, refreshing, error, lastUpdated, refresh } =
@@ -73,8 +74,7 @@ export function DashboardPageView({
       <div className="space-y-5 sm:space-y-6" aria-busy={refreshing}>
         <MetricStrip data={data} />
 
-        {/* Manager view: inventory/sales only — no operations or order-report panels. */}
-        {!isManagerView && (
+        {!hideOpsSections && (
           <DigitalTwinOperations
             operations={data.operations}
             inventory={data.inventory}
@@ -94,7 +94,7 @@ export function DashboardPageView({
           <InventorySummary inventory={data.inventory} />
         </div>
 
-        {isManagerView ? (
+        {hideOpsSections ? (
           <div className="grid gap-5 xl:grid-cols-2">
             <TopSellers sellers={data.topSellers} rangeLabel={data.range.label} />
             <StockActivity movements={data.stockMovements} />
