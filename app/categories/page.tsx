@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,8 @@ import { isProductRole } from "@/lib/auth/roles";
 import {
   createCategory,
   deleteCategory,
-  seedCategoryRoutes,
   updateCategory,
 } from "@/lib/api";
-import { PRODUCT_CATEGORY_ROUTES } from "@/lib/product-category-routing";
 import { formatDate } from "@/lib/format";
 import type { Category } from "@/types/api";
 
@@ -39,52 +37,6 @@ export default function CategoriesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
-  const [seedNotice, setSeedNotice] = useState<string | null>(null);
-  const [seedError, setSeedError] = useState<string | null>(null);
-  const autoSeedStarted = useRef(false);
-
-  const handleSeedRoutes = useCallback(
-    async (silentWhenComplete: boolean) => {
-      if (!canManage || seeding) return;
-      setSeeding(true);
-      setSeedNotice(null);
-      setSeedError(null);
-      try {
-        const result = await seedCategoryRoutes();
-        if (result.createdCount > 0) {
-          setSeedNotice(
-            `Added ${result.createdCount} shelf-aligned ${
-              result.createdCount === 1 ? "category" : "categories"
-            }. Product registration can now auto-route ${
-              result.createdCount === 1 ? "it" : "them"
-            }.`,
-          );
-          refresh();
-        } else if (!silentWhenComplete) {
-          setSeedNotice("All 18 shelf-aligned categories already exist.");
-        }
-      } catch (err) {
-        setSeedError(
-          err instanceof Error
-            ? err.message
-            : "Unable to create shelf-aligned categories.",
-        );
-      } finally {
-        setSeeding(false);
-      }
-    },
-    [canManage, seeding, refresh],
-  );
-
-  // Insert the canonical shelf-aligned categories the first time a manager
-  // opens this page. The endpoint is idempotent, so opening the page again (or
-  // the other portal) only fills in anything that is still missing.
-  useEffect(() => {
-    if (!canManage || autoSeedStarted.current) return;
-    autoSeedStarted.current = true;
-    void handleSeedRoutes(true);
-  }, [canManage, handleSeedRoutes]);
 
   const startEdit = (cat: Category) => {
     setEditingId(cat.id);
@@ -201,56 +153,6 @@ export default function CategoriesPage() {
         }
       />
 
-      <Card>
-        <CardContent className="space-y-3 p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-foreground">
-                  Shelf-aligned categories
-                </p>
-                <Badge variant="secondary">18 routes</Badge>
-              </div>
-              <p className="mt-1 max-w-3xl text-xs text-muted">
-                These 18 categories map one-to-one to the store shelves. When a
-                manager picks one during product registration, the department,
-                shelf, first free column, and 3D shape are filled
-                automatically.
-              </p>
-            </div>
-            {canManage && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                isLoading={seeding}
-                onClick={() => void handleSeedRoutes(false)}
-              >
-                Create missing categories
-              </Button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {PRODUCT_CATEGORY_ROUTES.map((route) => (
-              <Badge
-                key={route.category}
-                variant="secondary"
-                className="font-normal"
-              >
-                {route.category}
-                <span className="ml-1 font-mono text-[10px] opacity-70">
-                  {route.shelfCode}
-                </span>
-              </Badge>
-            ))}
-          </div>
-
-          {seedNotice && <p className="text-sm text-success">{seedNotice}</p>}
-          {seedError && <p className="text-sm text-danger">{seedError}</p>}
-        </CardContent>
-      </Card>
-
       {canManage && (
         <Card>
           <CardContent className="p-5">
@@ -297,14 +199,7 @@ export default function CategoriesPage() {
         </Card>
       )}
 
-      {categories.length === 0 && seeding && !search.trim() ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 p-5 text-sm text-muted">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            Creating the 18 shelf-aligned categories…
-          </CardContent>
-        </Card>
-      ) : categories.length === 0 ? (
+      {categories.length === 0 ? (
         <EmptyState
           title="No categories found"
           description="Create a category above to start grouping products."

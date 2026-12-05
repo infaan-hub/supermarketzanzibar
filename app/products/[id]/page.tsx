@@ -3,7 +3,6 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,21 +37,6 @@ import { useSuppliers } from "@/hooks/useSuppliers";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
 import type { ProductDetail, ShelfRecord } from "@/types/api";
 
-const Product3DPreview = dynamic(
-  () =>
-    import("@/components/digital-twin/products/Product3DPreview").then(
-      (m) => m.Product3DPreview,
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-[320px] items-center justify-center rounded-xl border border-border bg-surface-subtle text-xs text-muted">
-        Loading interactive 3D product preview…
-      </div>
-    ),
-  },
-);
-
 export default function ProductDetailPage({
   params,
 }: {
@@ -80,8 +64,6 @@ export default function ProductDetailPage({
   const [categoryId, setCategoryId] = useState("");
   const [supplierId, setSupplierId] = useState("");
   const [description, setDescription] = useState("");
-  const [assetKey, setAssetKey] = useState("");
-  const [assetDirty, setAssetDirty] = useState(false);
 
   // Shelf Department, Shelf, Column & Row placement state
   const [shelves, setShelves] = useState<ShelfRecord[]>([]);
@@ -94,7 +76,6 @@ export default function ProductDetailPage({
 
   // Product photo preview-before-upload state
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const [previewTab, setPreviewTab] = useState<"3d" | "photo">("3d");
   const [imageVersion, setImageVersion] = useState("");
   const [imgFailed, setImgFailed] = useState(false);
   const [stagedImageFile, setStagedImageFile] = useState<File | null>(null);
@@ -129,8 +110,6 @@ export default function ProductDetailPage({
       setCategoryId(detail.category?.id ?? "");
       setSupplierId(detail.supplier?.id ?? "");
       setDescription(detail.description ?? "");
-      setAssetKey(detail.assetAutoDetected ? "" : (detail.assetKey ?? ""));
-      setAssetDirty(false);
       setImageVersion(detail.updatedAt || String(Date.now()));
       setImgFailed(false);
 
@@ -168,15 +147,6 @@ export default function ProductDetailPage({
     };
   }, [stagedImagePreview]);
 
-  const selectedCategoryName = useMemo(
-    () =>
-      (categoriesData?.categories ?? []).find((c) => c.id === categoryId)
-        ?.name ??
-      product?.category?.name ??
-      null,
-    [categoriesData, categoryId, product?.category?.name],
-  );
-
   const clearStagedImage = useCallback(() => {
     setStagedImageFile(null);
     setStagedImagePreview((prev) => {
@@ -196,7 +166,7 @@ export default function ProductDetailPage({
     setStagedImagePreview(URL.createObjectURL(file));
     setSaveError(null);
     setSaveMessage(
-      `Previewing "${file.name}" on the 3D shelf model. Inspect Front & Back, then click "Upload Photo Now" or "Save Changes".`,
+      `Previewing "${file.name}". Review the photo, then click "Upload Photo Now" or "Save Changes".`,
     );
   };
 
@@ -280,7 +250,6 @@ export default function ProductDetailPage({
         categoryId: categoryId || null,
         supplierId: supplierId || null,
         description,
-        ...(assetDirty ? { assetKey: assetKey || null } : {}),
         ...(placementDirty
           ? {
               shelfPlacement: {
@@ -305,8 +274,8 @@ export default function ProductDetailPage({
       await load();
       setSaveMessage(
         photoUploaded
-          ? "Product information, 3D shape, photo & shelf placement updated."
-          : "Product information, 3D shape & shelf placement updated.",
+          ? "Product information, photo & shelf placement updated."
+          : "Product information & shelf placement updated.",
       );
     } catch (err) {
       setSaveError(
@@ -535,29 +504,9 @@ export default function ProductDetailPage({
                 </div>
               )}
 
-              {/* Live 360° 3D Product Shape Preview + Expanded Photo Preview-Before-Upload */}
+              {/* Product Photo Preview-Before-Upload */}
               <div className="space-y-3 rounded-lg border border-border bg-surface-subtle/60 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={previewTab === "3d" ? "default" : "secondary"}
-                      className="h-7 text-xs"
-                      onClick={() => setPreviewTab("3d")}
-                    >
-                      3D Shelf Shape Preview
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={previewTab === "photo" ? "default" : "secondary"}
-                      className="h-7 text-xs"
-                      onClick={() => setPreviewTab("photo")}
-                    >
-                      Expanded 2D Photo
-                    </Button>
-                  </div>
                   {canEdit && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <input
@@ -599,53 +548,28 @@ export default function ProductDetailPage({
                   )}
                 </div>
 
-                {previewTab === "3d" ? (
-                  <Product3DPreview
-                    name={name}
-                    categoryName={selectedCategoryName}
-                    price={price}
-                    barcode={product.barcode}
-                    description={description}
-                    imageUrl={
-                      stagedImagePreview ??
-                      (product.image_available && !imgFailed
-                        ? `/api/products/${product.id}/image?v=${encodeURIComponent(imageVersion)}`
-                        : null)
-                    }
-                    assetKey={assetKey || null}
-                    pendingUploadLabel={
-                      stagedImageFile
-                        ? "Photo Preview (Not Uploaded Yet)"
-                        : assetDirty
-                          ? "Unsaved 3D Shape"
-                          : null
-                    }
-                    heightClassName="h-[300px]"
-                  />
-                ) : (
-                  <div className="flex h-[300px] w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-gradient-to-b from-white to-slate-50 p-4">
-                    {stagedImagePreview ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={stagedImagePreview}
-                        alt="Staged product preview"
-                        className="max-h-full max-w-full rounded object-contain"
-                      />
-                    ) : product.image_available && !imgFailed ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={`/api/products/${product.id}/image?v=${encodeURIComponent(imageVersion)}`}
-                        alt={product.name}
-                        onError={() => setImgFailed(true)}
-                        className="max-h-full max-w-full rounded object-contain"
-                      />
-                    ) : (
-                      <span className="px-3 text-center text-xs text-muted">
-                        No product photo uploaded yet
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex h-[300px] w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-gradient-to-b from-white to-slate-50 p-4">
+                  {stagedImagePreview ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={stagedImagePreview}
+                      alt="Staged product preview"
+                      className="max-h-full max-w-full rounded object-contain"
+                    />
+                  ) : product.image_available && !imgFailed ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={`/api/products/${product.id}/image?v=${encodeURIComponent(imageVersion)}`}
+                      alt={product.name}
+                      onError={() => setImgFailed(true)}
+                      className="max-h-full max-w-full rounded object-contain"
+                    />
+                  ) : (
+                    <span className="px-3 text-center text-xs text-muted">
+                      No product photo uploaded yet
+                    </span>
+                  )}
+                </div>
 
                 {/* Pending Photo Preview-Before-Upload Confirmation Bar */}
                 {stagedImageFile && canEdit && (
@@ -656,7 +580,7 @@ export default function ProductDetailPage({
                         {Math.round(stagedImageFile.size / 1024)} KB)
                       </p>
                       <p className="text-[11px] text-muted">
-                        Spin the 3D product above to check Front &amp; Back before uploading.
+                        Review the photo before uploading.
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
