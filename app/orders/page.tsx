@@ -69,7 +69,9 @@ export default function CustomerOrdersPage() {
           return false;
         }
       } else if (filter === "pending") {
-        if (!["pending", "pending_payment"].includes(order.status)) {
+        if (
+          !["pending", "pending_payment", "processing"].includes(order.status)
+        ) {
           return false;
         }
       } else if (filter === "cancelled") {

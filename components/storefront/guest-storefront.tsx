@@ -372,9 +372,7 @@ export function MarketplaceOrderTicket({
   onOrderSuccess?: () => void;
 }) {
   const { user, isAuthenticated } = useAuth();
-  const [mode, setMode] = React.useState<"delivery" | "dine_in" | "takeaway">(
-    "delivery",
-  );
+  const [mode, setMode] = React.useState<"delivery" | "takeaway">("delivery");
   const [paymentMethod, setPaymentMethod] = React.useState<
     "mobile_money" | "cash" | "card" | "bank_transfer"
   >("mobile_money");
@@ -550,13 +548,12 @@ export function MarketplaceOrderTicket({
         </div>
       </div>
 
-      {/* Segmented Pill Toggle: Delivery | In-Store | Pickup */}
-      <div className="mt-3.5 grid grid-cols-3 rounded-full border border-white/15 bg-[#2e2e33] p-1 text-xs">
+      {/* Segmented Pill Toggle: Delivery | PreOrder */}
+      <div className="mt-3.5 grid grid-cols-2 rounded-full border border-white/15 bg-[#2e2e33] p-1 text-xs">
         {(
           [
             ["delivery", "Delivery"],
-            ["dine_in", "In-Store"],
-            ["takeaway", "Pickup"],
+            ["takeaway", "PreOrder"],
           ] as const
         ).map(([key, label]) => {
           const active = mode === key;
@@ -792,8 +789,10 @@ export function MarketplaceOrderTicket({
  */
 export function MarketplaceStorefrontContent({
   showCustomerSummary = false,
+  showFloatingCart = false,
 }: {
   showCustomerSummary?: boolean;
+  showFloatingCart?: boolean;
 }) {
   const { user, isAuthenticated } = useAuth();
   const [catalog, setCatalog] = React.useState<PublicCatalogResponse | null>(
@@ -1045,7 +1044,7 @@ export function MarketplaceStorefrontContent({
           )}
 
           {loading && !catalog ? (
-            <div className="grid grid-cols-1 gap-x-5 gap-y-12 pt-8 sm:grid-cols-2 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-12 pt-8">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div
                   key={idx}
@@ -1063,7 +1062,7 @@ export function MarketplaceStorefrontContent({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-x-5 gap-y-14 pt-10 min-[480px]:grid-cols-2 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-14 pt-10">
               {products.map((product, idx) => {
                 const inBasket = basket.basketQuantities[product.id] ?? 0;
                 const rating = (
@@ -1207,6 +1206,23 @@ export function MarketplaceStorefrontContent({
           }}
         />
       </div>
+
+      {/* Floating Marketplace Cart CTA → /cart */}
+      {showFloatingCart && (
+        <Link
+          href="/cart"
+          aria-label="Open Marketplace cart"
+          title="Open cart"
+          className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#4CAF50] text-white shadow-[0_16px_36px_rgba(0,0,0,0.45)] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60"
+        >
+          <CartIcon className="h-6 w-6 text-white" />
+          {basket.count > 0 && (
+            <span className="absolute -top-1 -right-1 rounded-full bg-[#1c1c1e] px-1.5 py-0.5 text-[10px] font-bold text-[#7ed784] tabular-nums">
+              {basket.count}
+            </span>
+          )}
+        </Link>
+      )}
     </div>
   );
 }

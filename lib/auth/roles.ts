@@ -373,6 +373,18 @@ export function requiredRolesForPath(
 
   // All `/market` & `/market/*` pages belong exclusively to MarketMaster.
   if (pathname === "/market" || pathname.startsWith("/market/")) {
+    // Customer preorder confirm/payment screens are shared by MarketMaster and
+    // Manager at `/market/pos/preorder*`.
+    if (
+      pathname === "/market/pos/preorder" ||
+      pathname.startsWith("/market/pos/preorder/")
+    ) {
+      const shared: readonly string[] = [
+        ...MARKET_ROLES,
+        ...MANAGER_PORTAL_ROLES,
+      ];
+      return shared;
+    }
     return MARKET_ROLES;
   }
 
@@ -447,6 +459,10 @@ export function requiredRolesForPath(
     pathname === "/history" ||
     pathname.startsWith("/history/")
   ) {
+    return CUSTOMER_PORTAL_ROLES;
+  }
+
+  if (pathname === "/cart" || pathname.startsWith("/cart/")) {
     return CUSTOMER_PORTAL_ROLES;
   }
 

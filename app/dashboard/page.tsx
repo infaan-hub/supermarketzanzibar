@@ -27,7 +27,7 @@ export default function DashboardPage() {
   if (isCustomerRole(user?.role)) {
     return (
       <div className="mx-auto max-w-[1440px]">
-        <MarketplaceStorefrontContent showCustomerSummary />
+        <MarketplaceStorefrontContent showCustomerSummary showFloatingCart />
       </div>
     );
   }
