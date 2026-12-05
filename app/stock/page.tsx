@@ -82,7 +82,11 @@ function Feedback({
   );
 }
 
-export default function StockPage() {
+export function StockPageContent({
+  showInventoryTools = true,
+}: {
+  showInventoryTools?: boolean;
+}) {
   const { user } = useAuth();
   const { data, loading, refreshing, error, refresh } = useStock();
   const { data: categoriesData } = useCategories();
@@ -237,7 +241,11 @@ export default function StockPage() {
     <div className="mx-auto max-w-[1440px] space-y-6">
       <PageHeader
         title="Inventory & Stock"
-        description="Register new products with camera counting, scan barcode IN/OUT adjustments, or reconcile expiry batches."
+        description={
+          showInventoryTools
+            ? "Register new products with camera counting, scan barcode IN/OUT adjustments, or reconcile expiry batches."
+            : "Current inventory levels with low-stock and reorder alerts."
+        }
         actions={
           <>
             <Badge variant={criticalCount ? "danger" : "success"}>
@@ -255,7 +263,13 @@ export default function StockPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div
+        className={
+          showInventoryTools
+            ? "grid grid-cols-1 gap-6 xl:grid-cols-2"
+            : "hidden"
+        }
+      >
         <Card>
           <CardHeader>
             <CardTitle>Count &amp; register a product</CardTitle>
@@ -612,7 +626,11 @@ export default function StockPage() {
         ) : stock.length === 0 ? (
           <EmptyState
             title="No stock items yet"
-            description="Register a product above to add the first inventory item."
+            description={
+              showInventoryTools
+                ? "Register a product above to add the first inventory item."
+                : "Stock items will appear here once products are added."
+            }
           />
         ) : (
           <div className="overflow-auto">
@@ -687,10 +705,16 @@ export default function StockPage() {
         )}
       </section>
 
-      <BatchesAndAdjustments
-        stockItems={stock}
-        onInventoryChanged={() => void refresh()}
-      />
+      {showInventoryTools && (
+        <BatchesAndAdjustments
+          stockItems={stock}
+          onInventoryChanged={() => void refresh()}
+        />
+      )}
     </div>
   );
+}
+
+export default function StockPage() {
+  return <StockPageContent />;
 }
