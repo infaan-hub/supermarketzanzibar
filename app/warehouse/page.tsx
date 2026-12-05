@@ -19,7 +19,7 @@ import {
 import { DigitalTwinWorkspace } from "@/components/digital-twin/DigitalTwinWorkspace";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isInventoryRole, portalHref } from "@/lib/auth/roles";
+import { isInventoryRole, normalizeRole, portalHref } from "@/lib/auth/roles";
 import {
   fetchProducts,
   fetchShelves,
@@ -170,9 +170,11 @@ export default function WarehousePage() {
                 Full-Screen 3D Warehouse
               </Button>
             </Link>
-            <Link href={href("/goods-received")}>
-              <Button size="sm">Record Goods Receipt</Button>
-            </Link>
+            {normalizeRole(user?.role) !== "manager" && (
+              <Link href={href("/goods-received")}>
+                <Button size="sm">Record Goods Receipt</Button>
+              </Link>
+            )}
           </>
         }
       />

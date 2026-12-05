@@ -10,7 +10,7 @@ import { findAreaByCode } from "@/lib/digital-twin/spatial-plan";
 import { INVENTORY_STATE_STYLES } from "@/lib/digital-twin/inventory-state";
 import { ProductInspection } from "@/components/digital-twin/products/ProductInspection";
 import { useAuth } from "@/components/auth/auth-provider";
-import { portalHref } from "@/lib/auth/roles";
+import { normalizeRole, portalHref } from "@/lib/auth/roles";
 import type {
   DigitalTwinSnapshot,
   TwinSelection,
@@ -157,12 +157,14 @@ export function ObjectInformationPanel({
             >
               Shelves
             </Link>
-            <Link
-              href={href("/purchase-orders")}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
-            >
-              Purchase orders
-            </Link>
+            {normalizeRole(user?.role) !== "manager" && (
+              <Link
+                href={href("/purchase-orders")}
+                className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:border-border-hover hover:bg-surface-subtle"
+              >
+                Purchase orders
+              </Link>
+            )}
           </div>
         </div>
       </div>

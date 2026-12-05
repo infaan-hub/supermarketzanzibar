@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
-import { canAccessPath, portalHref } from "@/lib/auth/roles";
+import { canAccessPath, normalizeRole, portalHref } from "@/lib/auth/roles";
 import { formatCount, formatPercent } from "@/lib/format";
 import type { DashboardOverview } from "@/types/api";
 import { DonutChart, type MiniChartSegment } from "./mini-charts";
@@ -101,7 +101,16 @@ export function DigitalTwinOperations({
 }) {
   const { user } = useAuth();
   const href = (path: string) => portalHref(user?.role, path);
-  const canOpen = (path: string) => canAccessPath(user?.role, path);
+  const canOpen = (path: string) => {
+    // Manager portal no longer has purchase orders / goods received pages.
+    if (
+      normalizeRole(user?.role) === "manager" &&
+      (path === "/purchase-orders" || path === "/goods-received")
+    ) {
+      return false;
+    }
+    return canAccessPath(user?.role, path);
+  };
 
   const expiringSoon = operations?.expiringSoonCount ?? 0;
   const expired = operations?.expiredCount ?? 0;

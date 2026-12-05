@@ -9,6 +9,7 @@ import {
   canAccessPath,
   isAdminRole,
   isCustomerRole,
+  isManagerOnlyRole,
   isSupplierRole,
   portalHref,
   roleLabel,
@@ -156,6 +157,7 @@ export function Sidebar({
 
   const isSupplier = isSupplierRole(user?.role);
   const isAdmin = isAdminRole(user?.role);
+  const isManager = isManagerOnlyRole(user?.role);
   const isCustomer = isCustomerRole(user?.role);
 
   const visibleSections = isSupplier
@@ -169,6 +171,15 @@ export function Sidebar({
               if (
                 isAdmin &&
                 (item.href === "/stock" || item.href === "/goods-received")
+              ) {
+                return false;
+              }
+              // Manager portal no longer has these pages.
+              if (
+                isManager &&
+                (item.href === "/purchase-orders" ||
+                  item.href === "/goods-received" ||
+                  item.href === "/suppliers")
               ) {
                 return false;
               }
