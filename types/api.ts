@@ -543,6 +543,12 @@ export interface StockMovementRow {
   category: string | null;
   movementType: string;
   quantity: number;
+  unitPrice?: number;
+  performedBy?: {
+    id: string;
+    name: string;
+    supermarketId: string | null;
+  } | null;
   saleId: string | null;
   date: string;
 }

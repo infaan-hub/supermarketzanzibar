@@ -803,10 +803,15 @@ export async function fetchStock(): Promise<StockResponse> {
 }
 
 export async function fetchStockMovements(
-  options?: ListOptions,
+  options?: ListOptions & { supermarketId?: string },
 ): Promise<StockMovementsResponse> {
+  const base = queryString(options).replace(/^\?/, "");
+  const extra = options?.supermarketId
+    ? `supermarketId=${encodeURIComponent(options.supermarketId)}`
+    : "";
+  const qs = [base, extra].filter(Boolean).join("&");
   return request<StockMovementsResponse>(
-    `/api/stock/movements${queryString(options)}`,
+    `/api/stock/movements${qs ? `?${qs}` : ""}`,
   );
 }
 

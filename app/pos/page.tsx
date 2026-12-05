@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +33,8 @@ import { useCustomers } from "@/hooks/useCustomers";
 import { usePosCart } from "@/hooks/usePosCart";
 import { isAdminRole, normalizeRole, portalHref } from "@/lib/auth/roles";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
+import { fetchStockMovements, fetchSupermarkets } from "@/lib/api";
+import type { StockMovementRow, Supermarket } from "@/types/api";
 import { cn } from "@/lib/utils";
 
 type OrderFulfillmentMode = "delivery" | "dine_in" | "takeaway";
@@ -59,6 +61,77 @@ export default function PosPage() {
     "all" | "activity" | "in_stock" | "low_stock"
   >("all");
   const [posLogSearch, setPosLogSearch] = useState("");
+  // Admin POS Log is scoped to a supermarket: activity comes from stock
+  // movements performed by that supermarket's managers/marketmasters.
+  const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
+  const [selectedSupermarketId, setSelectedSupermarketId] = useState("all");
+  const [adminMovements, setAdminMovements] = useState<StockMovementRow[]>([]);
+  const [adminMovementsLoading, setAdminMovementsLoading] = useState(false);
+  const [adminMovementsError, setAdminMovementsError] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    if (!isViewOnly) return;
+    setPosLogFilter("activity");
+  }, [isViewOnly]);
+
+  useEffect(() => {
+    if (!isViewOnly) return;
+    let cancelled = false;
+    fetchSupermarkets()
+      .then((response) => {
+        if (!cancelled) setSupermarkets(response.supermarkets);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewOnly]);
+
+  useEffect(() => {
+    if (!isViewOnly) return;
+    let cancelled = false;
+    setAdminMovementsLoading(true);
+    setAdminMovementsError(null);
+    fetchStockMovements({
+      supermarketId:
+        selectedSupermarketId === "all" ? undefined : selectedSupermarketId,
+      take: 100,
+    })
+      .then((response) => {
+        if (!cancelled) setAdminMovements(response.movements);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAdminMovementsError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load supermarket activity.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAdminMovementsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewOnly, selectedSupermarketId]);
+
+  const selectedSupermarket =
+    supermarkets.find((s) => s.id === selectedSupermarketId) ?? null;
+
+  const visibleAdminMovements = useMemo(() => {
+    const q = posLogSearch.trim().toLowerCase();
+    if (!q) return adminMovements;
+    return adminMovements.filter(
+      (entry) =>
+        entry.productName.toLowerCase().includes(q) ||
+        entry.barcode.toLowerCase().includes(q) ||
+        (entry.performedBy?.name ?? "").toLowerCase().includes(q),
+    );
+  }, [adminMovements, posLogSearch]);
 
   const products = useMemo(() => data?.products ?? [], [data]);
   const categories = useMemo(
@@ -192,7 +265,9 @@ export default function PosPage() {
             "xl:grid-cols-[minmax(0,1.58fr)_390px] xl:items-start",
         )}
       >
-        {/* LEFT: Pill Search, Barcode Scanner, Circular Categories & Floating Product Cards */}
+        {/* LEFT: Pill Search, Barcode Scanner, Circular Categories & Floating Product Cards.
+            Hidden for admin view-only — admins land directly on the POS Log below. */}
+        {!isViewOnly && (
         <div className="space-y-6">
           {/* Top Pill Search Bar + Quick Links */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -582,6 +657,7 @@ export default function PosPage() {
             )}
           </section>
         </div>
+        )}
 
         {/* RIGHT: Perforated Order Ticket & Cart Panel matching reference */}
         {!hideOrderTicket && (
@@ -877,18 +953,48 @@ export default function PosPage() {
                   id="pos-log-heading"
                   className="font-display text-lg font-bold text-white"
                 >
-                  POS Log — All Added Products ({products.length})
+                  {isViewOnly
+                    ? `POS Log — ${selectedSupermarket?.name ?? "All supermarkets"}`
+                    : `POS Log — All Added Products (${products.length})`}
                 </h2>
                 <p className="text-xs text-muted">
-                  <span className="font-semibold text-[#4CAF50]">
-                    Complete POS Product Registry &amp; Addition Log ·{" "}
-                  </span>
-                  Tracks every product added to the POS system, shelf location,
-                  stock balance, and live POS cart/scan activity.
+                  {isViewOnly ? (
+                    <>
+                      Stock movements performed by the managers and
+                      marketmasters of{" "}
+                      {selectedSupermarket?.name ?? "all supermarkets"}. The
+                      Added Products registry below is store-wide.
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold text-[#4CAF50]">
+                        Complete POS Product Registry &amp; Addition Log ·{" "}
+                      </span>
+                      Tracks every product added to the POS system, shelf location,
+                      stock balance, and live POS cart/scan activity.
+                    </>
+                  )}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {isViewOnly && (
+                  <Select
+                    value={selectedSupermarketId}
+                    onChange={(event) =>
+                      setSelectedSupermarketId(event.target.value)
+                    }
+                    aria-label="Filter POS log by supermarket"
+                    className="h-9 w-full sm:w-52"
+                  >
+                    <option value="all">All supermarkets</option>
+                    {supermarkets.map((supermarket) => (
+                      <option key={supermarket.id} value={supermarket.id}>
+                        {supermarket.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
                 <Input
                   placeholder="Search POS log by product, barcode, category…"
                   value={posLogSearch}
@@ -903,7 +1009,9 @@ export default function PosPage() {
               {(
                 [
                   ["all", `All Added Products (${products.length})`],
-                  ["activity", `POS Cart & Scan Log (${cart.posLog.length})`],
+                  ["activity", isViewOnly
+                    ? `Supermarket Activity (${adminMovements.length})`
+                    : `POS Cart & Scan Log (${cart.posLog.length})`],
                   [
                     "in_stock",
                     `In Stock (${products.filter((p) => p.quantity > 0).length})`,
@@ -930,7 +1038,99 @@ export default function PosPage() {
               ))}
             </div>
 
-            {posLogFilter === "activity" ? (
+            {posLogFilter === "activity" && isViewOnly ? (
+              adminMovementsLoading ? (
+                <SkeletonText lines={4} />
+              ) : adminMovementsError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-danger/30 bg-danger/15 px-4 py-3 text-xs text-danger"
+                >
+                  {adminMovementsError}
+                </div>
+              ) : visibleAdminMovements.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/10 bg-[#1c1c1e] p-6 text-center text-xs text-muted">
+                  No POS activity recorded
+                  {selectedSupermarket
+                    ? ` for ${selectedSupermarket.name}`
+                    : ""}{" "}
+                  yet.
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Product</TableHead>
+                      <TableHead>Barcode</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead className="text-right">Unit Price</TableHead>
+                      <TableHead>Performed By</TableHead>
+                      <TableHead className="text-right">Date</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {visibleAdminMovements.map((entry) => (
+                      <TableRow key={entry.id}>
+                        <TableCell className="font-semibold text-white">
+                          {entry.productName}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted">
+                          {entry.barcode ?? "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              entry.movementType === "IN"
+                                ? "success"
+                                : entry.saleId
+                                  ? "default"
+                                  : "secondary"
+                            }
+                          >
+                            {entry.movementType === "IN"
+                              ? "Received"
+                              : entry.saleId
+                                ? "POS Sale"
+                                : "Issued"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-white tabular-nums">
+                          {entry.movementType === "IN"
+                            ? `+${entry.quantity}`
+                            : `-${entry.quantity}`}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-white tabular-nums">
+                          {entry.unitPrice !== undefined
+                            ? formatMoney(entry.unitPrice)
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted">
+                          {entry.performedBy ? (
+                            <>
+                              {entry.performedBy.name}
+                              {entry.performedBy.supermarketId
+                                ? ` · ${
+                                    supermarkets.find(
+                                      (s) =>
+                                        s.id === entry.performedBy?.supermarketId,
+                                    )?.name ?? ""
+                                  }`
+                                : ""}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right text-xs text-muted">
+                          {formatBusinessDateTime(entry.date)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )
+            ) : posLogFilter === "activity" ? (
               cart.posLog.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/10 bg-[#1c1c1e] p-6 text-center text-xs text-muted">
                   No recent POS cart tap or barcode scan events recorded in this

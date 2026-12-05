@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type")?.trim().toUpperCase();
     const productId = searchParams.get("productId")?.trim();
+    const supermarketId = searchParams.get("supermarketId")?.trim();
     const search = searchParams.get("search")?.trim();
     const start = searchParams.get("start")?.trim();
     const end = searchParams.get("end")?.trim();
@@ -48,6 +49,10 @@ export async function GET(request: NextRequest) {
     }
     if (productId && /^\d+$/.test(productId)) {
       where.productId = BigInt(productId);
+    }
+    // Scope the ledger to movements performed by staff of one supermarket.
+    if (supermarketId && /^\d+$/.test(supermarketId)) {
+      where.performedBy = { supermarketId: BigInt(supermarketId) };
     }
     if (search) {
       where.product = {
@@ -78,6 +83,9 @@ export async function GET(request: NextRequest) {
         include: {
           product: { include: { category: true } },
           saleItem: { select: { saleId: true } },
+          performedBy: {
+            select: { id: true, fullName: true, supermarketId: true },
+          },
         },
         orderBy: { date: "desc" },
         take: takeNum,
@@ -106,6 +114,16 @@ export async function GET(request: NextRequest) {
         category: m.product.category?.name ?? null,
         movementType: m.movementType,
         quantity: m.quantity,
+        unitPrice: Number(m.product.price),
+        performedBy: m.performedBy
+          ? {
+              id: m.performedBy.id.toString(),
+              name: m.performedBy.fullName,
+              supermarketId: m.performedBy.supermarketId
+                ? m.performedBy.supermarketId.toString()
+                : null,
+            }
+          : null,
         saleId: m.saleItem ? m.saleItem.saleId.toString() : null,
         date: m.date,
       })),
