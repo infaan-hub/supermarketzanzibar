@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/table";
 import { useSales } from "@/hooks/useSales";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole, isMarketMasterRole } from "@/lib/auth/roles";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
@@ -68,7 +68,7 @@ export default function SalesPage() {
     supermarketId:
       isAdminRole(user?.role) && scopeSupermarketId !== "all"
         ? scopeSupermarketId
-        : isMarketMasterRole(user?.role)
+        : (isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role))
           ? (user?.supermarket_id ?? undefined)
           : undefined,
   });

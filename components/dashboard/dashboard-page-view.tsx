@@ -13,7 +13,7 @@ import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-sel
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
-import { isMarketMasterRole } from "@/lib/auth/roles";
+import { isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { PaymentMethods } from "@/components/dashboard/payment-methods";
 import { LowStockTable } from "@/components/dashboard/low-stock";
@@ -36,7 +36,8 @@ export function DashboardPageView({
   const scopedSupermarketId =
     variant === "admin" && adminScopeId !== "all"
       ? adminScopeId
-      : isMarketMasterRole(user?.role) && user?.supermarket_id
+      : (isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role)) &&
+          user?.supermarket_id
         ? user.supermarket_id
         : undefined;
   const { data, loading, refreshing, error, lastUpdated, refresh } =

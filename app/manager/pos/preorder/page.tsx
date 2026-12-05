@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PosHeader, PosTile } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { fetchPosPreorders } from "@/lib/api";
 import {
@@ -145,6 +146,7 @@ export default function ManagerPosPreorderPage() {
         ))}
       </div>
 
+      <SupermarketBrand />
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {FILTERS.map((option) => (

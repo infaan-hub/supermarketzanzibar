@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { SkeletonText } from "@/components/ui/skeleton";
 import {
@@ -30,7 +31,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { useStock } from "@/hooks/useStock";
 import { adjustStockByBarcode, createProduct } from "@/lib/api";
-import { portalHref } from "@/lib/auth/roles";
+import { isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 
 type MovementMode = "IN" | "OUT";
@@ -88,7 +89,12 @@ export function StockPageContent({
   showInventoryTools?: boolean;
 }) {
   const { user } = useAuth();
-  const { data, loading, refreshing, error, refresh } = useStock();
+  const scopedSupermarketId =
+    isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role)
+      ? (user?.supermarket_id ?? undefined)
+      : undefined;
+  const { data, loading, refreshing, error, refresh } =
+    useStock(scopedSupermarketId);
   const { data: categoriesData } = useCategories();
 
   const [countForm, setCountForm] = useState<CountForm>(EMPTY_COUNT_FORM);
@@ -239,6 +245,8 @@ export function StockPageContent({
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6">
+      <SupermarketBrand />
+
       <PageHeader
         title="Inventory & Stock"
         description={

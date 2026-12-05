@@ -31,7 +31,7 @@ import {
   fetchShelves,
   uploadProductImage,
 } from "@/lib/api";
-import { isAdminRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import { getAssetEntry, resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
 import {
   SUGGESTED_CATEGORY_NAMES,
@@ -52,7 +52,7 @@ export default function ProductsPage() {
   const scopedSupermarketId =
     isAdmin && scopeSupermarketId !== "all"
       ? scopeSupermarketId
-      : isMarketMasterRole(user?.role)
+      : (isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role))
         ? (user?.supermarket_id ?? undefined)
         : undefined;
   const { settings } = useStoreSettings();

@@ -84,7 +84,13 @@ export async function GET(request: NextRequest) {
           product: { include: { category: true } },
           saleItem: { select: { saleId: true } },
           performedBy: {
-            select: { id: true, fullName: true, supermarketId: true },
+            select: {
+              id: true,
+              fullName: true,
+              role: true,
+              supermarketId: true,
+              supermarket: { select: { name: true } },
+            },
           },
         },
         orderBy: { date: "desc" },
@@ -119,9 +125,11 @@ export async function GET(request: NextRequest) {
           ? {
               id: m.performedBy.id.toString(),
               name: m.performedBy.fullName,
+              role: m.performedBy.role,
               supermarketId: m.performedBy.supermarketId
                 ? m.performedBy.supermarketId.toString()
                 : null,
+              supermarketName: m.performedBy.supermarket?.name ?? null,
             }
           : null,
         saleId: m.saleItem ? m.saleItem.saleId.toString() : null,

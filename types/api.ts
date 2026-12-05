@@ -581,7 +581,9 @@ export interface StockMovementRow {
   performedBy?: {
     id: string;
     name: string;
+    role?: string;
     supermarketId: string | null;
+    supermarketName?: string | null;
   } | null;
   saleId: string | null;
   date: string;

@@ -16,7 +16,7 @@ import { ArrowRightIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { fetchAllBarcodes } from "@/lib/api";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
@@ -44,7 +44,7 @@ export default function BarcodesStudioPage() {
   const scopedSupermarketId =
     isViewOnly && scopeSupermarketId !== "all"
       ? scopeSupermarketId
-      : isMarketMasterRole(user?.role)
+      : (isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role))
         ? (user?.supermarket_id ?? undefined)
         : undefined;
   const [items, setItems] = useState<BulkBarcodeItem[]>([]);

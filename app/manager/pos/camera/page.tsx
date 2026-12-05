@@ -23,6 +23,7 @@ import {
   PosIconChip,
   PosTile,
 } from "@/components/pos/pos-ui";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { lookupBarcode } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -166,6 +167,7 @@ export default function ManagerPosCameraPage() {
         }
       />
 
+      <SupermarketBrand />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="space-y-4">
           <Card>

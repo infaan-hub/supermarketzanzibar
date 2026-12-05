@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { ArrowRightIcon } from "@/components/ui/icons";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,13 +25,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useCustomers } from "@/hooks/useCustomers";
+import { useAuth } from "@/components/auth/auth-provider";
+import { isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { createCustomer } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
 export default function CustomersPage() {
+  const { user } = useAuth();
+  const scopedSupermarketId =
+    isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role)
+      ? (user?.supermarket_id ?? undefined)
+      : undefined;
   const [search, setSearch] = useState("");
   const { data, loading, error, refresh } = useCustomers({
     search: search.trim() || undefined,
+    supermarketId: scopedSupermarketId,
   });
 
   const [showForm, setShowForm] = useState(false);
@@ -102,6 +111,8 @@ export default function CustomersPage() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
+      <SupermarketBrand />
+
       <PageHeader
         title="Customers"
         description="Loyalty profiles, contact records, and purchase history."

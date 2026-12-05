@@ -6,10 +6,12 @@ import type { CustomersResponse } from "@/types/api";
 
 export function useCustomers({
   search,
+  supermarketId,
   page = 1,
   take = 100,
 }: {
   search?: string;
+  supermarketId?: string;
   page?: number;
   take?: number;
 } = {}) {
@@ -24,7 +26,7 @@ export function useCustomers({
       try {
         setLoading(true);
         setError(null);
-        const d = await fetchCustomers({ search, page, take });
+        const d = await fetchCustomers({ search, supermarketId, page, take });
         if (!cancelled) setData(d);
       } catch (err) {
         if (!cancelled)
@@ -36,7 +38,7 @@ export function useCustomers({
     return () => {
       cancelled = true;
     };
-  }, [search, page, take, tick]);
+  }, [search, supermarketId, page, take, tick]);
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
   return { data, loading, error, refresh };

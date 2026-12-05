@@ -3,18 +3,22 @@
 import { useAuth } from "@/components/auth/auth-provider";
 import { SupermarketLogoIcon } from "@/components/ui/icons";
 import { useMySupermarket } from "@/hooks/useMySupermarket";
-import { isMarketMasterRole } from "@/lib/auth/roles";
+import { isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 
 /**
  * Compact assigned-supermarket brand row (logo, name, location, phone) shown
- * to marketmasters across Market POS and market pages. Renders nothing when
- * the user is not a marketmaster or has no supermarket assigned.
+ * to managers and marketmasters across POS and portal pages. Renders nothing
+ * when the user has no supermarket assigned.
  */
 export function SupermarketBrand() {
   const { user } = useAuth();
   const supermarket = useMySupermarket();
 
-  if (!isMarketMasterRole(user?.role) || !supermarket) return null;
+  if (
+    !(isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role)) ||
+    !supermarket
+  )
+    return null;
 
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3">

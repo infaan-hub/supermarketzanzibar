@@ -10,7 +10,14 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    const stock = await findStockLevels();
+    const supermarketParam = request.nextUrl.searchParams
+      .get("supermarketId")
+      ?.trim();
+    const supermarketId =
+      supermarketParam && /^\d+$/.test(supermarketParam)
+        ? BigInt(supermarketParam)
+        : undefined;
+    const stock = await findStockLevels(supermarketId);
 
     return json({
       stock: stock.map((s) => ({

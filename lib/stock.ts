@@ -16,9 +16,16 @@ export interface StockLevel {
   reorderLevel: number;
 }
 
-export async function findStockLevels(): Promise<StockLevel[]> {
+export async function findStockLevels(
+  supermarketId?: bigint,
+): Promise<StockLevel[]> {
   const products = await prisma.product.findMany({
-    where: { isActive: true },
+    where: {
+      isActive: true,
+      ...(supermarketId
+        ? { OR: [{ supermarketId }, { supermarketId: null }] }
+        : {}),
+    },
     select: {
       id: true,
       name: true,

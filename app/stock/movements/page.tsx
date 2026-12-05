@@ -29,12 +29,12 @@ import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-sel
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import { fetchStockMovements } from "@/lib/api";
-import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { formatBusinessDateTime } from "@/lib/format";
 import type { StockMovementRow, StockMovementsResponse } from "@/types/api";
 
 function exportCsv(rows: StockMovementRow[]) {
-  const header = ["ID", "Date", "Type", "Product", "Barcode", "Category", "Quantity", "Sale ID"];
+  const header = ["ID", "Date", "Type", "Product", "Barcode", "Category", "Quantity", "Sale ID", "Performed By", "Role", "Supermarket"];
   const lines = rows.map((r) =>
     [
       r.id,
@@ -45,6 +45,9 @@ function exportCsv(rows: StockMovementRow[]) {
       `"${(r.category ?? "").replace(/"/g, '""')}"`,
       r.quantity,
       r.saleId ?? "",
+      `"${(r.performedBy?.name ?? "").replace(/"/g, '""')}"`,
+      r.performedBy?.role ?? "",
+      `"${(r.performedBy?.supermarketName ?? "").replace(/"/g, '""')}"`,
     ].join(","),
   );
   const blob = new Blob([[header.join(","), ...lines].join("\n")], {
@@ -74,7 +77,9 @@ function StockMovementsContent() {
   const scopedSupermarketId =
     isAdminRole(user?.role) && scopeSupermarketId !== "all"
       ? scopeSupermarketId
-      : undefined;
+      : (isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role))
+        ? (user?.supermarket_id ?? undefined)
+        : undefined;
 
   const [data, setData] = useState<StockMovementsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -227,6 +232,7 @@ function StockMovementsContent() {
                 <TableHead>Type</TableHead>
                 <TableHead className="text-right">Quantity</TableHead>
                 <TableHead>Reference</TableHead>
+                <TableHead>Performed By</TableHead>
                 <TableHead className="text-right">Date</TableHead>
               </TableRow>
             </TableHeader>
@@ -268,6 +274,29 @@ function StockMovementsContent() {
                       </Link>
                     ) : (
                       "Stock terminal"
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {m.performedBy ? (
+                      <div>
+                        <p className="font-medium text-foreground">
+                          {m.performedBy.name}
+                        </p>
+                        <p className="text-xs text-muted">
+                          {m.performedBy.role === "manager"
+                            ? "Manager"
+                            : m.performedBy.role === "marketmaster"
+                              ? "Marketmaster"
+                              : m.performedBy.role === "admin"
+                                ? "Admin"
+                                : "Staff"}
+                          {m.performedBy.supermarketName
+                            ? ` · ${m.performedBy.supermarketName}`
+                            : ""}
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-muted">—</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted">

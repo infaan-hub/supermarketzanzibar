@@ -823,8 +823,13 @@ export async function confirmPosPreorderPayment(
 /* Stock & Movements                                                  */
 /* ------------------------------------------------------------------ */
 
-export async function fetchStock(): Promise<StockResponse> {
-  return request<StockResponse>("/api/stock");
+export async function fetchStock(
+  supermarketId?: string,
+): Promise<StockResponse> {
+  const query = supermarketId
+    ? `?supermarketId=${encodeURIComponent(supermarketId)}`
+    : "";
+  return request<StockResponse>(`/api/stock${query}`);
 }
 
 export async function fetchStockMovements(

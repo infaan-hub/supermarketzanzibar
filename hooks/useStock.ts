@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchStock } from "@/lib/api";
 import type { StockResponse } from "@/types/api";
 
-export function useStock() {
+export function useStock(supermarketId?: string) {
   const [data, setData] = useState<StockResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -19,7 +19,7 @@ export function useStock() {
     setError(null);
 
     try {
-      const stock = await fetchStock();
+      const stock = await fetchStock(supermarketId);
       setData(stock);
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)));
@@ -30,7 +30,7 @@ export function useStock() {
         setLoading(false);
       }
     }
-  }, []);
+  }, [supermarketId]);
 
   useEffect(() => {
     void load();

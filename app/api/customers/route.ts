@@ -23,10 +23,17 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
+    const supermarketId = searchParams.get("supermarketId")?.trim();
     const take = searchParams.get("take");
     const page = searchParams.get("page");
 
     const where: Prisma.CustomerWhereInput = {};
+    // Supermarket scope: customers who bought from that supermarket's staff.
+    if (supermarketId && /^\d+$/.test(supermarketId)) {
+      where.AND = [
+        { sales: { some: { user: { supermarketId: BigInt(supermarketId) } } } },
+      ];
+    }
     if (search) {
       where.OR = [
         { phone: { contains: search, mode: "insensitive" } },
