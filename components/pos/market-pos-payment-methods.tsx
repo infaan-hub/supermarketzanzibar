@@ -52,12 +52,12 @@ export function MarketPosPaymentMethodPicker({
             disabled={disabled}
             aria-pressed={active}
             className={cn(
-              "rounded-2xl border px-3 py-3 text-left transition-all duration-150 disabled:opacity-50",
+              "rounded-xl border px-3 py-3 text-left transition-colors disabled:opacity-50",
               active
                 ? accent === "amber"
-                  ? "border-[#ffb74d]/50 bg-[#ffb74d]/15 shadow-[0_0_0_1px_rgba(255,183,77,0.25)]"
-                  : "border-[#4CAF50]/50 bg-[#4CAF50]/15 shadow-[0_0_0_1px_rgba(76,175,80,0.25)]"
-                : "border-white/[0.08] bg-[#232327] hover:border-white/20",
+                  ? "border-[#ffb74d]/50 bg-[#ffb74d]/10"
+                  : "border-[#4CAF50]/50 bg-[#4CAF50]/10"
+                : "border-white/[0.08] bg-[#232327] hover:border-white/15",
             )}
           >
             <span className="text-lg" aria-hidden="true">

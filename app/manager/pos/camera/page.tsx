@@ -1,4 +1,4 @@
-// Market POS · InStore camera scanner.
+// Manager POS · InStore camera scanner.
 //
 // The camera stays open and every accepted stock-unit label is added once.
 // A new label chirps high; a duplicate, sold, or unknown label buzzes low.
@@ -11,7 +11,18 @@ import Link from "next/link";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  BarcodeIcon,
+  CameraIcon,
+  MinusIcon,
+} from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import {
+  PosAlert,
+  PosHeader,
+  PosIconChip,
+  PosTile,
+} from "@/components/pos/pos-ui";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { lookupBarcode } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -22,42 +33,7 @@ type ScanFeedback =
   | { kind: "error"; message: string }
   | null;
 
-function CameraBadgeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-5 w-5"
-    >
-      <path d="M4 7h2.5l1.4-2h8.2l1.4 2H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
-      <circle cx="12" cy="13" r="3.4" />
-    </svg>
-  );
-}
-
-function BarcodeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-5 w-5"
-    >
-      <path d="M4 6v12M8 6v12M12 6v12M16 6v12M20 6v12" />
-    </svg>
-  );
-}
-
-export default function MarketPosCameraPage() {
+export default function ManagerPosCameraPage() {
   const {
     groups,
     scans,
@@ -170,32 +146,25 @@ export default function MarketPosCameraPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1220px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
-            Market POS · InStore
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Scan stock barcodes
-          </h1>
-          <p className="max-w-2xl text-xs text-muted sm:text-sm">
-            Point the camera at each unit label. Accepted labels beep once;
-            duplicates and sold labels buzz and are not added.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/manager/pos">
-            <Button size="sm" variant="ghost">
-              POS home
-            </Button>
-          </Link>
-          <Link href="/manager/pos/carts">
-            <Button size="sm" variant="secondary">
-              Cart ({itemCount})
-            </Button>
-          </Link>
-        </div>
-      </div>
+      <PosHeader
+        eyebrow="Manager POS · InStore"
+        title="Scan stock barcodes"
+        description="Point the camera at each unit label. Accepted labels beep once; duplicates and sold labels buzz and are not added."
+        actions={
+          <>
+            <Link href="/manager/pos">
+              <Button size="sm" variant="ghost">
+                POS home
+              </Button>
+            </Link>
+            <Link href="/manager/pos/carts">
+              <Button size="sm" variant="secondary">
+                Cart ({itemCount})
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="space-y-4">
@@ -203,9 +172,9 @@ export default function MarketPosCameraPage() {
             <CardContent className="space-y-4 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#4CAF50]/15 text-[#7ed784]">
-                    <CameraBadgeIcon />
-                  </span>
+                  <PosIconChip>
+                    <CameraIcon className="h-5 w-5" />
+                  </PosIconChip>
                   <div>
                     <p className="text-sm font-semibold text-white">
                       Camera scanner
@@ -215,7 +184,7 @@ export default function MarketPosCameraPage() {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full border border-[#4CAF50]/30 bg-[#4CAF50]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#7ed784]">
+                <span className="rounded-md bg-[#4CAF50]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7ed784]">
                   Live
                 </span>
               </div>
@@ -235,7 +204,7 @@ export default function MarketPosCameraPage() {
                     htmlFor="manual-barcode"
                     className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted"
                   >
-                    <BarcodeIcon />
+                    <BarcodeIcon className="h-4 w-4" />
                     Manual / keyboard scanner
                   </label>
                   <div className="flex gap-2">
@@ -258,46 +227,27 @@ export default function MarketPosCameraPage() {
               </div>
 
               {feedback ? (
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className={
-                    feedback.kind === "success"
-                      ? "rounded-2xl border border-[#4CAF50]/25 bg-[#4CAF50]/10 px-4 py-2.5 text-xs font-medium text-[#9ae6a1]"
-                      : "rounded-2xl border border-danger/25 bg-danger/10 px-4 py-2.5 text-xs font-medium text-[#ff9a97]"
-                  }
-                >
-                  {feedback.message}
-                </p>
+                <PosAlert kind={feedback.kind}>{feedback.message}</PosAlert>
               ) : null}
             </CardContent>
           </Card>
 
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-white/[0.07] bg-[#232327] px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Scans
-              </p>
-              <p className="mt-1 font-display text-xl font-bold text-white">
-                {itemCount}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/[0.07] bg-[#232327] px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Base units
-              </p>
-              <p className="mt-1 font-display text-xl font-bold text-white">
-                {baseUnitCount}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/[0.07] bg-[#232327] px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                Subtotal
-              </p>
-              <p className="mt-1 truncate font-display text-xl font-bold text-white">
-                {formatMoney(subtotal)}
-              </p>
-            </div>
+            <PosTile
+              label="Scans"
+              value={itemCount}
+              valueClassName="font-display text-xl font-semibold tabular-nums text-white"
+            />
+            <PosTile
+              label="Base units"
+              value={baseUnitCount}
+              valueClassName="font-display text-xl font-semibold tabular-nums text-white"
+            />
+            <PosTile
+              label="Subtotal"
+              value={formatMoney(subtotal)}
+              valueClassName="truncate font-display text-xl font-semibold tabular-nums text-white"
+            />
           </div>
         </div>
 
@@ -324,7 +274,7 @@ export default function MarketPosCameraPage() {
             </div>
 
             {groups.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/10 px-4 py-10 text-center">
+              <div className="rounded-xl border border-dashed border-white/10 px-4 py-10 text-center">
                 <p className="text-sm font-medium text-foreground">
                   Ready for the first scan
                 </p>
@@ -337,7 +287,7 @@ export default function MarketPosCameraPage() {
                 {groups.map((group) => (
                   <div
                     key={group.productId}
-                    className="rounded-2xl border border-white/[0.06] bg-[#232327] p-3"
+                    className="rounded-xl border border-white/[0.06] bg-[#232327] p-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -361,7 +311,7 @@ export default function MarketPosCameraPage() {
                           aria-label={`Remove one ${group.productName}`}
                           className="flex h-6 w-6 items-center justify-center rounded-full border border-white/10 text-xs text-muted transition-colors hover:border-danger/40 hover:text-danger"
                         >
-                          −
+                          <MinusIcon className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
@@ -373,7 +323,7 @@ export default function MarketPosCameraPage() {
                           type="button"
                           onClick={() => removeScan(scan.barcode)}
                           title="Remove this scan"
-                          className="rounded-full border border-white/10 bg-[#2a2a2e] px-2 py-0.5 font-mono text-[10px] text-muted transition-colors hover:border-danger/40 hover:text-danger"
+                          className="rounded-md border border-white/10 bg-[#2a2a2e] px-2 py-0.5 font-mono text-[10px] text-muted transition-colors hover:border-danger/40 hover:text-danger"
                         >
                           {scan.barcode}
                         </button>
@@ -401,7 +351,7 @@ export default function MarketPosCameraPage() {
                 <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
                   Total
                 </span>
-                <span className="font-display text-xl font-bold tabular-nums text-white">
+                <span className="font-display text-xl font-semibold tabular-nums text-white">
                   {formatMoney(grandTotal)}
                 </span>
               </div>
@@ -418,4 +368,3 @@ export default function MarketPosCameraPage() {
     </div>
   );
 }
-

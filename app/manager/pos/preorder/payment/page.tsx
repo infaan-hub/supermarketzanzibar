@@ -1,4 +1,4 @@
-// Market POS · PreOrder payment.
+// Manager POS · PreOrder payment.
 //
 // Opened after the cashier confirms a customer order. The customer order has
 // already reserved stock, so this screen only collects payment and completes
@@ -13,6 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import {
+  PosAlert,
+  PosHeader,
+  PosQuantityBadge,
+  PosTotalBar,
+} from "@/components/pos/pos-ui";
 import { MarketPosPaymentMethodPicker } from "@/components/pos/market-pos-payment-methods";
 import { confirmPosPreorderPayment, fetchSaleDetail } from "@/lib/api";
 import {
@@ -37,7 +43,7 @@ function isPaymentMethod(value: string): value is MarketPosPaymentMethod {
   return METHODS.includes(value as MarketPosPaymentMethod);
 }
 
-export default function MarketPosPreorderPaymentPage() {
+export default function ManagerPosPreorderPaymentPage() {
   const router = useRouter();
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [paymentMethod, setPaymentMethod] =
@@ -102,10 +108,10 @@ export default function MarketPosPreorderPaymentPage() {
       <div className="mx-auto w-full max-w-[1120px] space-y-4">
         <SkeletonText lines={2} className="w-1/3" />
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-6">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-6">
             <SkeletonText lines={7} />
           </div>
-          <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-6">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-6">
             <SkeletonText lines={5} />
           </div>
         </div>
@@ -116,9 +122,11 @@ export default function MarketPosPreorderPaymentPage() {
   if (!sale) {
     return (
       <div className="mx-auto w-full max-w-[860px] space-y-5">
-        <h1 className="font-display text-2xl font-bold text-white">
-          Collect payment
-        </h1>
+        <PosHeader
+          accent="amber"
+          eyebrow="Manager POS · PreOrder"
+          title="Collect payment"
+        />
         <EmptyState
           title="Order unavailable"
           description={error ?? "Open an order from the preorder list first."}
@@ -148,40 +156,35 @@ export default function MarketPosPreorderPaymentPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#ffb74d]">
-            Market POS · PreOrder
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Collect payment
-          </h1>
-          <p className="text-xs text-muted sm:text-sm">
-            Review the ordered products, choose the payment method, and confirm.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/manager/pos/preorder/${encodeURIComponent(sale.id)}`}>
-            <Button size="sm" variant="ghost">
-              Back to order
-            </Button>
-          </Link>
-          <Link href="/manager/pos/preorder">
-            <Button size="sm" variant="secondary">
-              All orders
-            </Button>
-          </Link>
-        </div>
-      </div>
+      <PosHeader
+        accent="amber"
+        eyebrow="Manager POS · PreOrder"
+        title="Collect payment"
+        description="Review the ordered products, choose the payment method, and confirm."
+        actions={
+          <>
+            <Link href={`/manager/pos/preorder/${encodeURIComponent(sale.id)}`}>
+              <Button size="sm" variant="ghost">
+                Back to order
+              </Button>
+            </Link>
+            <Link href="/manager/pos/preorder">
+              <Button size="sm" variant="secondary">
+                All orders
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] shadow-card">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e]">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-dashed border-white/10 p-5 sm:p-6">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ffcf85]">
                 Cart / Order ID
               </p>
-              <p className="font-display text-2xl font-bold text-white">
+              <p className="font-display text-2xl font-semibold text-white">
                 #{sale.id}
               </p>
               <p className="mt-1 text-xs text-muted">
@@ -213,9 +216,7 @@ export default function MarketPosPreorderPaymentPage() {
                 className="flex items-start justify-between gap-3 border-b border-dashed border-white/[0.07] pb-2.5 last:border-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-[#ffb74d]/15 px-2 py-0.5 text-[10px] font-bold text-[#ffcf85]">
-                    ×{item.quantity}
-                  </span>
+                  <PosQuantityBadge quantity={item.quantity} accent="amber" className="mt-0.5" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
                       {item.productName}
@@ -266,7 +267,7 @@ export default function MarketPosPreorderPaymentPage() {
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-4 lg:h-fit">
-          <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-5 shadow-card sm:p-6">
+          <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-5 sm:p-6">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-white">Payment method</p>
               <p className="text-[11px] text-muted">
@@ -283,16 +284,14 @@ export default function MarketPosPreorderPaymentPage() {
               />
             </div>
 
-            <div className="mt-4 flex items-end justify-between rounded-2xl bg-[#ffb74d]/10 px-4 py-3">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#ffcf85]">
-                Amount due
-              </span>
-              <span className="font-display text-2xl font-bold tabular-nums text-white">
-                {formatMoney(sale.grandTotal)}
-              </span>
-            </div>
+            <PosTotalBar
+              label="Amount due"
+              value={formatMoney(sale.grandTotal)}
+              accent="amber"
+              className="mt-4"
+            />
 
-            <div className="mt-3 rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3 text-[11px] text-muted">
+            <div className="mt-3 rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3 text-[11px] text-muted">
               <div className="flex justify-between">
                 <span>Control number</span>
                 <span className="font-mono text-foreground">
@@ -308,12 +307,9 @@ export default function MarketPosPreorderPaymentPage() {
             </div>
 
             {error ? (
-              <p
-                role="alert"
-                className="mt-3 rounded-2xl border border-danger/25 bg-danger/10 px-4 py-2.5 text-xs font-medium text-[#ff9a97]"
-              >
+              <PosAlert kind="error" className="mt-3">
                 {error}
-              </p>
+              </PosAlert>
             ) : null}
 
             {isCompleted ? (
@@ -348,4 +344,3 @@ export default function MarketPosPreorderPaymentPage() {
     </div>
   );
 }
-

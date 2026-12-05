@@ -1,9 +1,8 @@
 // Unified Marketplace Point of Sale (POS) terminal.
 //
-// Split-screen workflow styled after the Marketplace dark charcoal & coral-red
-// specification: pill search, circular category medallions, floating-top product
-// pedestal cards (plus table view toggle), and the perforated order ticket cart
-// panel on the right.
+// Catalogue browsing with search and category filters, barcode scan-to-cart,
+// and the order ticket panel. Card and table views share one flat visual
+// language with the dedicated Market/Manager POS workflows.
 
 "use client";
 
@@ -152,11 +151,11 @@ export default function PosPage() {
               "xl:grid-cols-[minmax(0,1.55fr)_380px]",
           )}
         >
-          <div className="h-[540px] rounded-[24px] border border-border bg-background p-6">
+          <div className="h-[540px] rounded-2xl border border-border bg-background p-6">
             <SkeletonText lines={8} />
           </div>
           {!hideOrderTicket && (
-            <div className="h-[540px] rounded-[28px] border border-border bg-background p-6">
+            <div className="h-[540px] rounded-2xl border border-border bg-background p-6">
               <SkeletonText lines={8} />
             </div>
           )}
@@ -356,7 +355,7 @@ export default function PosPage() {
                 >
                   <span
                     className={cn(
-                      "flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-lg transition-all",
+                      "flex h-16 w-16 items-center justify-center rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
                       selectedCategory === ""
                         ? "ring-2 ring-[#4CAF50] text-[#4CAF50] scale-105"
                         : "opacity-85 hover:opacity-100 hover:scale-105",
@@ -388,7 +387,7 @@ export default function PosPage() {
                     >
                       <span
                         className={cn(
-                          "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-lg transition-all",
+                          "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[#2e2e33] text-white shadow-none transition-all",
                           active
                             ? "ring-2 ring-[#4CAF50] text-[#4CAF50] scale-105"
                             : "opacity-85 hover:opacity-100 hover:scale-105",
@@ -525,12 +524,12 @@ export default function PosPage() {
                         }
                       }}
                       className={cn(
-                        "group relative flex flex-col rounded-[20px] border border-white/[0.07] bg-[#2a2a2e] px-2.5 pt-12 pb-3 text-center shadow-[0_16px_34px_-12px_rgba(0,0,0,0.65)] transition-all duration-200 min-[460px]:rounded-[26px] min-[460px]:px-4 min-[460px]:pt-16 min-[460px]:pb-4",
+                        "group relative flex flex-col rounded-xl border border-white/[0.07] bg-[#2a2a2e] px-2.5 pt-12 pb-3 text-center shadow-none transition-all duration-200 min-[460px]:rounded-2xl min-[460px]:px-4 min-[460px]:pt-16 min-[460px]:pb-4",
                         out
                           ? "opacity-55 cursor-not-allowed"
                           : isViewOnly
-                            ? "hover:-translate-y-1 hover:border-[#4CAF50]/45"
-                            : "cursor-pointer hover:-translate-y-1 hover:border-[#4CAF50]/45",
+                            ? "hover:border-[#4CAF50]/45"
+                            : "cursor-pointer hover:border-[#4CAF50]/45",
                       )}
                     >
                       {/* Floating Pop-Out Top Product Image */}
@@ -540,10 +539,10 @@ export default function PosPage() {
                           <img
                             src={`/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt ?? "")}`}
                             alt={p.name}
-                            className="max-h-20 max-w-20 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 min-[460px]:max-h-24 min-[460px]:max-w-24"
+                            className="max-h-20 max-w-20 rounded-2xl object-contain  transition-transform duration-300  min-[460px]:max-h-24 min-[460px]:max-w-24"
                           />
                         ) : (
-                          <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#38383f] via-[#2e2e34] to-[#222226] text-white shadow-[0_12px_20px_rgba(0,0,0,0.6)] min-[460px]:h-20 min-[460px]:w-20">
+                          <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full border border-white/10 bg-[#2e2e33] text-white shadow-none min-[460px]:h-20 min-[460px]:w-20">
                             <PhotoPlaceholderIcon className="h-5 w-5 text-[#4CAF50] min-[460px]:h-6 min-[460px]:w-6" />
                             <span className="mt-0.5 text-[9px] font-semibold text-[#d4d4d8]">
                               {p.name.slice(0, 2).toUpperCase()}
@@ -558,7 +557,7 @@ export default function PosPage() {
                       <p className="mt-0.5 hidden text-[10px] font-medium text-[#71717a] min-[460px]:block">
                         Starting From
                       </p>
-                      <p className="mt-1 font-display text-sm font-extrabold text-white tabular-nums min-[460px]:mt-0.5 min-[460px]:text-base">
+                      <p className="mt-1 font-display text-sm font-semibold text-white tabular-nums min-[460px]:mt-0.5 min-[460px]:text-base">
                         {formatMoney(p.price)}
                       </p>
 
@@ -586,7 +585,7 @@ export default function PosPage() {
 
         {/* RIGHT: Perforated Order Ticket & Cart Panel matching reference */}
         {!hideOrderTicket && (
-          <aside className="relative overflow-hidden rounded-[30px] border border-white/10 bg-[#3c3c42] p-5 text-white shadow-[0_24px_48px_-12px_rgba(0,0,0,0.75)] xl:sticky xl:top-20">
+          <aside className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#3c3c42] p-5 text-white shadow-none xl:sticky xl:top-20">
             {/* Cart Title + Order ID */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -680,7 +679,7 @@ export default function PosPage() {
                     key={item.key}
                     className="flex items-center justify-between gap-3 border-b border-white/10 pb-3 last:border-b-0"
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#38383f] to-[#222226] text-xs font-bold text-white shadow">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#2e2e33] text-xs font-bold text-white shadow">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`/api/products/${item.productId}/image`}
@@ -826,7 +825,7 @@ export default function PosPage() {
                   {formatMoney(cart.taxAmount)}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-white/15 pt-2.5 font-display text-base font-extrabold text-white">
+              <div className="flex justify-between border-t border-white/15 pt-2.5 font-display text-base font-semibold text-white">
                 <span>TOTAL</span>
                 <span className="tabular-nums">
                   {formatMoney(cart.grandTotal)}
@@ -853,7 +852,7 @@ export default function PosPage() {
                 type="button"
                 disabled={cart.cart.length === 0 || cart.checkingOut}
                 onClick={() => void handleCompleteSale()}
-                className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#141416] font-display text-sm font-bold text-white shadow-[0_10px_24px_rgba(0,0,0,0.5)] transition-all hover:bg-black disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#141416] font-display text-sm font-bold text-white shadow-none transition-all hover:bg-black disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {cart.checkingOut
                   ? "Processing Order…"
@@ -1207,4 +1206,3 @@ function CartIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-

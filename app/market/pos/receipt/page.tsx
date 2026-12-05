@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { PosHeader } from "@/components/pos/pos-ui";
 import {
   MarketPosReceipt,
   type MarketPosReceiptData,
@@ -93,7 +94,7 @@ export default function MarketPosReceiptPage() {
     return (
       <div className="mx-auto w-full max-w-[780px] space-y-4">
         <SkeletonText lines={2} className="w-1/3" />
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-6">
           <SkeletonText lines={8} />
         </div>
       </div>
@@ -103,7 +104,7 @@ export default function MarketPosReceiptPage() {
   if (!receipt) {
     return (
       <div className="mx-auto w-full max-w-[720px] space-y-5">
-        <h1 className="font-display text-2xl font-bold text-white">Receipt</h1>
+        <PosHeader eyebrow="Market POS" title="Receipt" />
         <EmptyState
           title={error ? "Receipt unavailable" : "No recent receipt"}
           description={
@@ -129,7 +130,7 @@ export default function MarketPosReceiptPage() {
     <MarketPosReceipt
       receipt={receipt}
       title="In-store receipt"
-      description="The scanned labels are now sold and have disappeared from the barcode viewer."
+      description="Payment confirmed. Sold labels no longer appear in the barcode viewer."
       backHref="/market/pos"
       backLabel="POS home"
       newSaleHref="/market/pos/camera"

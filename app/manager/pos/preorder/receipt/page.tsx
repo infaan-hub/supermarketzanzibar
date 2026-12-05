@@ -1,4 +1,4 @@
-// Market POS · PreOrder receipt.
+// Manager POS · PreOrder receipt.
 //
 // Opens after a preorder payment is confirmed. The receipt is loaded from the
 // permanent sale record so refreshing or sharing the link always works.
@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { PosHeader } from "@/components/pos/pos-ui";
 import {
   MarketPosReceipt,
   type MarketPosReceiptData,
@@ -52,7 +53,7 @@ function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
   };
 }
 
-export default function MarketPosPreorderReceiptPage() {
+export default function ManagerPosPreorderReceiptPage() {
   const [receipt, setReceipt] = useState<MarketPosReceiptData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export default function MarketPosPreorderReceiptPage() {
     return (
       <div className="mx-auto w-full max-w-[780px] space-y-4">
         <SkeletonText lines={2} className="w-1/3" />
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-6">
           <SkeletonText lines={8} />
         </div>
       </div>
@@ -102,9 +103,11 @@ export default function MarketPosPreorderReceiptPage() {
   if (!receipt) {
     return (
       <div className="mx-auto w-full max-w-[720px] space-y-5">
-        <h1 className="font-display text-2xl font-bold text-white">
-          PreOrder receipt
-        </h1>
+        <PosHeader
+          accent="amber"
+          eyebrow="Manager POS · PreOrder"
+          title="PreOrder receipt"
+        />
         <EmptyState
           title="Receipt unavailable"
           description={error ?? "Open a preorder and confirm its payment first."}
@@ -130,4 +133,3 @@ export default function MarketPosPreorderReceiptPage() {
     />
   );
 }
-

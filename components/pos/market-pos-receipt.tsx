@@ -8,7 +8,13 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ArrowRightIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, CheckIcon } from "@/components/ui/icons";
+import {
+  PosHeader,
+  PosIconChip,
+  PosQuantityBadge,
+  PosTotalBar,
+} from "@/components/pos/pos-ui";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   formatBusinessDateTime,
@@ -51,23 +57,6 @@ export interface MarketPosReceiptProps {
   newSaleLabel?: string;
 }
 
-function CheckSealIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-6 w-6"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  );
-}
-
 export function MarketPosReceipt({
   receipt,
   title = "Receipt",
@@ -85,44 +74,39 @@ export function MarketPosReceipt({
 
   return (
     <div className="mx-auto w-full max-w-[780px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
-        <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
-            Market POS
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            {title}
-          </h1>
-          <p className="max-w-xl text-xs text-muted sm:text-sm">{description}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={backHref}>
-            <Button size="sm" variant="secondary">
-              {backLabel}
+      <PosHeader
+        eyebrow="Market POS"
+        title={title}
+        description={description}
+        className="print:hidden"
+        actions={
+          <>
+            <Link href={backHref}>
+              <Button size="sm" variant="secondary">
+                {backLabel}
+              </Button>
+            </Link>
+            <Button size="sm" variant="secondary" onClick={() => window.print()}>
+              Print
             </Button>
-          </Link>
-          <Button size="sm" variant="secondary" onClick={() => window.print()}>
-            Print
-          </Button>
-          <Link href={newSaleHref}>
-            <Button size="sm">{newSaleLabel}</Button>
-          </Link>
-        </div>
-      </div>
+            <Link href={newSaleHref}>
+              <Button size="sm">{newSaleLabel}</Button>
+            </Link>
+          </>
+        }
+      />
 
-      <div className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] shadow-card print:border-0 print:shadow-none">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#4CAF50]/20 via-[#4CAF50]/5 to-transparent" />
-
-        <div className="relative flex items-start gap-4 border-b border-dashed border-white/10 p-5 sm:p-6">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#4CAF50] text-white shadow-[0_10px_28px_rgba(76,175,80,0.35)]">
-            <CheckSealIcon />
-          </div>
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#2a2a2e] print:border-0">
+        <div className="flex items-start gap-4 border-b border-dashed border-white/10 p-5 sm:p-6">
+          <PosIconChip className="h-12 w-12">
+            <CheckIcon className="h-6 w-6" />
+          </PosIconChip>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-display text-lg font-bold text-white sm:text-xl">
+              <p className="font-display text-lg font-semibold text-white sm:text-xl">
                 Payment received
               </p>
-              <span className="rounded-full border border-[#4CAF50]/35 bg-[#4CAF50]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#7ed784]">
+              <span className="rounded-md bg-[#4CAF50]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7ed784]">
                 Paid
               </span>
             </div>
@@ -137,7 +121,7 @@ export function MarketPosReceipt({
         </div>
 
         <div className="grid gap-3 border-b border-dashed border-white/10 p-5 text-sm sm:grid-cols-2 sm:p-6">
-          <div className="rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3">
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
               Control number
             </p>
@@ -145,7 +129,7 @@ export function MarketPosReceipt({
               {receipt.controlNumber}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3">
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
               Payment
             </p>
@@ -160,7 +144,7 @@ export function MarketPosReceipt({
               </span>
             </p>
           </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3">
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
               Customer
             </p>
@@ -173,7 +157,7 @@ export function MarketPosReceipt({
               </p>
             ) : null}
           </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3">
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
               Date
             </p>
@@ -196,9 +180,7 @@ export function MarketPosReceipt({
                 className="flex items-start justify-between gap-3 border-b border-dashed border-white/[0.07] pb-2.5 last:border-0 last:pb-0"
               >
                 <div className="flex min-w-0 items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex shrink-0 items-center rounded-full bg-[#38383f] px-2 py-0.5 text-[10px] font-bold text-foreground">
-                    ×{item.quantity}
-                  </span>
+                  <PosQuantityBadge quantity={item.quantity} className="mt-0.5" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
                       {item.productName}
@@ -246,14 +228,11 @@ export function MarketPosReceipt({
                 </span>
               </div>
             ) : null}
-            <div className="mt-2 flex items-end justify-between rounded-2xl bg-[#4CAF50]/10 px-4 py-3">
-              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#7ed784]">
-                Total paid
-              </span>
-              <span className="font-display text-2xl font-bold tabular-nums text-white">
-                {formatMoney(receipt.grandTotal)}
-              </span>
-            </div>
+            <PosTotalBar
+              label="Total paid"
+              value={formatMoney(receipt.grandTotal)}
+              className="mt-2"
+            />
           </div>
 
           <p className="pt-2 text-center text-[11px] text-muted">

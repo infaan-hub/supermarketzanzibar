@@ -1,4 +1,4 @@
-// Market POS · InStore cart.
+// Manager POS · InStore cart.
 //
 // Every scanned unit is already in the barcode-level cart. This page groups
 // scans into compact product cards (`× quantity`), lets the cashier remove a
@@ -10,32 +10,18 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CloseIcon, TrashIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MarketPosPaymentMethodPicker } from "@/components/pos/market-pos-payment-methods";
+import {
+  PosAlert,
+  PosHeader,
+  PosTotalBar,
+} from "@/components/pos/pos-ui";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
 import { formatMoney } from "@/lib/format";
 
-function TrashIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="h-4 w-4"
-    >
-      <path d="M4 7h16" />
-      <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-      <path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />
-      <path d="M10 11v6M14 11v6" />
-    </svg>
-  );
-}
-
-export default function MarketPosCartPage() {
+export default function ManagerPosCartPage() {
   const router = useRouter();
   const {
     groups,
@@ -64,14 +50,7 @@ export default function MarketPosCartPage() {
   if (itemCount === 0) {
     return (
       <div className="mx-auto w-full max-w-[900px] space-y-5">
-        <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
-            Market POS · InStore
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Cart & payment
-          </h1>
-        </div>
+        <PosHeader eyebrow="Manager POS · InStore" title="Cart & payment" />
         <EmptyState
           title="The cart is empty"
           description="Scan at least one stock-unit barcode with the camera, then return here to take payment."
@@ -87,39 +66,37 @@ export default function MarketPosCartPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1220px] space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
-            Market POS · InStore
-          </p>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Cart & payment
-          </h1>
-          <p className="text-xs text-muted sm:text-sm">
+      <PosHeader
+        eyebrow="Manager POS · InStore"
+        title="Cart & payment"
+        description={
+          <>
             {itemCount} scanned label{itemCount === 1 ? "" : "s"} ·{" "}
             {baseUnitCount} base unit{baseUnitCount === 1 ? "" : "s"} ·{" "}
             {groups.length} product{groups.length === 1 ? "" : "s"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              clearScans();
-              router.push("/manager/pos/camera");
-            }}
-            disabled={checkingOut}
-          >
-            Cancel sale
-          </Button>
-          <Link href="/manager/pos/camera">
-            <Button size="sm" variant="secondary" disabled={checkingOut}>
-              Scan more
+          </>
+        }
+        actions={
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                clearScans();
+                router.push("/manager/pos/camera");
+              }}
+              disabled={checkingOut}
+            >
+              Cancel sale
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Link href="/manager/pos/camera">
+              <Button size="sm" variant="secondary" disabled={checkingOut}>
+                Scan more
+              </Button>
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-3">
@@ -128,7 +105,7 @@ export default function MarketPosCartPage() {
               <CardContent className="p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#4CAF50]/15 font-display text-lg font-bold text-[#7ed784]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4CAF50]/10 text-base font-semibold text-[#7ed784]">
                       {group.quantity}×
                     </span>
                     <div className="min-w-0">
@@ -144,7 +121,7 @@ export default function MarketPosCartPage() {
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="font-display text-lg font-bold tabular-nums text-white">
+                    <p className="text-base font-semibold tabular-nums text-white">
                       {formatMoney(group.total)}
                     </p>
                     <button
@@ -166,12 +143,10 @@ export default function MarketPosCartPage() {
                       onClick={() => removeScan(scan.barcode)}
                       disabled={checkingOut}
                       title="Remove this scanned label"
-                      className="group inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#232327] px-2.5 py-1 font-mono text-[10px] text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-50"
+                      className="group inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#232327] px-2.5 py-1 font-mono text-[10px] text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-50"
                     >
                       {scan.barcode}
-                      <span aria-hidden="true" className="text-xs leading-none">
-                        ×
-                      </span>
+                      <CloseIcon className="h-3 w-3" />
                     </button>
                   ))}
                 </div>
@@ -180,7 +155,7 @@ export default function MarketPosCartPage() {
           ))}
 
           <p className="px-1 text-[11px] text-muted">
-            Prices are re-checked against PostgreSQL when payment is confirmed.
+            Prices are re-checked on the server when payment is confirmed.
             Each scanned label is then marked sold.
           </p>
         </div>
@@ -220,23 +195,15 @@ export default function MarketPosCartPage() {
                     {formatMoney(taxAmount)}
                   </span>
                 </div>
-                <div className="mt-2 flex items-end justify-between rounded-2xl bg-[#4CAF50]/10 px-4 py-3">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7ed784]">
-                    Total due
-                  </span>
-                  <span className="font-display text-2xl font-bold tabular-nums text-white">
-                    {formatMoney(grandTotal)}
-                  </span>
-                </div>
+                <PosTotalBar
+                  label="Total due"
+                  value={formatMoney(grandTotal)}
+                  className="mt-2"
+                />
               </div>
 
               {checkoutError ? (
-                <p
-                  role="alert"
-                  className="rounded-2xl border border-danger/25 bg-danger/10 px-4 py-2.5 text-xs font-medium text-[#ff9a97]"
-                >
-                  {checkoutError}
-                </p>
+                <PosAlert kind="error">{checkoutError}</PosAlert>
               ) : null}
 
               <Button
@@ -258,14 +225,14 @@ export default function MarketPosCartPage() {
                 disabled={checkingOut}
                 className="flex w-full items-center justify-center gap-1.5 text-[11px] font-semibold text-muted transition-colors hover:text-danger disabled:opacity-50"
               >
-                <TrashIcon />
+                <TrashIcon className="h-4 w-4" />
                 Clear scanned cart
               </button>
             </CardContent>
           </Card>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-[#232327] px-4 py-3 text-[11px] text-muted">
-            <p className="font-semibold text-foreground">Sold-label protection</p>
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3 text-[11px] text-muted">
+            <p className="font-semibold text-foreground">Already-sold labels</p>
             <p className="mt-1">
               The server rejects any label that was already sold, even if two
               terminals scan it at the same time.
@@ -276,4 +243,3 @@ export default function MarketPosCartPage() {
     </div>
   );
 }
-

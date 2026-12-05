@@ -1,4 +1,4 @@
-// Market POS · InStore receipt.
+// Manager POS · InStore receipt.
 //
 // Reads the receipt written by the checkout hook. Opening the page with
 // `?id=<saleId>` reprints any historical sale from PostgreSQL.
@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { PosHeader } from "@/components/pos/pos-ui";
 import {
   MarketPosReceipt,
   type MarketPosReceiptData,
@@ -53,7 +54,7 @@ function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
   };
 }
 
-export default function MarketPosReceiptPage() {
+export default function ManagerPosReceiptPage() {
   const [receipt, setReceipt] = useState<MarketPosReceiptData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +94,7 @@ export default function MarketPosReceiptPage() {
     return (
       <div className="mx-auto w-full max-w-[780px] space-y-4">
         <SkeletonText lines={2} className="w-1/3" />
-        <div className="rounded-[26px] border border-white/[0.08] bg-[#2a2a2e] p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#2a2a2e] p-6">
           <SkeletonText lines={8} />
         </div>
       </div>
@@ -103,7 +104,7 @@ export default function MarketPosReceiptPage() {
   if (!receipt) {
     return (
       <div className="mx-auto w-full max-w-[720px] space-y-5">
-        <h1 className="font-display text-2xl font-bold text-white">Receipt</h1>
+        <PosHeader eyebrow="Manager POS" title="Receipt" />
         <EmptyState
           title={error ? "Receipt unavailable" : "No recent receipt"}
           description={
@@ -115,7 +116,7 @@ export default function MarketPosReceiptPage() {
               <Link href="/manager/pos/camera">
                 <Button>Open camera scanner</Button>
               </Link>
-              <Link href="/market/sales">
+              <Link href="/manager/sales">
                 <Button variant="secondary">Browse sales</Button>
               </Link>
             </div>
@@ -129,7 +130,7 @@ export default function MarketPosReceiptPage() {
     <MarketPosReceipt
       receipt={receipt}
       title="In-store receipt"
-      description="The scanned labels are now sold and have disappeared from the barcode viewer."
+      description="Payment confirmed. Sold labels no longer appear in the barcode viewer."
       backHref="/manager/pos"
       backLabel="POS home"
       newSaleHref="/manager/pos/camera"
@@ -137,4 +138,3 @@ export default function MarketPosReceiptPage() {
     />
   );
 }
-
