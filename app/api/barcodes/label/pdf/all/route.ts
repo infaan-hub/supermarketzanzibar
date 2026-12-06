@@ -1,13 +1,14 @@
 // GET /api/barcodes/label/pdf/all?productId=... - download every barcode
-// registered for one product as a single multi-page PDF.
+// registered for one product as a single A4 PDF.
 //
-// Each barcode gets its own 100mm x 62mm label page, so the whole product's
-// labels can be printed or saved in one file.
+// The labels are tiled 8 per A4 sheet (2 columns x 4 rows), so a product's
+// whole label run can be printed on plain paper and cut up. The per-label
+// route keeps the 100mm x 62mm label-printer page size.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, notFound, serverError } from "@/lib/http";
-import { renderBarcodeLabelsPdf } from "@/lib/barcode-label-pdf";
+import { renderBarcodeLabelSheetPdf } from "@/lib/barcode-label-pdf";
 import { isMissingBarcodeTable } from "@/services/barcode.service";
 
 function formatPrice(value: unknown): string | null {
@@ -101,7 +102,7 @@ export async function GET(request: Request) {
           logoContentType: product.supermarket.imageContentType || null,
         }
       : null;
-    const bytes = await renderBarcodeLabelsPdf(
+    const bytes = await renderBarcodeLabelSheetPdf(
       Array.from(values).map((value) => ({
         value,
         productName: product.name,

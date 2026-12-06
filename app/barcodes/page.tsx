@@ -169,7 +169,7 @@ export default function BarcodesStudioPage() {
         description={
           isViewOnly
             ? `Viewing the primary Code 128 barcode for ${primaryItems.length} products across the store (View-Only mode). Tap a product to see its stock barcodes.`
-            : "Each card shows a product's primary Code 128 barcode. Tap a product to view its stock barcodes, or use All barcodes to download every label in one PDF."
+            : "Each card shows a product's primary Code 128 barcode. Tap a product to view its stock barcodes, or use All barcodes to download every label in one A4 PDF (8 labels per page)."
         }
         className="print:hidden"
         actions={
@@ -273,8 +273,8 @@ export default function BarcodesStudioPage() {
                         type="button"
                         onClick={() => void downloadAllBarcodes(item)}
                         disabled={downloadingProductId === item.productId}
-                        aria-label={`Download all barcodes for ${item.productName} as one PDF`}
-                        title="Download every barcode for this product as one PDF"
+                        aria-label={`Download all barcodes for ${item.productName} as one A4 PDF`}
+                        title="Download every barcode for this product as one A4 PDF (8 labels per page)"
                         className="pointer-events-auto font-semibold text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:text-primary-hover disabled:cursor-wait disabled:opacity-60"
                       >
                         {downloadingProductId === item.productId

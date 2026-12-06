@@ -2,7 +2,8 @@
 //
 // Each label is a 100mm x 62mm premium card (white stock, brand-green accent)
 // carrying the product name, category, price, barcode image and mono caption.
-// Shared by the single-label and combined product-label PDF routes.
+// Single-label downloads stay one label per 100x62mm page for label printers;
+// product-wide downloads tile 8 labels onto each A4 sheet (2 columns x 4 rows).
 
 import {
   PDFDocument,
@@ -16,6 +17,19 @@ import bwipjs from "bwip-js/node";
 
 const MM = 2.834645669291339;
 const mm = (value: number) => value * MM;
+
+// Label geometry (kept in millimetres so the sheet grid stays exact).
+const LABEL_WIDTH = mm(100);
+const LABEL_HEIGHT = mm(62);
+const A4_WIDTH = mm(210);
+const A4_HEIGHT = mm(297);
+const SHEET_COLUMNS = 2;
+const SHEET_ROWS = 4;
+const SHEET_PER_PAGE = SHEET_COLUMNS * SHEET_ROWS;
+const SHEET_MARGIN_X = mm(5);
+// 4 x 62mm rows + 3 x 4mm gaps = 260mm, centred in the 297mm sheet height.
+const SHEET_MARGIN_Y = mm(18.5);
+const SHEET_GAP_Y = mm(4);
 
 const BRAND_GREEN = rgb(0.298, 0.686, 0.314); // #4CAF50
 const INK = rgb(0.11, 0.11, 0.12); // #1c1c1e
@@ -65,32 +79,35 @@ function drawLabel(
   label: BarcodeLabelData,
   image: PDFImage,
   fonts: LabelFonts,
+  originX: number,
+  originY: number,
+  width: number,
+  height: number,
   logoImage?: PDFImage,
 ) {
   const { regular, bold, mono } = fonts;
-  const pageWidth = page.getWidth();
-  const pageHeight = page.getHeight();
+  const top = originY + height;
 
   // Premium card: white stock, hairline frame and a brand-green accent bar.
   page.drawRectangle({
-    x: mm(4),
-    y: mm(4),
-    width: pageWidth - mm(8),
-    height: pageHeight - mm(8),
+    x: originX + mm(4),
+    y: originY + mm(4),
+    width: width - mm(8),
+    height: height - mm(8),
     color: rgb(1, 1, 1),
     borderColor: HAIRLINE,
     borderWidth: 0.8,
   });
   page.drawRectangle({
-    x: mm(4),
-    y: pageHeight - mm(7),
-    width: pageWidth - mm(8),
+    x: originX + mm(4),
+    y: top - mm(7),
+    width: width - mm(8),
     height: mm(1.2),
     color: BRAND_GREEN,
   });
 
-  const innerLeft = mm(8);
-  const innerRight = pageWidth - mm(8);
+  const innerLeft = originX + mm(8);
+  const innerRight = originX + width - mm(8);
   const innerWidth = innerRight - innerLeft;
   const priceLabel = label.priceLabel ?? null;
   const priceWidth = priceLabel
@@ -100,15 +117,15 @@ function drawLabel(
 
   const supermarket = label.supermarket ?? null;
   const hasSupermarket = Boolean(supermarket?.name);
-  const titleY = pageHeight - mm(hasSupermarket ? 19 : 13);
-  const categoryY = pageHeight - mm(hasSupermarket ? 23 : 17.5);
+  const titleY = top - mm(hasSupermarket ? 19 : 13);
+  const categoryY = top - mm(hasSupermarket ? 23 : 17.5);
 
   if (hasSupermarket && supermarket) {
     const textX = innerLeft + (logoImage ? mm(8) : 0);
     if (logoImage) {
       page.drawImage(logoImage, {
         x: innerLeft,
-        y: pageHeight - mm(15),
+        y: top - mm(15),
         width: mm(6),
         height: mm(6),
       });
@@ -117,7 +134,7 @@ function drawLabel(
       fitText(supermarket.name, bold, 7.5, innerRight - textX),
       {
         x: textX,
-        y: pageHeight - mm(11.5),
+        y: top - mm(11.5),
         size: 7.5,
         font: bold,
         color: INK,
@@ -129,7 +146,7 @@ function drawLabel(
     if (sub) {
       page.drawText(fitText(sub, regular, 6.5, innerRight - textX), {
         x: textX,
-        y: pageHeight - mm(15),
+        y: top - mm(15),
         size: 6.5,
         font: regular,
         color: MUTED,
@@ -180,8 +197,8 @@ function drawLabel(
   const imageWidth = image.width * imageScale;
   const imageHeight = image.height * imageScale;
   page.drawImage(image, {
-    x: (pageWidth - imageWidth) / 2,
-    y: mm(11),
+    x: originX + (width - imageWidth) / 2,
+    y: originY + mm(11),
     width: imageWidth,
     height: imageHeight,
   });
@@ -189,18 +206,51 @@ function drawLabel(
   const caption = fitText(label.value, mono, 7.5, innerWidth);
   const captionWidth = mono.widthOfTextAtSize(caption, 7.5);
   page.drawText(caption, {
-    x: (pageWidth - captionWidth) / 2,
-    y: mm(6.8),
+    x: originX + (width - captionWidth) / 2,
+    y: originY + mm(6.8),
     size: 7.5,
     font: mono,
     color: MUTED,
   });
 }
 
-/** Render one label page per barcode and return the PDF bytes. */
-export async function renderBarcodeLabelsPdf(
-  labels: BarcodeLabelData[],
-): Promise<Uint8Array> {
+async function embedBarcodeImage(
+  pdf: PDFDocument,
+  value: string,
+): Promise<PDFImage> {
+  const png = await bwipjs.toBuffer({
+    bcid: "code128",
+    text: value,
+    scale: 3,
+    height: 18,
+    includetext: false,
+    paddingwidth: 2,
+    paddingheight: 2,
+  });
+  return pdf.embedPng(png);
+}
+
+async function embedSupermarketLogo(
+  pdf: PDFDocument,
+  label: BarcodeLabelData,
+): Promise<PDFImage | undefined> {
+  const logoData = label.supermarket?.logoData;
+  if (!logoData || logoData.length === 0) return undefined;
+  try {
+    const contentType = label.supermarket?.logoContentType ?? "";
+    if (contentType.includes("png")) {
+      return await pdf.embedPng(logoData);
+    }
+    if (contentType.includes("jpeg") || contentType.includes("jpg")) {
+      return await pdf.embedJpg(logoData);
+    }
+  } catch {
+    // A failed logo embed falls back to the text-only brand header.
+  }
+  return undefined;
+}
+
+async function createLabelDocument(labels: BarcodeLabelData[]) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(
     labels.length === 1
@@ -216,36 +266,72 @@ export async function renderBarcodeLabelsPdf(
     mono: await pdf.embedFont(StandardFonts.Courier),
   };
 
+  return { pdf, fonts };
+}
+
+/** Render one 100x62mm label page per barcode (label-printer format). */
+export async function renderBarcodeLabelsPdf(
+  labels: BarcodeLabelData[],
+): Promise<Uint8Array> {
+  const { pdf, fonts } = await createLabelDocument(labels);
+
   for (const label of labels) {
-    const png = await bwipjs.toBuffer({
-      bcid: "code128",
-      text: label.value,
-      scale: 3,
-      height: 18,
-      includetext: false,
-      paddingwidth: 2,
-      paddingheight: 2,
-    });
-    const image = await pdf.embedPng(png);
-    let logoImage: PDFImage | undefined;
-    const logoData = label.supermarket?.logoData;
-    if (logoData && logoData.length > 0) {
-      try {
-        const contentType = label.supermarket?.logoContentType ?? "";
-        if (contentType.includes("png")) {
-          logoImage = await pdf.embedPng(logoData);
-        } else if (
-          contentType.includes("jpeg") ||
-          contentType.includes("jpg")
-        ) {
-          logoImage = await pdf.embedJpg(logoData);
-        }
-      } catch {
-        logoImage = undefined;
-      }
+    const image = await embedBarcodeImage(pdf, label.value);
+    const logoImage = await embedSupermarketLogo(pdf, label);
+    const page = pdf.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
+    drawLabel(
+      page,
+      label,
+      image,
+      fonts,
+      0,
+      0,
+      LABEL_WIDTH,
+      LABEL_HEIGHT,
+      logoImage,
+    );
+  }
+
+  return pdf.save();
+}
+
+/**
+ * Render A4 sheets with 8 labels per page (2 columns x 4 rows), for printing
+ * a product's whole label run on plain A4 paper and cutting the cards out.
+ */
+export async function renderBarcodeLabelSheetPdf(
+  labels: BarcodeLabelData[],
+): Promise<Uint8Array> {
+  const { pdf, fonts } = await createLabelDocument(labels);
+
+  for (let start = 0; start < labels.length; start += SHEET_PER_PAGE) {
+    const page = pdf.addPage([A4_WIDTH, A4_HEIGHT]);
+    const chunk = labels.slice(start, start + SHEET_PER_PAGE);
+
+    for (let slot = 0; slot < chunk.length; slot += 1) {
+      const label = chunk[slot];
+      const column = slot % SHEET_COLUMNS;
+      const row = Math.floor(slot / SHEET_COLUMNS);
+      const x = SHEET_MARGIN_X + column * LABEL_WIDTH;
+      const y =
+        A4_HEIGHT -
+        SHEET_MARGIN_Y -
+        (row + 1) * LABEL_HEIGHT -
+        row * SHEET_GAP_Y;
+      const image = await embedBarcodeImage(pdf, label.value);
+      const logoImage = await embedSupermarketLogo(pdf, label);
+      drawLabel(
+        page,
+        label,
+        image,
+        fonts,
+        x,
+        y,
+        LABEL_WIDTH,
+        LABEL_HEIGHT,
+        logoImage,
+      );
     }
-    const page = pdf.addPage([mm(100), mm(62)]);
-    drawLabel(page, label, image, fonts, logoImage);
   }
 
   return pdf.save();
