@@ -6,7 +6,7 @@
 
 "use client";
 
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,16 +22,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useProducts } from "@/hooks/useProducts";
 import {
   addProductStock,
   createProduct,
   fetchCategories,
+  fetchProducts,
   fetchSupermarket,
   uploadProductImage,
 } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
-import type { Category, Supermarket } from "@/types/api";
+import type { Category, Product, Supermarket } from "@/types/api";
 import { ManagementStoreHeader } from "../../management-header";
 
 export default function AdminManagementProductsPage({
@@ -45,11 +45,37 @@ export default function AdminManagementProductsPage({
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState("");
 
-  const { data, loading, error, refresh } = useProducts({
-    supermarketId: id,
-    search: search.trim() || undefined,
-    take: 200,
-  });
+  // Local list state: a failed refetch keeps the last good products on
+  // screen instead of replacing the table with an error.
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadProducts = useCallback(
+    async (searchValue: string) => {
+      setLoading(true);
+      try {
+        const response = await fetchProducts({
+          supermarketId: id,
+          search: searchValue.trim() || undefined,
+          take: 200,
+        });
+        setProducts(response.products ?? []);
+        setLoadError(null);
+      } catch (err) {
+        setLoadError(
+          err instanceof Error ? err.message : "Unable to load products.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    void loadProducts(search);
+  }, [loadProducts, search]);
 
   // Add-product form state
   const [name, setName] = useState("");
@@ -148,10 +174,17 @@ export default function AdminManagementProductsPage({
       setCategoryId("");
       setDescription("");
       handleSelectCreateImage(null);
+      // Show the new product immediately (clearing any active search
+      // filter), then reconcile with the server list.
+      setSearch("");
+      setProducts((prev) => [
+        created,
+        ...prev.filter((p) => p.id !== created.id),
+      ]);
       setNotice(
         `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
       );
-      refresh();
+      void loadProducts("");
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to add this product.",
@@ -177,7 +210,7 @@ export default function AdminManagementProductsPage({
       setNotice(
         `Added ${formatCount(result.quantity)} unit(s); ${formatCount(result.barcodesGenerated)} barcode label(s) generated.`,
       );
-      refresh();
+      void loadProducts(search);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to add stock.",
@@ -196,8 +229,15 @@ export default function AdminManagementProductsPage({
     setNotice(null);
     try {
       await uploadProductImage(productId, file);
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? { ...p, image_available: true, updatedAt: new Date().toISOString() }
+            : p,
+        ),
+      );
       setNotice("Product photo updated.");
-      refresh();
+      void loadProducts(search);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to upload photo.",
@@ -222,8 +262,6 @@ export default function AdminManagementProductsPage({
       </div>
     );
   }
-
-  const products = data?.products ?? [];
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6">
@@ -362,13 +400,29 @@ export default function AdminManagementProductsPage({
           className="max-w-md"
         />
 
+        {loadError && products.length > 0 && (
+          <p role="alert" className="text-sm text-danger">
+            {loadError}{" "}
+            <button
+              type="button"
+              className="font-medium underline"
+              onClick={() => void loadProducts(search)}
+            >
+              Retry
+            </button>
+          </p>
+        )}
+
         {loading && products.length === 0 ? (
           <SkeletonText lines={5} />
-        ) : error ? (
+        ) : loadError && products.length === 0 ? (
           <Card>
             <CardContent className="space-y-3 p-6 text-center">
-              <p className="text-sm text-danger">{error.message}</p>
-              <Button variant="secondary" onClick={() => refresh()}>
+              <p className="text-sm text-danger">{loadError}</p>
+              <Button
+                variant="secondary"
+                onClick={() => void loadProducts(search)}
+              >
                 Try again
               </Button>
             </CardContent>
