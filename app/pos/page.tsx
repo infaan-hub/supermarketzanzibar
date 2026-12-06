@@ -1194,7 +1194,6 @@ export default function PosPage() {
                   <TableRow>
                     <TableHead>Added Product</TableHead>
                     <TableHead>Category &amp; Barcode</TableHead>
-                    <TableHead>Shelf Placement</TableHead>
                     <TableHead className="text-right">POS Price</TableHead>
                     <TableHead className="text-right">Stock Qty</TableHead>
                     <TableHead className="text-right">POS Status</TableHead>
@@ -1220,7 +1219,6 @@ export default function PosPage() {
                       );
                     })
                     .map((p) => {
-                      const placement = p.shelfPlacements?.[0] ?? null;
                       return (
                         <TableRow key={p.id}>
                           <TableCell>
@@ -1260,19 +1258,6 @@ export default function PosPage() {
                             <span className="font-mono text-[11px] text-muted">
                               {p.barcode}
                             </span>
-                          </TableCell>
-                          <TableCell className="text-xs text-muted">
-                            {placement ? (
-                              <span className="text-white">
-                                <strong className="text-[#4CAF50]">
-                                  {placement.departmentCode}
-                                </strong>{" "}
-                                · {placement.shelfCode} · Col{" "}
-                                {placement.columnNumber}
-                              </span>
-                            ) : (
-                              "Unassigned"
-                            )}
                           </TableCell>
                           <TableCell className="text-right font-semibold text-white tabular-nums">
                             {formatMoney(p.price)}

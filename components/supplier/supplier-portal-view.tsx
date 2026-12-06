@@ -402,7 +402,6 @@ export function SupplierPortalView({
                       <TableRow>
                         <TableHead>GRN #</TableHead>
                         <TableHead>Purchase Order</TableHead>
-                        <TableHead>Receiving Rack</TableHead>
                         <TableHead>Received By</TableHead>
                         <TableHead className="text-right">Units</TableHead>
                         <TableHead>Date</TableHead>
@@ -418,9 +417,6 @@ export function SupplierPortalView({
                             </TableCell>
                             <TableCell className="font-mono text-xs">
                               {d.orderNumber ?? "Direct"}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs text-muted">
-                              {d.warehouseLocation}
                             </TableCell>
                             <TableCell className="text-xs">
                               {d.receivedBy}

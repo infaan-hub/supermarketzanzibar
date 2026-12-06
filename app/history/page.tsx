@@ -119,11 +119,6 @@ export default function CustomerPurchaseHistoryPage() {
                 My Orders ({data?.summary.totalOrders ?? 0})
               </Button>
             </Link>
-            <Link href="/3d-store">
-              <Button size="sm" variant="secondary">
-                3D Store
-              </Button>
-            </Link>
             <Button
               size="sm"
               variant="secondary"
@@ -229,7 +224,7 @@ export default function CustomerPurchaseHistoryPage() {
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-muted">
             {(data?.boughtProducts.length ?? 0) === 0
-              ? "Once you confirm an order on your Dashboard or in the 3D Store, every product you buy will appear here."
+              ? "Once you confirm an order on your Dashboard, every product you buy will appear here."
               : "Try a different product name, category, or barcode."}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -237,11 +232,6 @@ export default function CustomerPurchaseHistoryPage() {
               <>
                 <Link href="/dashboard">
                   <Button size="sm">Shop Products</Button>
-                </Link>
-                <Link href="/3d-store">
-                  <Button size="sm" variant="secondary">
-                    Explore 3D Store
-                  </Button>
                 </Link>
               </>
             ) : (
@@ -288,14 +278,6 @@ export default function CustomerPurchaseHistoryPage() {
                 <span className="absolute top-3 left-3 rounded-full bg-[#4CAF50]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#4CAF50]">
                   Bought {item.totalQuantityBought}×
                 </span>
-
-                {/* Top-Right Direct 3D Shelf Link */}
-                <Link
-                  href={`/3d-store?product=${encodeURIComponent(item.productId)}`}
-                  className="absolute top-3 right-3 rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-semibold text-[#4CAF50] transition-colors hover:bg-[#4CAF50] hover:text-white"
-                >
-                  3D Shelf
-                </Link>
 
                 {/* Title & Current Price */}
                 <div className="text-center">
@@ -526,12 +508,6 @@ export default function CustomerPurchaseHistoryPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-end gap-2">
-                          <Link
-                            href={`/3d-store?product=${encodeURIComponent(item.productId)}`}
-                            className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[#4CAF50] hover:bg-[#4CAF50] hover:text-white"
-                          >
-                            3D Shelf
-                          </Link>
                           <Button
                             size="sm"
                             disabled={!item.inStock}

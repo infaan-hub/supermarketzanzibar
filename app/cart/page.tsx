@@ -38,17 +38,12 @@ export default function CartPage() {
             Your cart is empty
           </h2>
           <p className="mt-1 text-xs text-muted">
-            Add products from Popular Products or walk the 3D Store to build
-            your Marketplace order.
+            Add products from Popular Products to build your Marketplace
+            order.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link href="/dashboard">
               <Button size="sm">Browse Products</Button>
-            </Link>
-            <Link href="/3d-store">
-              <Button size="sm" variant="secondary">
-                Walk 3D Store
-              </Button>
             </Link>
           </div>
         </div>

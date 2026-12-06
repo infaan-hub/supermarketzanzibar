@@ -19,15 +19,9 @@ import {
   json,
   notFound,
   serverError,
-  serviceUnavailable,
   validationError,
 } from "@/lib/http";
 import { recordAuditLog } from "@/lib/audit";
-import {
-  DEFAULT_STORE_CODE,
-  isMissingTwinTables,
-} from "@/services/digital-twin.service";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -130,9 +124,6 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error) {
-    if (isMissingTwinTables(error)) {
-      return json({ purchaseOrders: [], migrationRequired: true });
-    }
     console.error("List purchase orders failed:", error);
     return serverError();
   }
@@ -166,7 +157,6 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await ensureDigitalTwinSchema();
     const supplierId = BigInt(parsed.data.supplierId);
     const supplier = await prisma.supplier.findUnique({
       where: { id: supplierId },
@@ -197,19 +187,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    let store = await prisma.store.findFirst({ orderBy: { createdAt: "asc" } });
-    if (!store) {
-      store = await prisma.store.create({
-        data: {
-          code: DEFAULT_STORE_CODE,
-          name: "Supermarket Zanzibar — Flagship",
-          address: "Stone Town Main Road, Zanzibar",
-          location: "Zanzibar, Tanzania",
-          status: "active",
-        },
-      });
-    }
-
     const lines = parsed.data.items.map((item) => {
       const unitCost = new Prisma.Decimal(item.unitCost.toFixed(2));
       const lineTotal = unitCost.times(item.orderedQuantity);
@@ -234,7 +211,6 @@ export async function POST(request: NextRequest) {
     const po = await prisma.purchaseOrder.create({
       data: {
         orderNumber,
-        storeId: store.id,
         supplierId: supplier.id,
         createdById: guard.user.id,
         status: "ordered",
@@ -268,9 +244,6 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    if (isMissingTwinTables(error)) {
-      return serviceUnavailable("Run `npx prisma migrate deploy` first.");
-    }
     console.error("Create purchase order failed:", error);
     return serverError("Unable to create purchase order.");
   }

@@ -21,27 +21,12 @@ import {
 } from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { getProductById } from "@/lib/products";
 import {
   BarcodeError,
   createProductBarcode,
   isMissingBarcodeTable,
 } from "@/services/barcode.service";
-import {
-  isValidProductAssetKey,
-  resolveEffectiveProductAsset,
-} from "@/lib/digital-twin/asset-manifest";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
-import {
-  ShelfPlacementError,
-  applyProductShelfPlacement,
-  serializeShelfPositions,
-  upsertProductThreeDAsset,
-  type ApplyShelfPlacementInput,
-  type ShelfPositionWithHierarchy,
-} from "@/lib/product-placement";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
-import { isMissingTwinTables } from "@/services/digital-twin.service";
+
 
 const MAX_MONEY = new Prisma.Decimal("99999999.99");
 
@@ -95,18 +80,9 @@ type ProductListRecord = {
   category: { id: bigint; name: string } | null;
   supplier: { id: bigint; companyName: string } | null;
   supermarketId?: bigint | null;
-  modelAsset?: { assetKey: string; version: string } | null;
-  shelfPositions?: ShelfPositionWithHierarchy[];
 };
 
 function serializeProduct(product: ProductListRecord) {
-  const effectiveAsset = resolveEffectiveProductAsset({
-    name: product.name,
-    categoryName: product.category?.name ?? null,
-    storedAssetKey: product.modelAsset?.assetKey ?? null,
-    storedAssetVersion: product.modelAsset?.version ?? null,
-  });
-
   return {
     id: product.id.toString(),
     name: product.name,
@@ -132,9 +108,6 @@ function serializeProduct(product: ProductListRecord) {
     image_available: Boolean(
       product.imageName || product.imageContentType || product.imageData,
     ),
-    assetKey: effectiveAsset.entry.key,
-    assetAutoDetected: !effectiveAsset.isExplicit,
-    shelfPlacements: serializeShelfPositions(product.shelfPositions),
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
   };
@@ -145,7 +118,6 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const categoryId = searchParams.get("categoryId")?.trim();
@@ -211,49 +183,10 @@ export async function GET(request: NextRequest) {
             category: { select: { id: true, name: true } },
             supplier: { select: { id: true, companyName: true } },
             supermarketId: true,
-            modelAsset: { select: { assetKey: true, version: true } },
-            shelfPositions: {
-              include: {
-                shelf: {
-                  include: {
-                    department: {
-                      select: { id: true, code: true, name: true },
-                    },
-                  },
-                },
-              },
-            },
           },
           orderBy: { name: "asc" },
           take: takeNum,
           skip: pageNum > 1 ? (pageNum - 1) * takeNum : undefined,
-        })
-        .catch((err) => {
-          if (!isMissingTwinTables(err)) throw err;
-          return prisma.product.findMany({
-            where,
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              price: true,
-              costPrice: true,
-              quantity: true,
-              barcode: true,
-              description: true,
-              isActive: true,
-              imageName: true,
-              imageContentType: true,
-              createdAt: true,
-              updatedAt: true,
-              category: { select: { id: true, name: true } },
-              supplier: { select: { id: true, companyName: true } },
-              supermarketId: true,
-            },
-            orderBy: { name: "asc" },
-            take: takeNum,
-            skip: pageNum > 1 ? (pageNum - 1) * takeNum : undefined,
-          });
         }),
       prisma.product.count({ where }),
     ]);
@@ -426,23 +359,7 @@ export async function POST(request: NextRequest) {
     return validation("description", "Description must be 5,000 characters or fewer.");
   }
 
-  const rawAssetKey =
-    typeof input.assetKey === "string" ? input.assetKey.trim() : "";
-  if (rawAssetKey && !isValidProductAssetKey(rawAssetKey)) {
-    return validation("assetKey", "Selected 3D product shape is not valid.");
-  }
-  const explicitAssetKey = rawAssetKey || null;
-
-  const shelfPlacementInput: ApplyShelfPlacementInput | null =
-    input.shelfPlacement && typeof input.shelfPlacement === "object"
-      ? (input.shelfPlacement as ApplyShelfPlacementInput)
-      : null;
-
   try {
-    if (explicitAssetKey || shelfPlacementInput) {
-      await ensureDigitalTwinSchema().catch(() => undefined);
-    }
-    let categoryNameForPlacement: string | null = null;
     if (categoryId !== null) {
       const category = await prisma.category.findUnique({
         where: { id: categoryId },
@@ -460,7 +377,6 @@ export async function POST(request: NextRequest) {
           "Category belongs to another supermarket.",
         );
       }
-      categoryNameForPlacement = category.name;
     }
 
     if (supplierId !== null) {
@@ -507,15 +423,6 @@ export async function POST(request: NextRequest) {
     const slug = await uniqueSlug(name, sourceBarcode || "product");
 
     const product = await prisma.$transaction(async (tx) => {
-      let modelAssetId: string | null = null;
-      if (explicitAssetKey) {
-        const upsertedAsset = await upsertProductThreeDAsset(
-          tx,
-          explicitAssetKey,
-        );
-        modelAssetId = upsertedAsset?.id ?? null;
-      }
-
       const inserted = await tx.product.create({
         data: {
           name,
@@ -523,7 +430,6 @@ export async function POST(request: NextRequest) {
           categoryId,
           supplierId,
           supermarketId,
-          modelAssetId,
           price,
           costPrice,
           quantity,
@@ -555,20 +461,6 @@ export async function POST(request: NextRequest) {
             movementType: "IN",
             performedById: guard.user.id,
           },
-        });
-      }
-
-      if (
-        shelfPlacementInput &&
-        (shelfPlacementInput.positionId || shelfPlacementInput.shelfId)
-      ) {
-        await applyProductShelfPlacement(tx, {
-          productId: createdProduct.id,
-          productName: createdProduct.name,
-          categoryName: categoryNameForPlacement,
-          productQuantity: createdProduct.quantity,
-          assetKey: explicitAssetKey,
-          placement: shelfPlacementInput,
         });
       }
 
@@ -621,41 +513,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (
-      shelfPlacementInput &&
-      (shelfPlacementInput.positionId || shelfPlacementInput.shelfId)
-    ) {
-      publishInventoryEvent({
-        type: "shelf_updated",
-        productId: product.id.toString(),
-        summary: `Placed ${product.name} on shelf`,
-      });
-    }
-
-    const fullProduct = await prisma.product
-      .findUnique({
-        where: { id: product.id },
-        include: {
-          category: true,
-          supplier: true,
-          modelAsset: { select: { assetKey: true, version: true } },
-          shelfPositions: {
-            include: {
-              shelf: {
-                include: {
-                  department: {
-                    select: { id: true, code: true, name: true },
-                  },
-                },
-              },
-            },
-          },
-        },
-      })
-      .catch((err) => {
-        if (!isMissingTwinTables(err)) throw err;
-        return getProductById(product.id);
-      });
+    const fullProduct = await prisma.product.findUnique({
+      where: { id: product.id },
+      include: {
+        category: true,
+        supplier: true,
+      },
+    });
     if (!fullProduct) {
       return serverError("The product was created but could not be loaded.");
     }
@@ -665,9 +529,6 @@ export async function POST(request: NextRequest) {
       sourceBarcode: sourceBarcode || null,
     });
   } catch (error) {
-    if (error instanceof ShelfPlacementError) {
-      return json({ detail: error.message }, { status: error.status });
-    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"

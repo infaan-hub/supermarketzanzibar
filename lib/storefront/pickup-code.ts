@@ -1,6 +1,6 @@
 // Express Store Pickup / POS Basket Code encoder & decoder.
 //
-// Encodes a customer's 3D-picked shopping basket into a compact, scannable
+// Encodes a customer's storefront shopping basket into a compact, scannable
 // token (`SZPICK1:12x2,45x1`) suitable for QR codes and direct POS scanning.
 // Prices are NEVER trusted from the code — POS always re-prices every product
 // from live PostgreSQL records.

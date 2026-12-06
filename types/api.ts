@@ -53,42 +53,6 @@ export interface ProductBarcodeItem {
   createdAt: string;
 }
 
-export interface ProductShelfPlacementRow {
-  rowIndex: number;
-  rowLabel: string;
-  quantity: number;
-  capacity: number;
-  isFull: boolean;
-  fillPercent: number;
-}
-
-export interface ProductShelfPlacement {
-  positionId: string;
-  departmentId: string;
-  departmentCode: string;
-  departmentName: string;
-  shelfId: string;
-  shelfCode: string;
-  shelfName: string;
-  positionCode: string;
-  slotIndex: number;
-  columnNumber: number;
-  quantity: number;
-  maximumCapacity: number;
-  reorderLevel: number;
-  rowCount: number;
-  filledRows: number;
-  activeRowLabel: string;
-  rowPlan: ProductShelfPlacementRow[];
-}
-
-export interface ProductShelfPlacementInput {
-  shelfId?: string | null;
-  positionId?: string | null;
-  previousPositionId?: string | null;
-  rowNumber?: number | null;
-}
-
 export interface Product {
   id: string;
   name: string;
@@ -104,11 +68,6 @@ export interface Product {
   supplier: ProductSupplier | null;
   supermarketId?: string | null;
   image_available: boolean;
-  /** Explicit or auto-resolved 3D product shape key from ASSET_MANIFEST. */
-  assetKey?: string | null;
-  /** True when the 3D shape is auto-detected from name & category rather than explicitly overridden. */
-  assetAutoDetected?: boolean;
-  shelfPlacements?: ProductShelfPlacement[];
   createdAt: string;
   updatedAt?: string;
 }
@@ -128,7 +87,6 @@ export interface ProductDetail extends Product {
   supermarket?: { id: string; name: string } | null;
   barcodes: ProductBarcodeItem[];
   recentMovements: ProductStockMovementSummary[];
-  shelfPlacements: ProductShelfPlacement[];
 }
 
 export interface ProductsResponse {
@@ -147,9 +105,6 @@ export interface CreateProductRequest {
   supplierId?: string | null;
   supermarketId?: string | null;
   description?: string;
-  /** Optional explicit 3D product shape key (empty/null = auto-detect). */
-  assetKey?: string | null;
-  shelfPlacement?: ProductShelfPlacementInput;
 }
 
 export interface UpdateProductRequest {
@@ -162,9 +117,6 @@ export interface UpdateProductRequest {
   supermarketId?: string | null;
   description?: string;
   isActive?: boolean;
-  /** Optional explicit 3D product shape key ("" or null clears override back to auto-detect). */
-  assetKey?: string | null;
-  shelfPlacement?: ProductShelfPlacementInput;
 }
 
 // ---- Barcodes --------------------------------------------------------------
@@ -824,17 +776,6 @@ export interface DashboardStockMovement {
   date: string;
 }
 
-export interface DashboardDepartmentSummary {
-  id: string;
-  code: string;
-  name: string;
-  shelvesCount: number;
-  productCount: number;
-  totalUnits: number;
-  lowStockCount: number;
-  outOfStockCount: number;
-}
-
 export interface DashboardMetrics {
   revenue: DashboardMetricDelta;
   orders: DashboardMetricDelta;
@@ -875,105 +816,11 @@ export interface DashboardOverview {
   stockMovements: DashboardStockMovement[];
   /** Per-supermarket breakdown for the all-supermarkets admin view. */
   supermarkets?: DashboardSupermarketBreakdown[];
-  /** Optional Phase 11 Digital Twin operational rollups (real DB queries). */
-  operations?: {
-    expiringSoonCount: number;
-    expiredCount: number;
-    pendingPurchaseOrdersCount: number;
-    /** Batches with quantity on hand (the denominator for expiry gauges). */
-    activeBatchesCount?: number;
-    /** All purchase orders, used for the open-order share gauge. */
-    totalPurchaseOrdersCount?: number;
-    warehouseUnitsTotal: number;
-    departmentPerformance: DashboardDepartmentSummary[];
-  };
 }
 
 export type DashboardResponse = DashboardOverview;
 
-// ---- Digital Twin, Departments, Shelves, Warehouse, POs, GRN & Batches -----
-
-export interface DepartmentSummary {
-  id: string;
-  storeId: string;
-  storeName: string;
-  code: string;
-  name: string;
-  description: string;
-  status: string;
-  shelvesCount: number;
-  productCount: number;
-  totalUnits: number;
-  lowStockCount: number;
-  outOfStockCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ShelfRecord {
-  id: string;
-  shelfCode: string;
-  shelfName: string;
-  fixtureKind: string;
-  capacity: number;
-  status: string;
-  department: { id: string; code: string; name: string };
-  totalUnits: number;
-  positions: Array<{
-    id: string;
-    positionCode: string;
-    slotIndex: number;
-    quantity: number;
-    maximumCapacity: number;
-    reservedQuantity: number;
-    reorderLevel: number;
-    product: {
-      id: string;
-      name: string;
-      sku: string | null;
-      barcode: string;
-      price: number;
-      totalStock: number;
-      categoryName: string | null;
-    } | null;
-  }>;
-}
-
-export interface WarehouseLocationRecord {
-  id: string;
-  warehouseCode: string;
-  zoneCode: string;
-  rackCode: string;
-  levelCode: string;
-  positionCode: string;
-  locationType: string;
-  capacity: number;
-  status: string;
-  totalUnits: number;
-  items: Array<{
-    inventoryId: string;
-    productId: string;
-    productName: string;
-    sku: string | null;
-    barcode: string;
-    categoryName: string | null;
-    quantityOnHand: number;
-    reservedQuantity: number;
-    reorderLevel: number;
-    totalProductStock: number;
-  }>;
-}
-
-export interface WarehouseOverviewResponse {
-  zones: Array<{
-    zoneCode: string;
-    racksCount: number;
-    totalUnits: number;
-    capacity: number;
-  }>;
-  locations: WarehouseLocationRecord[];
-  migrationRequired?: boolean;
-}
+// ---- Purchase Orders & Goods Receipts -----
 
 export interface PurchaseOrderRecord {
   id: string;
@@ -1008,24 +855,8 @@ export interface GoodsReceiptRecord {
   orderNumber: string | null;
   supplierName: string;
   receivedBy: string;
-  warehouseLocation: string | null;
   notes: string | null;
   receivedAt: string;
-}
-
-export interface InventoryBatchRecord {
-  id: string;
-  productId: string;
-  productName: string;
-  barcode: string;
-  batchNumber: string;
-  quantity: number;
-  expiryDate: string | null;
-  receivedDate: string;
-  status: string;
-  isExpired: boolean;
-  isExpiringSoon: boolean;
-  warehouseLocation: string | null;
 }
 
 // ---- Public Guest Storefront & Supplier Portal ----------------------------
@@ -1186,7 +1017,6 @@ export interface SupplierPortalResponse {
     receiptNumber: string;
     orderNumber: string | null;
     totalUnits: number;
-    warehouseLocation: string;
     receivedBy: string;
     notes: string;
     receivedAt: string;

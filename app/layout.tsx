@@ -6,9 +6,9 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.appUrl),
-  title: "Marketplace Zanzibar — POS, 3D Store & Inventory",
+  title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
   description:
-    "Marketplace Zanzibar point of sale, 3D store, barcode inventory, and order analytics platform",
+    "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
   applicationName: "Marketplace Zanzibar",
   manifest: "/manifest.webmanifest",
   icons: {
@@ -27,9 +27,9 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   openGraph: {
-    title: "Marketplace Zanzibar — POS, 3D Store & Inventory",
+    title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
     description:
-      "Marketplace Zanzibar point of sale, 3D store, barcode inventory, and order analytics platform",
+      "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
     images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Marketplace Zanzibar" }],
   },
 };

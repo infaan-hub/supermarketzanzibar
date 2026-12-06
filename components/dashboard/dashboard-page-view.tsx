@@ -20,15 +20,14 @@ import { InventorySummary } from "@/components/dashboard/inventory-summary";
 import { RecentSales } from "@/components/dashboard/recent-sales";
 import { TopSellers } from "@/components/dashboard/top-sellers";
 import { StockActivity } from "@/components/dashboard/stock-activity";
-import { DigitalTwinOperations } from "@/components/dashboard/digital-twin-operations";
 
 export function DashboardPageView({
   variant = "default",
 }: {
   variant?: "default" | "manager" | "admin";
 }) {
-  // Manager/Admin views: inventory/sales only — no operations or order-report panels.
-  const hideOpsSections = variant === "manager" || variant === "admin";
+  // Manager/Admin views use the compact two-panel layout without Recent Sales.
+  const compactLayout = variant === "manager" || variant === "admin";
   const [range, setRange] = useState<DashboardRange>("today");
   const { user } = useAuth();
   const { supermarketId: adminScopeId } = useSupermarketScope();
@@ -89,12 +88,6 @@ export function DashboardPageView({
         {variant === "admin" && <SupermarketSummary />}
 
         <MetricStrip data={data} />
-        {!hideOpsSections && (
-          <DigitalTwinOperations
-            operations={data.operations}
-            inventory={data.inventory}
-          />
-        )}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <SalesChart
@@ -110,7 +103,7 @@ export function DashboardPageView({
           stores={data.supermarkets}
         />
 
-        {hideOpsSections ? (
+        {compactLayout ? (
           <div className="grid gap-5 xl:grid-cols-2">
             <TopSellers
               sellers={data.topSellers}

@@ -17,12 +17,7 @@ import { generateReceipt } from "@/lib/receipt";
 import { sendOrderEmail } from "@/lib/mail";
 import { isEmailValid, text as cleanText } from "@/lib/validation";
 import { recordAuditLog } from "@/lib/audit";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
-import {
-  isMissingTwinTables,
-  syncTwinDeductionInTx,
-} from "@/services/digital-twin.service";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
+
 import {
   BarcodeSaleError,
   markSaleBarcodesSold,
@@ -54,7 +49,6 @@ export async function POST(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
     const body = (await request.json().catch(() => null)) as Record<
       string,
       unknown
@@ -120,8 +114,8 @@ export async function POST(request: NextRequest) {
             receipt: replayReceipt,
           });
         }
-      } catch (err) {
-        if (!isMissingTwinTables(err)) throw err;
+      } catch {
+        // Idempotency lookup failure must not block a fresh checkout.
       }
     }
 
@@ -279,17 +273,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Deduct stock atomically per product AND synchronize 3D Digital Twin
-      // shelf positions / warehouse reserve inside the same DB transaction.
-      const touchedShelfIds: string[] = [];
-      const touchedPositionIds: string[] = [];
-      const positionUpdates: Array<{
-        productId: string;
-        shelfCode?: string;
-        positionId?: string;
-        quantity: number;
-      }> = [];
-
+      // Deduct stock atomically per product inside the same DB transaction.
       for (const [pidStr, qty] of requestedQuantities.entries()) {
         const pid = BigInt(pidStr);
         const product = products.find((p) => p.id === pid)!;
@@ -302,18 +286,6 @@ export async function POST(request: NextRequest) {
             `Insufficient stock for "${product.name}". Please rescan the item.`,
             409,
           );
-        }
-
-        const synced = await syncTwinDeductionInTx(tx, pid, qty);
-        touchedShelfIds.push(...synced.touchedShelfIds);
-        touchedPositionIds.push(...synced.touchedPositionIds);
-        if (synced.positionUpdates.length > 0) {
-          positionUpdates.push(...synced.positionUpdates);
-        } else {
-          positionUpdates.push({
-            productId: pidStr,
-            quantity: Math.max(0, product.quantity - qty),
-          });
         }
       }
 
@@ -434,13 +406,10 @@ export async function POST(request: NextRequest) {
         payment,
         lines,
         scannedCount: scannedLines.length,
-        touchedShelfIds,
-        touchedPositionIds,
-        positionUpdates,
       };
     });
 
-    // Post-commit audit log & real-time 3D Digital Twin SSE broadcast (Phases 9, 12, 16).
+    // Post-commit audit log.
     const totalSoldUnits = sale.lines.reduce((sum, l) => sum + l.quantity, 0);
     await recordAuditLog({
       actorId: guard.user.id,
@@ -448,23 +417,6 @@ export async function POST(request: NextRequest) {
       entityType: "SALE",
       entityId: sale.id.toString(),
       summary: `POS sale #${sale.id.toString()} completed (${totalSoldUnits} unit(s), ${sale.paymentMethod}).`,
-      metadata: {
-        touchedShelfIds: sale.touchedShelfIds,
-        touchedPositionIds: sale.touchedPositionIds,
-      },
-    });
-
-    const primaryUpdate = sale.positionUpdates[0];
-    publishInventoryEvent({
-      type: "sale_completed",
-      shelfId: sale.touchedShelfIds[0],
-      shelfCode: primaryUpdate?.shelfCode,
-      positionId: primaryUpdate?.positionId ?? sale.touchedPositionIds[0],
-      productId: primaryUpdate?.productId ?? sale.lines[0]?.productId.toString(),
-      quantity: primaryUpdate?.quantity,
-      delta: -totalSoldUnits,
-      updates: sale.positionUpdates,
-      summary: `POS sale #${sale.id.toString()}: -${totalSoldUnits} unit(s)`,
     });
 
     const subtotal = Number(sale.totalAmount);

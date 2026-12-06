@@ -122,11 +122,6 @@ export default function CustomerOrdersPage() {
             <Link href="/dashboard">
               <Button size="sm">Shop Dashboard</Button>
             </Link>
-            <Link href="/3d-store">
-              <Button size="sm" variant="secondary">
-                3D Store
-              </Button>
-            </Link>
             <Link href="/history">
               <Button size="sm" variant="secondary">
                 Purchase History
@@ -213,7 +208,7 @@ export default function CustomerOrdersPage() {
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-muted">
             {(data?.orders.length ?? 0) === 0
-              ? "Browse products on your Dashboard or walk the 3D Store to place your first Marketplace order."
+              ? "Browse products on your Dashboard to place your first Marketplace order."
               : "Try clearing the search query or switching to All Orders."}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -221,11 +216,6 @@ export default function CustomerOrdersPage() {
               <>
                 <Link href="/dashboard">
                   <Button size="sm">Browse Products</Button>
-                </Link>
-                <Link href="/3d-store">
-                  <Button size="sm" variant="secondary">
-                    Walk 3D Store
-                  </Button>
                 </Link>
               </>
             ) : (
@@ -354,12 +344,7 @@ export default function CustomerOrdersPage() {
                           {formatMoney(item.lineTotal)}
                         </p>
                       </div>
-                      <Link
-                        href={`/3d-store?product=${encodeURIComponent(item.productId)}`}
-                        className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[#4CAF50] transition-colors hover:bg-[#4CAF50] hover:text-white"
-                      >
-                        3D Shelf
-                      </Link>
+
                     </div>
                   </div>
                 ))}

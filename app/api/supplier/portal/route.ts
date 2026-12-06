@@ -14,7 +14,6 @@ import {
 } from "@/lib/auth/roles";
 import { json, serverError } from "@/lib/http";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +26,6 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
-
     const { searchParams } = new URL(request.url);
     const requestedSupplierId = searchParams.get("supplierId")?.trim();
     const isSelfSupplier = normalizeRole(guard.user.role) === "supplier";
@@ -110,9 +107,6 @@ export async function GET(request: NextRequest) {
         },
         include: {
           purchaseOrder: { select: { orderNumber: true } },
-          warehouseLocation: {
-            select: { rackCode: true, levelCode: true, positionCode: true },
-          },
           receivedBy: { select: { fullName: true, username: true } },
         },
         orderBy: { receivedAt: "desc" },
@@ -186,9 +180,6 @@ export async function GET(request: NextRequest) {
         receiptNumber: d.receiptNumber,
         orderNumber: d.purchaseOrder?.orderNumber ?? null,
         totalUnits: d.totalUnits,
-        warehouseLocation: d.warehouseLocation
-          ? `${d.warehouseLocation.rackCode}/${d.warehouseLocation.levelCode}/${d.warehouseLocation.positionCode}`
-          : "Receiving Dock",
         receivedBy:
           d.receivedBy?.fullName || d.receivedBy?.username || "Warehouse Staff",
         notes: d.notes,

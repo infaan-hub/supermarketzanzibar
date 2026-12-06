@@ -10,7 +10,6 @@ import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = new Set([
@@ -136,12 +135,6 @@ export async function POST(
       entityType: "PRODUCT",
       entityId: updated.id.toString(),
       summary: `Uploaded image "${updated.imageName}" for product "${updated.name}".`,
-    });
-
-    publishInventoryEvent({
-      type: "shelf_updated",
-      productId: updated.id.toString(),
-      summary: `Updated image for ${updated.name}`,
     });
 
     return json({

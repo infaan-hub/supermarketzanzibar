@@ -1,15 +1,13 @@
 // Products catalogue page (`/products`, `/market/products`, `/admin/products`).
 //
 // Live search, category & low-stock filtering, inline product registration with
-// photo upload and automatic category-driven department/shelf/column/3D-shape
-// routing (manual overrides stay under Advanced placement), card-level photo
-// preview & quick upload, and drill-down into product detail.
+// photo upload, card-level photo preview & quick upload, and drill-down
+// into product detail.
 
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -28,22 +26,13 @@ import { useCategories } from "@/hooks/useCategories";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   createProduct,
-  fetchShelves,
   fetchSupermarketsSummary,
   uploadProductImage,
 } from "@/lib/api";
 import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
-import { getAssetEntry, resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
-import {
-  SUGGESTED_CATEGORY_NAMES,
-  planCategoryShelfPlacement,
-  resolveCategoryRoute,
-  resolveCategoryRouteAsset,
-  type ProductCategoryRoute,
-} from "@/lib/product-category-routing";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Product, ShelfRecord, SupermarketSummaryRow } from "@/types/api";
+import type { Product, SupermarketSummaryRow } from "@/types/api";
 
 export default function ProductsPage() {
   const { user } = useAuth();
@@ -74,15 +63,6 @@ export default function ProductsPage() {
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
 
-  // Optional shelf placement during registration
-  const [shelves, setShelves] = useState<ShelfRecord[]>([]);
-  const [newDepartmentId, setNewDepartmentId] = useState("");
-  const [newShelfId, setNewShelfId] = useState("");
-  const [newPositionId, setNewPositionId] = useState("");
-  const [newRowNumber, setNewRowNumber] = useState("1");
-  const [advancedPlacementOpen, setAdvancedPlacementOpen] = useState(false);
-  const [manualPlacement, setManualPlacement] = useState(false);
-
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createNotice, setCreateNotice] = useState<string | null>(null);
@@ -101,18 +81,6 @@ export default function ProductsPage() {
     supermarketId: scopedSupermarketId,
     take: 200,
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchShelves()
-      .then((res) => {
-        if (!cancelled) setShelves(res.shelves ?? []);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Admins must choose the owning supermarket for a new product (each
   // product belongs to exactly one supermarket). Default to the current
@@ -148,166 +116,6 @@ export default function ProductsPage() {
   );
   const allProducts = useMemo(() => data?.products ?? [], [data]);
 
-  const shelfDepartments = useMemo(() => {
-    const map = new Map<string, { id: string; code: string; name: string }>();
-    for (const shelf of shelves) {
-      if (shelf.department && !map.has(shelf.department.id)) {
-        map.set(shelf.department.id, shelf.department);
-      }
-    }
-    return Array.from(map.values()).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-  }, [shelves]);
-
-  const shelvesInDepartment = useMemo(() => {
-    if (!newDepartmentId) return [];
-    return shelves.filter((s) => s.department.id === newDepartmentId);
-  }, [shelves, newDepartmentId]);
-
-  const selectedShelf = useMemo(
-    () => shelvesInDepartment.find((s) => s.id === newShelfId) ?? null,
-    [shelvesInDepartment, newShelfId],
-  );
-
-  const selectedNewCategoryName = useMemo(
-    () => categories.find((c) => c.id === newCategoryId)?.name ?? null,
-    [categories, newCategoryId],
-  );
-
-  const categoryRoute = useMemo(
-    () => resolveCategoryRoute(selectedNewCategoryName),
-    [selectedNewCategoryName],
-  );
-
-  const autoRouteAsset = useMemo(
-    () => resolveCategoryRouteAsset(selectedNewCategoryName, newName),
-    [selectedNewCategoryName, newName],
-  );
-
-  const effectiveAssetKey = autoRouteAsset.assetKey;
-  const effectiveAssetEntry = autoRouteAsset.entry;
-
-  const categoryRouteById = useMemo(() => {
-    const map = new Map<string, ProductCategoryRoute | null>();
-    for (const category of categories) {
-      map.set(category.id, resolveCategoryRoute(category.name));
-    }
-    return map;
-  }, [categories]);
-
-  const routedDepartment = useMemo(
-    () =>
-      shelfDepartments.find(
-        (department) => department.code === categoryRoute?.departmentCode,
-      ) ?? null,
-    [shelfDepartments, categoryRoute],
-  );
-
-  const selectedDepartment = useMemo(
-    () =>
-      shelfDepartments.find(
-        (department) => department.id === newDepartmentId,
-      ) ?? null,
-    [shelfDepartments, newDepartmentId],
-  );
-
-  const selectedPosition = useMemo(
-    () =>
-      selectedShelf?.positions.find((pos) => pos.id === newPositionId) ?? null,
-    [selectedShelf, newPositionId],
-  );
-
-  const autoPlacementPlan = useMemo(() => {
-    if (!categoryRoute || shelves.length === 0) return null;
-    return planCategoryShelfPlacement(categoryRoute, shelves);
-  }, [categoryRoute, shelves]);
-
-  useEffect(() => {
-    if (manualPlacement || !categoryRoute || !autoPlacementPlan) return;
-
-    if (
-      autoPlacementPlan.status === "free-position" ||
-      autoPlacementPlan.status === "new-column"
-    ) {
-      setNewDepartmentId(autoPlacementPlan.departmentId ?? "");
-      setNewShelfId(autoPlacementPlan.shelfId ?? "");
-      setNewPositionId(autoPlacementPlan.positionId ?? "");
-      return;
-    }
-
-    if (autoPlacementPlan.status === "full") {
-      setNewDepartmentId(autoPlacementPlan.departmentId ?? "");
-      setNewShelfId(autoPlacementPlan.shelfId ?? "");
-      setNewPositionId("");
-      return;
-    }
-
-    setNewDepartmentId("");
-    setNewShelfId("");
-    setNewPositionId("");
-  }, [manualPlacement, categoryRoute, autoPlacementPlan]);
-
-  const handleNewCategoryChange = (value: string) => {
-    setNewCategoryId(value);
-    setManualPlacement(false);
-    setNewDepartmentId("");
-    setNewShelfId("");
-    setNewPositionId("");
-    setNewRowNumber("1");
-  };
-
-  const resetPlacementToAuto = () => {
-    setManualPlacement(false);
-    setNewDepartmentId("");
-    setNewShelfId("");
-    setNewPositionId("");
-    setNewRowNumber("1");
-  };
-
-  const usingFallbackShelf =
-    !manualPlacement &&
-    autoPlacementPlan !== null &&
-    (autoPlacementPlan.status === "free-position" ||
-      autoPlacementPlan.status === "new-column") &&
-    autoPlacementPlan.isFallbackShelf;
-
-  const placementSummary = (() => {
-    if (!selectedNewCategoryName) {
-      return "Select a category to auto-fill the department, shelf, first free column, and product type.";
-    }
-    if (!categoryRoute) {
-      return "This category has no shelf route. Use Advanced placement or pick a shelf-aligned category.";
-    }
-    if (shelves.length === 0) {
-      return "Waiting for the shelf layout to load…";
-    }
-    if (autoPlacementPlan?.status === "department-missing") {
-      return `Department ${categoryRoute.departmentCode} is not in the loaded shelf layout. Use Advanced placement.`;
-    }
-    if (!newShelfId) {
-      return "No shelf could be selected automatically. Use Advanced placement.";
-    }
-    if (!newPositionId) {
-      if (autoPlacementPlan?.status === "full") {
-        return `All shelves in ${selectedDepartment?.name ?? categoryRoute.departmentCode} are full. The product will be saved without a shelf placement.`;
-      }
-      return "No free column is available. Use Advanced placement.";
-    }
-    const shelfCode = selectedShelf?.shelfCode ?? newShelfId;
-    if (newPositionId === "__NEW_COLUMN__") {
-      return `A new column will be created on ${shelfCode}${usingFallbackShelf ? " (another shelf in the same department)" : ""}.`;
-    }
-    if (selectedPosition) {
-      const prefix = manualPlacement ? "Selected column" : "First free column";
-      const fallback = usingFallbackShelf
-        ? ` — using another shelf in ${categoryRoute.departmentCode}`
-        : "";
-      return `${prefix}: Col ${selectedPosition.slotIndex + 1} (${selectedPosition.positionCode}) on ${shelfCode}${fallback}.`;
-    }
-    return `Column selected on ${shelfCode}.`;
-  })();
-
   const handleSelectNewImage = (file: File | null) => {
     if (newImagePreview) URL.revokeObjectURL(newImagePreview);
     if (!file) {
@@ -333,7 +141,6 @@ export default function ProductsPage() {
     setCreateError(null);
     setCreateNotice(null);
     try {
-      const hasShelfPlacement = Boolean(newShelfId && newPositionId);
       const created = await createProduct({
         name: newName.trim(),
         price: newPrice.trim(),
@@ -342,14 +149,6 @@ export default function ProductsPage() {
         categoryId: newCategoryId || null,
         supermarketId: createSupermarketId ?? undefined,
         description: newDescription.trim() || undefined,
-        assetKey: effectiveAssetKey || null,
-        shelfPlacement: hasShelfPlacement
-          ? {
-              shelfId: newShelfId,
-              positionId: newPositionId,
-              rowNumber: Number.parseInt(newRowNumber || "1", 10) || 1,
-            }
-          : undefined,
       });
 
       let imageUploaded = false;
@@ -378,20 +177,11 @@ export default function ProductsPage() {
       setNewSupermarketId("");
       setNewDescription("");
       handleSelectNewImage(null);
-      setNewDepartmentId("");
-      setNewShelfId("");
-      setNewPositionId("");
-      setNewRowNumber("1");
-      setManualPlacement(false);
-      setAdvancedPlacementOpen(false);
       setShowCreate(false);
       setCreateNotice(
-        `Product "${created.name}" registered${imageUploaded ? " with photo" : ""}${hasShelfPlacement ? " and placed on the shelf" : ""} (Barcode: ${created.barcode ?? "assigned"}).`,
+        `Product "${created.name}" registered${imageUploaded ? " with photo" : ""} (Barcode: ${created.barcode ?? "assigned"}).`,
       );
       refresh();
-      fetchShelves()
-        .then((res) => setShelves(res.shelves ?? []))
-        .catch(() => undefined);
     } catch (err) {
       setCreateError(
         err instanceof Error ? err.message : "Unable to register product.",
@@ -433,19 +223,11 @@ export default function ProductsPage() {
         return false;
       }
       if (!q) return true;
-      const placementMatch = (p.shelfPlacements ?? []).some(
-        (sp) =>
-          sp.departmentName.toLowerCase().includes(q) ||
-          sp.departmentCode.toLowerCase().includes(q) ||
-          sp.shelfCode.toLowerCase().includes(q) ||
-          sp.positionCode.toLowerCase().includes(q),
-      );
       return (
         p.name.toLowerCase().includes(q) ||
         (p.barcode ?? "").toLowerCase().includes(q) ||
         (p.category?.name ?? "").toLowerCase().includes(q) ||
-        (p.supplier?.companyName ?? "").toLowerCase().includes(q) ||
-        placementMatch
+        (p.supplier?.companyName ?? "").toLowerCase().includes(q)
       );
     });
   }, [allProducts, search, stockFilter, settings.lowStockThreshold]);
@@ -492,7 +274,7 @@ export default function ProductsPage() {
 
       <PageHeader
         title="Products"
-        description={`${filteredProducts.length} of ${allProducts.length} active products. Register a product, pick a category, and the department, shelf, first free column, and 3D shape are filled automatically.`}
+        description={`${filteredProducts.length} of ${allProducts.length} active products.`}
         actions={
           canManageProducts ? (
             <>
@@ -535,7 +317,7 @@ export default function ProductsPage() {
           <CardContent>
             <form onSubmit={handleCreateProduct} className="space-y-4">
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                {/* Left: Product Fields, Automatic Routing, Advanced Placement & Image Picker */}
+                {/* Left: Product Fields & Image Picker */}
                 <div className="space-y-4 lg:col-span-12">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input
@@ -571,21 +353,15 @@ export default function ProductsPage() {
                     />
                     <Select
                       value={newCategoryId}
-                      onChange={(e) => handleNewCategoryChange(e.target.value)}
+                      onChange={(e) => setNewCategoryId(e.target.value)}
                       aria-label="Product category"
                     >
-                      <option value="">Uncategorized (manual placement)</option>
-                      {categories.map((c) => {
-                        const route = categoryRouteById.get(c.id);
-                        return (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                            {route
-                              ? ` — auto ${route.shelfCode}`
-                              : " — manual placement"}
-                          </option>
-                        );
-                      })}
+                      <option value="">Uncategorized</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
                     </Select>
                     {isAdmin && (
                       <Select
@@ -609,247 +385,7 @@ export default function ProductsPage() {
                     />
                   </div>
 
-                  {/* Automatic category to department to shelf to product-type routing */}
-                  <div
-                    className={cn(
-                      "space-y-2 rounded-lg border p-3.5",
-                      categoryRoute
-                        ? "border-success/25 bg-success/5"
-                        : "border-warning/25 bg-warning/5",
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          Automatic shelf routing
-                        </span>
-                        {categoryRoute ? (
-                          <Badge variant="success">Auto</Badge>
-                        ) : (
-                          <Badge variant="warning">Not mapped</Badge>
-                        )}
-                        {manualPlacement && (
-                          <Badge variant="warning">Manual placement</Badge>
-                        )}
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setAdvancedPlacementOpen((value) => !value)
-                        }
-                      >
-                        {advancedPlacementOpen
-                          ? "Hide advanced"
-                          : "Advanced placement"}
-                      </Button>
-                    </div>
-
-                    {!selectedNewCategoryName ? (
-                      <p className="text-[11px] text-muted">
-                        Select a category and the form will fill the department,
-                        shelf, first free column, and 3D product type
-                        automatically.
-                      </p>
-                    ) : categoryRoute ? (
-                      <div className="space-y-1">
-                        <p className="text-sm text-foreground">
-                          <span className="font-semibold">
-                            {routedDepartment?.name ??
-                              autoRouteAsset.entry.departmentLabel ??
-                              categoryRoute.departmentCode}
-                          </span>
-                          <span className="mx-1.5 text-muted"><ArrowRightIcon className="h-4 w-4" /></span>
-                          <span className="font-mono text-xs">
-                            {categoryRoute.shelfCode}
-                          </span>
-                          <span className="mx-1.5 text-muted"><ArrowRightIcon className="h-4 w-4" /></span>
-                          <span className="font-semibold">
-                            {effectiveAssetEntry.name}
-                          </span>
-                        </p>
-                        <p className="text-[11px] text-muted">
-                          {placementSummary}
-                        </p>
-                        {manualPlacement && (
-                          <p className="text-[11px] text-warning">
-                            Advanced placement is overriding the automatic
-                            shelf for this product.
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <p className="text-sm text-foreground">
-                          This category is not linked to a shelf route yet.
-                        </p>
-                        <p className="text-[11px] text-muted">
-                          Choose a shelf-aligned category such as{" "}
-                          <span className="font-medium">
-                            Staples &amp; Grains
-                          </span>
-                          ,{" "}
-                          <span className="font-medium">
-                            Soft Drinks &amp; Juices
-                          </span>
-                          , or <span className="font-medium">Bakery</span>, or
-                          set the department, shelf, column, and product type
-                          under Advanced placement.{" "}
-                          <Link
-                            href="/categories"
-                            className="font-medium text-primary hover:underline"
-                          >
-                            Manage categories
-                          </Link>
-                          .
-                        </p>
-                        <details className="mt-1 text-[11px] text-muted">
-                          <summary className="cursor-pointer font-medium text-foreground">
-                            View all 18 shelf-aligned categories
-                          </summary>
-                          <ul className="mt-1 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-                            {SUGGESTED_CATEGORY_NAMES.map((name) => (
-                              <li key={name}>• {name}</li>
-                            ))}
-                          </ul>
-                        </details>
-                      </div>
-                    )}
-                  </div>
-
-                  {advancedPlacementOpen && (
-                    <div className="space-y-3 rounded-lg border border-border bg-surface-subtle/60 p-3.5">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-semibold text-foreground">
-                            Advanced placement &amp; product type
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-muted">
-                            Auto-routing is on by default. Change any field
-                            below to override it for this product only.
-                          </p>
-                        </div>
-                        {manualPlacement && categoryRoute && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={resetPlacementToAuto}
-                          >
-                            Reset placement to auto
-                          </Button>
-                        )}
-                      </div>
-
-                      {shelfDepartments.length > 0 ? (
-                        <div className="space-y-2">
-                          <p className="text-xs font-semibold text-foreground">
-                            Shelf placement
-                          </p>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <Select
-                              value={newDepartmentId}
-                              onChange={(e) => {
-                                setManualPlacement(true);
-                                setNewDepartmentId(e.target.value);
-                                setNewShelfId("");
-                                setNewPositionId("");
-                              }}
-                              aria-label="Shelf department"
-                            >
-                              <option value="">Select department…</option>
-                              {shelfDepartments.map((d) => (
-                                <option key={d.id} value={d.id}>
-                                  {d.name} ({d.code})
-                                </option>
-                              ))}
-                            </Select>
-
-                            <Select
-                              value={newShelfId}
-                              disabled={!newDepartmentId}
-                              onChange={(e) => {
-                                setManualPlacement(true);
-                                setNewShelfId(e.target.value);
-                                setNewPositionId("");
-                              }}
-                              aria-label="Shelf fixture"
-                            >
-                              <option value="">Select shelf…</option>
-                              {shelvesInDepartment.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.shelfCode} — {s.shelfName}
-                                </option>
-                              ))}
-                            </Select>
-
-                            <Select
-                              value={newPositionId}
-                              disabled={!newShelfId}
-                              onChange={(e) => {
-                                setManualPlacement(true);
-                                setNewPositionId(e.target.value);
-                              }}
-                              aria-label="Shelf column"
-                            >
-                              <option value="">Select column…</option>
-                              {(selectedShelf?.positions ?? []).map((pos) => {
-                                const occupied =
-                                  Boolean(pos.product) && pos.quantity > 0;
-                                return (
-                                  <option
-                                    key={pos.id}
-                                    value={pos.id}
-                                    disabled={occupied}
-                                  >
-                                    Col {pos.slotIndex + 1} ({pos.positionCode}) —{" "}
-                                    {occupied
-                                      ? `Occupied: ${pos.product?.name}`
-                                      : pos.product
-                                        ? `Empty (${pos.product.name})`
-                                        : "Available"}
-                                  </option>
-                                );
-                              })}
-                              {selectedShelf &&
-                                selectedShelf.positions.length < 12 && (
-                                  <option value="__NEW_COLUMN__">
-                                    + Add New Column (Col{" "}
-                                    {selectedShelf.positions.length + 1})
-                                  </option>
-                                )}
-                            </Select>
-
-                            <Select
-                              value={newRowNumber}
-                              disabled={!newPositionId}
-                              onChange={(e) => setNewRowNumber(e.target.value)}
-                              aria-label="Shelf rows"
-                            >
-                              <option value="1">Row 1 (Bottom row)</option>
-                              <option value="2">Rows 1–2 (2 rows)</option>
-                              <option value="3">Rows 1–3 (3 rows)</option>
-                              <option value="4">Rows 1–4 (All 4 rows)</option>
-                            </Select>
-                          </div>
-                          <p className="text-[11px] text-muted">
-                            Changing department, shelf, or column switches this
-                            product to manual placement. Use “Reset placement
-                            to auto” to return to the category route.
-                          </p>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-warning">
-                          Shelf layout is not loaded. The product will be saved
-                          without a shelf placement unless the layout becomes
-                          available.
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Product Image Picker (Stages Locally for Live 3D Preview Before Upload) */}
+                  {/* Product Image Picker */}
                   <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle p-3.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
@@ -866,7 +402,7 @@ export default function ProductsPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-foreground">
-                          Product Image (previewed live on 3D shape before upload)
+                          Product Image
                         </p>
                         <p className="mt-0.5 text-[11px] text-muted">
                           {newImageFile
@@ -919,7 +455,7 @@ export default function ProductsPage() {
       <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_11rem] lg:items-end">
         <div className="relative flex min-w-0 flex-1 items-center">
           <Input
-            placeholder="Search Marketplace products, categories, barcode, or shelf…"
+            placeholder="Search Marketplace products, categories, or barcode…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-base text-white placeholder:text-[#71717a] sm:text-sm"
@@ -1072,12 +608,6 @@ function ProductCard({
   const isLow = product.quantity <= lowThreshold;
   const isRunningLow = product.quantity <= reorderLevel;
   const showImage = product.image_available && !imgFailed;
-  const primaryPlacement = product.shelfPlacements?.[0] ?? null;
-  const extraPlacements = Math.max(0, (product.shelfPlacements?.length ?? 0) - 1);
-  const shapeEntry = product.assetKey
-    ? getAssetEntry(product.assetKey)
-    : resolveProductAsset(product.name, product.category?.name);
-
   // Deterministic 4.5 - 4.9 star rating matching the reference product card footer
   const rating = (4.5 + ((Number(product.id) || 3) % 5) * 0.1).toFixed(1);
 
@@ -1152,25 +682,7 @@ function ProductCard({
         {formatMoney(product.price)}
       </p>
 
-      {/* Compact 3D Shape & Shelf Location Pill */}
       <div className="mt-2.5 space-y-1.5 text-left">
-        {shapeEntry && (
-          <div className="truncate rounded-full bg-white/[0.04] px-2 py-1 text-center text-[9px] text-muted sm:px-2.5 sm:text-[10px]">
-            3D: <span className="font-semibold text-[#e4e4e7]">{shapeEntry.name}</span>
-          </div>
-        )}
-
-        {primaryPlacement && (
-          <div className="truncate rounded-full border border-[#4CAF50]/25 bg-[#4CAF50]/10 px-2 py-1 text-center text-[9px] text-white sm:px-2.5 sm:text-[10px]">
-            <span className="font-semibold text-[#4CAF50]">
-              {primaryPlacement.departmentCode}
-            </span>{" "}
-            · {primaryPlacement.shelfCode} · Col {primaryPlacement.columnNumber} ·{" "}
-            {primaryPlacement.activeRowLabel}
-            {extraPlacements > 0 ? ` (+${extraPlacements})` : ""}
-          </div>
-        )}
-
         {product.barcode && (
           <div className="flex items-center justify-between gap-2 rounded-full bg-[#1c1c1e] px-2 py-1 sm:px-3">
             <span className="truncate font-mono text-[9px] text-[#a1a1aa] sm:text-[10px]">

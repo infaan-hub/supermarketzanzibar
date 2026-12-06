@@ -1,6 +1,5 @@
-// POST /api/stock/adjustments — Transactional stock counts, damaged/lost
-// write-offs, and shelf/warehouse stock adjustments (Phase 8).
-// Never allows negative inventory.
+// POST /api/stock/adjustments — Transactional stock counts and
+// damaged/lost write-offs. Never allows negative inventory.
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -21,8 +20,6 @@ import {
 } from "@/lib/supermarket-access";
 import { normalizeRole } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
-import { syncTwinDeductionInTx } from "@/services/digital-twin.service";
 
 const adjustmentSchema = z.object({
   productId: z.string().trim().regex(/^\d+$/, "Select a valid product."),
@@ -119,7 +116,6 @@ export async function POST(request: NextRequest) {
             `Cannot reduce "${current.name}" by ${dec}. Current stock is ${current.quantity}.`,
           );
         }
-        await syncTwinDeductionInTx(tx, productId, dec);
       } else if (delta > 0) {
         await tx.product.update({
           where: { id: productId },
@@ -156,13 +152,6 @@ export async function POST(request: NextRequest) {
       entityType: "PRODUCT",
       entityId: productId.toString(),
       summary: `${reason} adjustment on ${result.finalProduct.name}: delta ${result.delta >= 0 ? "+" : ""}${result.delta}, new stock ${result.finalProduct.quantity}.`,
-    });
-
-    publishInventoryEvent({
-      type: "stock_adjusted",
-      productId: productId.toString(),
-      delta: result.delta,
-      summary: `${reason}: ${result.finalProduct.name} (${result.delta >= 0 ? "+" : ""}${result.delta})`,
     });
 
     return json({

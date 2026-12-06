@@ -8,12 +8,6 @@ import { prisma } from "@/lib/db";
 import { badRequest, created, json, serverError } from "@/lib/http";
 import { requireAuth } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
-import {
-  isMissingTwinTables,
-  syncTwinDeductionInTx,
-} from "@/services/digital-twin.service";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
 import { markSaleBarcodesSold } from "@/services/barcode-sale.service";
 
 export const dynamic = "force-dynamic";
@@ -305,7 +299,7 @@ export async function POST(request: NextRequest) {
       : "";
 
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
+
 
     const userRecord = await prisma.user.findUnique({
       where: { id: guard.user.id },
@@ -398,13 +392,9 @@ export async function POST(request: NextRequest) {
       }
 
       const finalNum = subtotalNum + deliveryFee;
-      const store = await tx.store
-        .findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } })
-        .catch(() => null);
 
       const sale = await tx.sale.create({
         data: {
-          storeId: store?.id ?? null,
           customerId,
           userId: userRecord.id,
           totalAmount: new Prisma.Decimal(subtotalNum.toFixed(2)),
@@ -439,13 +429,6 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      const allTwinUpdates: Array<{
-        productId: string;
-        shelfCode: string;
-        positionId: string;
-        quantity: number;
-      }> = [];
-
       for (const line of linePayloads) {
         const saleItem = await tx.saleItem.create({
           data: {
@@ -468,17 +451,6 @@ export async function POST(request: NextRequest) {
             notes: `Marketplace customer order (${fulfillmentMode})`,
           },
         });
-
-        try {
-          const twinSync = await syncTwinDeductionInTx(
-            tx,
-            line.productId,
-            line.quantity,
-          );
-          allTwinUpdates.push(...twinSync.positionUpdates);
-        } catch (err) {
-          if (!isMissingTwinTables(err)) throw err;
-        }
       }
 
       // Reserve the physical labels immediately so the barcode viewer matches
@@ -498,7 +470,6 @@ export async function POST(request: NextRequest) {
         grandTotal: finalNum,
         itemsCount: linePayloads.reduce((s, l) => s + l.quantity, 0),
         createdAt: sale.createdAt.toISOString(),
-        allTwinUpdates,
       };
     });
 
@@ -509,14 +480,6 @@ export async function POST(request: NextRequest) {
       entityId: result.saleId,
       summary: `Customer placed Marketplace order ${result.orderNumber} (${result.itemsCount} items).`,
     }).catch(() => undefined);
-
-    if (result.allTwinUpdates.length > 0) {
-      publishInventoryEvent({
-        type: "sale_completed",
-        updates: result.allTwinUpdates,
-        summary: `Order ${result.orderNumber} completed (${result.itemsCount} items).`,
-      });
-    }
 
     return created({
       order: {

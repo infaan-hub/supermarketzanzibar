@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/components/auth/auth-provider";
 import {
   isAuthUtilityPath,
   isPublicPath,
@@ -17,26 +16,12 @@ export interface ShellProps {
 
 export function Shell({ title, children }: ShellProps) {
   const pathname = usePathname();
-  const { isAuthenticated } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
 
-  const isPublic3DPath =
-    pathname === "/3d-store" ||
-    pathname.startsWith("/3d-store/") ||
-    pathname === "/store-3d" ||
-    pathname.startsWith("/store-3d/");
-  const storefront =
-    pathname === "/" || (isPublic3DPath && !isAuthenticated);
+  const storefront = pathname === "/";
   const authUtility = isAuthUtilityPath(pathname);
-  const hideChrome =
-    isPublicPath(pathname) && !(isPublic3DPath && isAuthenticated);
-  const isFullViewportCanvas =
-    pathname === "/digital-twin" ||
-    pathname === "/admin/digital-twin" ||
-    pathname === "/manager/digital-twin" ||
-    pathname === "/market/digital-twin" ||
-    (isPublic3DPath && isAuthenticated);
+  const hideChrome = isPublicPath(pathname);
 
   React.useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
@@ -103,13 +88,7 @@ export function Shell({ title, children }: ShellProps) {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
-        <main
-          className={
-            isFullViewportCanvas
-              ? "min-h-0 flex-1 overflow-hidden bg-canvas p-0 print:overflow-visible"
-              : "safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-6 print:overflow-visible print:bg-white print:p-0"
-          }
-        >
+        <main className="safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-6 print:overflow-visible print:bg-white print:p-0">
           {children}
         </main>
       </div>

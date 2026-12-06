@@ -28,7 +28,7 @@ export function StorefrontHeader({
 }: {
   cartCount?: number;
   onOpenCart?: () => void;
-  activePage?: "home" | "3d";
+  activePage?: "home";
 }) {
   const { user, isAuthenticated } = useAuth();
   const portalUrl = user ? defaultHomeForRole(user.role) : "/login";
@@ -46,7 +46,7 @@ export function StorefrontHeader({
                 Marketplace
               </span>
               <span className="block text-[10px] font-medium text-[#4CAF50]">
-                Fresh &amp; 3D Store
+                Fresh Market
               </span>
             </div>
           </Link>
@@ -62,17 +62,6 @@ export function StorefrontHeader({
               )}
             >
               {isAuthenticated && isCustomerRole(user?.role) ? "Dashboard" : "Home"}
-            </Link>
-            <Link
-              href="/3d-store"
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                activePage === "3d"
-                  ? "bg-[#4CAF50] text-white shadow-sm"
-                  : "text-muted hover:bg-white/[0.06] hover:text-white",
-              )}
-            >
-              3D Store
             </Link>
           </nav>
         </div>
@@ -113,16 +102,15 @@ export function StorefrontHeader({
 }
 
 /**
- * Real-page Marketplace curved-rail sidebar used on `/` (Home) and on `/3d-store`
- * before login. Before login, shows ONLY the real public pages:
+ * Real-page Marketplace curved-rail sidebar used on `/` (Home) before
+ * login. Before login, shows ONLY the real public pages:
  * - Home (`/`)
- * - 3D Store (`/3d-store`)
  * - Login (`/login`)
  */
 export function GuestPublicSidebar({
   activePage,
 }: {
-  activePage: "home" | "3d";
+  activePage: "home";
 }) {
   const { user, isAuthenticated, logout } = useAuth();
   const isCustomer = isCustomerRole(user?.role);
@@ -140,12 +128,6 @@ export function GuestPublicSidebar({
           label: "Home",
           active: activePage === "home",
           icon: <HomeGridIcon className="h-4.5 w-4.5" />,
-        },
-        {
-          href: "/3d-store",
-          label: "3D Store",
-          active: activePage === "3d",
-          icon: <CubeStoreIcon className="h-4.5 w-4.5" />,
         },
         {
           href: "/login",
@@ -169,12 +151,6 @@ export function GuestPublicSidebar({
             icon: <OrdersIcon className="h-4.5 w-4.5" />,
           },
           {
-            href: "/3d-store",
-            label: "3D Store",
-            active: activePage === "3d",
-            icon: <CubeStoreIcon className="h-4.5 w-4.5" />,
-          },
-          {
             href: "/history",
             label: "History",
             active: false,
@@ -193,12 +169,6 @@ export function GuestPublicSidebar({
             label: "Home",
             active: activePage === "home",
             icon: <HomeGridIcon className="h-4.5 w-4.5" />,
-          },
-          {
-            href: "/3d-store",
-            label: "3D Store",
-            active: activePage === "3d",
-            icon: <CubeStoreIcon className="h-4.5 w-4.5" />,
           },
           {
             href: portalUrl,
@@ -220,7 +190,7 @@ export function GuestPublicSidebar({
             Marketplace
           </span>
           <span className="block text-[11px] font-medium text-[#4CAF50]">
-            Fresh &amp; 3D Store
+            Fresh Market
           </span>
         </div>
       </Link>
@@ -295,13 +265,6 @@ export function GuestPublicSidebar({
           className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38383f] text-white shadow-md transition-all hover:bg-[#4CAF50] hover:text-white"
         >
           <SettingsIcon className="h-4.5 w-4.5" />
-        </Link>
-        <Link
-          href="/3d-store"
-          title="Open 3D Store"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38383f] text-white shadow-md transition-all hover:bg-[#4CAF50] hover:text-white"
-        >
-          <CubeStoreIcon className="h-4.5 w-4.5" />
         </Link>
       </div>
     </aside>
@@ -603,11 +566,8 @@ export function MarketplaceOrderTicket({
       <div className="mt-4 max-h-[260px] space-y-3.5 overflow-y-auto pr-1">
         {cart.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 bg-black/15 p-6 text-center text-xs text-white/75">
-            Pick items from Popular Products or walk the{" "}
-            <Link href="/3d-store" className="font-semibold text-[#4CAF50] hover:underline">
-              3D Store
-            </Link>{" "}
-            to build your Marketplace order.
+            Pick items from Popular Products to build your Marketplace
+            order.
           </div>
         ) : (
           cart.map((item) => (
@@ -839,7 +799,7 @@ export function MarketplaceStorefrontContent({
     <div className="flex min-w-0 flex-1 flex-col gap-6 xl:flex-row xl:items-start">
       {/* CENTER MAIN COLUMN */}
       <div className="min-w-0 flex-1 space-y-7">
-        {/* Top Pill Search Bar + Dedicated 3D Store Page Button (public storefront only) */}
+        {/* Top Pill Search Bar (public storefront only) */}
         {!showCustomerSummary && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex flex-1 items-center">
@@ -868,11 +828,6 @@ export function MarketplaceStorefrontContent({
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href="/3d-store">
-              <Button size="sm" variant="default">
-                3D Store <ArrowRightIcon className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
             {!isAuthenticated && (
               <Link href="/login">
                 <Button size="sm" variant="secondary">
@@ -982,15 +937,6 @@ export function MarketplaceStorefrontContent({
                 products available across Marketplace aisles
               </p>
             </div>
-            <Link
-              href="/3d-store"
-              className="group inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-[#4CAF50]"
-            >
-              <span>Explore 3D Store</span>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#48484f] text-white transition-colors group-hover:bg-[#4CAF50]">
-                ›
-              </span>
-            </Link>
           </div>
 
           {error && (
@@ -1049,14 +995,6 @@ export function MarketplaceStorefrontContent({
                         </div>
                       )}
                     </div>
-
-                    {/* Direct 3D Shelf Link navigating to `/3d-store?product=<id>` */}
-                    <Link
-                      href={`/3d-store?product=${encodeURIComponent(product.id)}`}
-                      className="absolute top-3 right-3 rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[10px] font-semibold text-[#4CAF50] hover:bg-[#4CAF50] hover:text-white"
-                    >
-                      3D Shelf
-                    </Link>
 
                     <h3 className="line-clamp-1 font-display text-base font-bold text-white group-hover:text-[#4CAF50]">
                       {product.name}
@@ -1199,7 +1137,7 @@ export function GuestStorefront() {
 
       {/* Main 3-Column Marketplace Home Frame */}
       <div className="mx-auto flex min-h-dvh max-w-[1600px]">
-        {/* LEFT: Real-Pages Marketplace Sidebar (Home, 3D Store /3d-store, Login /login) */}
+        {/* LEFT: Real-Pages Marketplace Sidebar (Home, Login) */}
         <GuestPublicSidebar activePage="home" />
 
         {/* CENTER + RIGHT CONTENT AREA */}
@@ -1228,15 +1166,6 @@ function HomeGridIcon({ className }: { className?: string }) {
       <rect x="14" y="3" width="7" height="7" rx="1.5" />
       <rect x="3" y="14" width="7" height="7" rx="1.5" />
       <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </svg>
-  );
-}
-
-function CubeStoreIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
-      <path d="M3 7l9 5 9-5M12 22V12" />
     </svg>
   );
 }

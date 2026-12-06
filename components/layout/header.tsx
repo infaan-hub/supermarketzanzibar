@@ -79,10 +79,10 @@ export function Header({
 
         <div className="flex items-center gap-2">
           <Link
-            href={isCustomerRole(user?.role) ? "/3d-store" : "/"}
+            href="/"
             className="hidden h-9 items-center rounded-full border border-white/10 bg-[#2a2a2e] px-3.5 text-xs font-semibold text-[#e4e4e7] transition-colors hover:border-white/20 hover:bg-[#38383f] sm:inline-flex"
           >
-            {isCustomerRole(user?.role) ? "3D Store" : "Marketplace"}
+            Marketplace
           </Link>
 
           {isPosRole(user?.role) && (

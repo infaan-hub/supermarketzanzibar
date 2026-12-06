@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/table";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { VisualItemCameraCounter } from "@/components/visual-item-camera-counter";
-import { BatchesAndAdjustments } from "@/components/stock/batches-and-adjustments";
+import { StockAdjustments } from "@/components/stock/stock-adjustments";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { useStock } from "@/hooks/useStock";
@@ -285,7 +285,7 @@ export function StockPageContent({
         title="Inventory & Stock"
         description={
           showInventoryTools
-            ? "Register new products with camera counting, scan barcode IN/OUT adjustments, or reconcile expiry batches."
+            ? "Register new products with camera counting, or scan barcode IN/OUT adjustments."
             : "Current inventory levels with low-stock and reorder alerts."
         }
         actions={
@@ -777,7 +777,7 @@ export function StockPageContent({
       </section>
 
       {showInventoryTools && (
-        <BatchesAndAdjustments
+        <StockAdjustments
           stockItems={stock}
           onInventoryChanged={() => void refresh()}
         />

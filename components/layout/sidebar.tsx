@@ -35,7 +35,6 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Overview",
     items: [
       { href: "/dashboard", label: "Overview", icon: <LayoutIcon />, exact: true },
-      { href: "/digital-twin", label: "3D Digital Twin", icon: <CubeIcon /> },
     ],
   },
   {
@@ -46,19 +45,11 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "Store & Spatial",
-    items: [
-      { href: "/departments", label: "Departments", icon: <GridIcon /> },
-      { href: "/shelves", label: "Shelves & Locations", icon: <ShelfIcon /> },
-      { href: "/warehouse", label: "3D Warehouse", icon: <WarehouseIcon /> },
-    ],
-  },
-  {
     title: "Inventory & Supply",
     items: [
       { href: "/products", label: "Products", icon: <BoxIcon /> },
       { href: "/categories", label: "Categories", icon: <TagIcon /> },
-      { href: "/stock", label: "Inventory & Batches", icon: <PackageIcon />, exact: true },
+      { href: "/stock", label: "Inventory", icon: <PackageIcon />, exact: true },
       { href: "/purchase-orders", label: "Purchase Orders", icon: <ClipboardIcon /> },
       { href: "/goods-received", label: "Goods Received", icon: <ReceiveIcon /> },
       { href: "/stock/movements", label: "Stock Movements", icon: <HistoryIcon /> },
@@ -109,7 +100,6 @@ const CUSTOMER_SECTIONS: NavSection[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: <LayoutIcon />, exact: true },
       { href: "/orders", label: "Orders", icon: <ReceiptIcon /> },
-      { href: "/3d-store", label: "3D Store", icon: <CubeIcon /> },
       { href: "/history", label: "History", icon: <HistoryIcon /> },
     ],
   },
@@ -175,9 +165,6 @@ export function Sidebar({
                 isAdmin &&
                 (item.href === "/stock" ||
                   item.href === "/goods-received" ||
-                  item.href === "/departments" ||
-                  item.href === "/shelves" ||
-                  item.href === "/warehouse" ||
                   item.href === "/purchase-orders" ||
                   item.href === "/suppliers")
               ) {
@@ -542,32 +529,6 @@ function CubeIcon() {
       <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
       <path d="M3 7l9 5 9-5" />
       <path d="M12 22V12" />
-    </svg>
-  );
-}
-function GridIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
-    </svg>
-  );
-}
-function ShelfIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 4v16M20 4v16M4 8h16M4 14h16M4 20h16" />
-    </svg>
-  );
-}
-function WarehouseIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 21V9l9-5 9 5v12" />
-      <path d="M9 21v-8h6v8" />
-      <path d="M9 17h6" />
     </svg>
   );
 }

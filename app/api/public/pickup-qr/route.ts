@@ -1,5 +1,5 @@
 // GET /api/public/pickup-qr?code=SZPICK1:... — Render a scannable Express POS
-// Pickup QR code SVG for a customer's 3D-picked shopping basket.
+// Pickup QR code SVG for a customer's storefront shopping basket.
 
 import { NextResponse } from "next/server";
 import { badRequest } from "@/lib/http";

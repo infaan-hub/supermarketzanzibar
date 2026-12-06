@@ -21,10 +21,6 @@ import {
   roleLabel,
 } from "../lib/auth/roles";
 import {
-  serializeShelfPositions,
-  unitsForTargetRows,
-} from "../lib/product-placement";
-import {
   DEFAULT_STORE_SETTINGS,
   sanitizeStoreSettings,
 } from "../lib/store-settings";
@@ -62,8 +58,8 @@ describe("RBAC path and role guards", () => {
 
   it("allows guest public storefront and auth paths without any role", () => {
     expect(isPublicPath("/")).toBe(true);
-    expect(isPublicPath("/3d-store")).toBe(true);
-    expect(isPublicPath("/store-3d")).toBe(true);
+    expect(isPublicPath("/3d-store")).toBe(false);
+    expect(isPublicPath("/store-3d")).toBe(false);
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/register")).toBe(true);
     expect(isPublicPath("/unauthorized")).toBe(true);
@@ -72,8 +68,8 @@ describe("RBAC path and role guards", () => {
     expect(isPublicPath("/history")).toBe(false);
     expect(isPublicPath("/admin")).toBe(false);
     expect(canAccessPath(null, "/")).toBe(true);
-    expect(canAccessPath(null, "/3d-store")).toBe(true);
-    expect(canAccessPath(null, "/store-3d")).toBe(true);
+    expect(canAccessPath(null, "/3d-store")).toBe(false);
+    expect(canAccessPath(null, "/store-3d")).toBe(false);
     expect(canAccessPath(null, "/login")).toBe(true);
     expect(canAccessPath(null, "/dashboard")).toBe(false);
   });
@@ -81,7 +77,8 @@ describe("RBAC path and role guards", () => {
   it("restricts /admin/*, /users, and /settings strictly to admin", () => {
     expect(canAccessPath("admin", "/admin")).toBe(true);
     expect(canAccessPath("admin", "/admin/users")).toBe(true);
-    expect(canAccessPath("admin", "/admin/digital-twin")).toBe(true);
+    expect(canAccessPath("admin", "/admin/management")).toBe(true);
+    expect(canAccessPath("manager", "/admin/management")).toBe(false);
     expect(canAccessPath("admin", "/users")).toBe(true);
     expect(canAccessPath("admin", "/settings")).toBe(true);
     expect(canAccessPath("admin", "/supermarket")).toBe(true);
@@ -113,10 +110,6 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("manager", "/barcodes")).toBe(true);
     expect(canAccessPath("manager", "/stock")).toBe(true);
     expect(canAccessPath("manager", "/stock/movements")).toBe(true);
-    expect(canAccessPath("manager", "/warehouse")).toBe(true);
-    expect(canAccessPath("manager", "/shelves")).toBe(true);
-    expect(canAccessPath("manager", "/departments")).toBe(true);
-    expect(canAccessPath("manager", "/digital-twin")).toBe(true);
     expect(canAccessPath("manager", "/goods-received")).toBe(true);
     expect(canAccessPath("manager", "/purchase-orders")).toBe(true);
     expect(canAccessPath("manager", "/suppliers")).toBe(true);
@@ -136,10 +129,8 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("marketmaster", "/products/12")).toBe(true);
     expect(canAccessPath("marketmaster", "/categories")).toBe(true);
     expect(canAccessPath("marketmaster", "/barcodes")).toBe(true);
-    expect(canAccessPath("marketmaster", "/digital-twin")).toBe(true);
-    expect(canAccessPath("marketmaster", "/departments")).toBe(true);
 
-    // Supplier procurement, receiving, warehouse, stock batches, shelves & reports belong to Manager/Admin.
+    // Supplier procurement, receiving, stock & reports belong to Manager/Admin.
     expect(canAccessPath("marketmaster", "/reports")).toBe(false);
     expect(canAccessPath("marketmaster", "/purchase-orders")).toBe(false);
     expect(canAccessPath("marketmaster", "/goods-received")).toBe(false);
@@ -147,8 +138,6 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("marketmaster", "/supplier")).toBe(false);
     expect(canAccessPath("marketmaster", "/stock")).toBe(false);
     expect(canAccessPath("marketmaster", "/stock/movements")).toBe(false);
-    expect(canAccessPath("marketmaster", "/shelves")).toBe(false);
-    expect(canAccessPath("marketmaster", "/warehouse")).toBe(false);
 
     // Supplier portal & customer portal access.
     expect(canAccessPath("supplier", "/supplier")).toBe(true);
@@ -157,11 +146,11 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("customer", "/dashboard")).toBe(true);
     expect(canAccessPath("customer", "/orders")).toBe(true);
     expect(canAccessPath("customer", "/history")).toBe(true);
-    expect(canAccessPath("customer", "/3d-store")).toBe(true);
+    expect(canAccessPath("customer", "/3d-store")).toBe(false);
     expect(canAccessPath("customer", "/pos")).toBe(false);
     expect(canAccessPath("customer", "/supplier")).toBe(false);
     expect(canAccessPath("customer", "/")).toBe(true);
-    expect(canAccessPath("customer", "/store-3d")).toBe(true);
+    expect(canAccessPath("customer", "/store-3d")).toBe(false);
   });
 
   it("routes each role to its proper portal namespace and default landing page", () => {
@@ -173,9 +162,7 @@ describe("RBAC path and role guards", () => {
 
     expect(portalHref("admin", "/dashboard")).toBe("/admin");
     expect(portalHref("admin", "/products")).toBe("/admin/products");
-    expect(portalHref("admin", "/digital-twin?dept=BEV")).toBe(
-      "/admin/digital-twin?dept=BEV",
-    );
+    expect(portalHref("admin", "/management")).toBe("/admin/management");
     expect(portalHref("admin", "/")).toBe("/");
 
     expect(portalHref("manager", "/dashboard")).toBe("/manager");
@@ -207,7 +194,6 @@ describe("RBAC path and role guards", () => {
     expect(adminCanonicalRedirect("/manager/stock")).toBe(null);
     expect(adminCanonicalRedirect("/market/products")).toBe(null);
     expect(adminCanonicalRedirect("/")).toBe(null);
-    expect(adminCanonicalRedirect("/store-3d")).toBe(null);
 
     expect(managerCanonicalRedirect("/dashboard")).toBe("/manager");
     expect(managerCanonicalRedirect("/stock")).toBe("/manager/stock");
@@ -290,13 +276,10 @@ describe("RBAC path and role guards", () => {
     expect(isStaffRole("customer")).toBe(false);
   });
 
-  it("enforces Digital Twin, Warehouse, Shelves, and Procurement RBAC for viewer", () => {
-    // Viewer can explore 3D store, warehouse & departments, but not POS/shelves/GRN/POs/users.
-    expect(canAccessPath("viewer", "/digital-twin")).toBe(true);
-    expect(canAccessPath("viewer", "/warehouse")).toBe(true);
-    expect(canAccessPath("viewer", "/departments")).toBe(true);
+  it("enforces viewer read-only RBAC (products yes; POS, GRN, POs, users no)", () => {
+    expect(canAccessPath("viewer", "/products")).toBe(true);
+    expect(canAccessPath("viewer", "/categories")).toBe(true);
     expect(canAccessPath("viewer", "/pos")).toBe(false);
-    expect(canAccessPath("viewer", "/shelves")).toBe(false);
     expect(canAccessPath("viewer", "/goods-received")).toBe(false);
     expect(canAccessPath("viewer", "/purchase-orders")).toBe(false);
     expect(canAccessPath("viewer", "/users")).toBe(false);
@@ -369,50 +352,5 @@ describe("admin-set user login passwords", () => {
     expect(isUsablePassword(hashed)).toBe(true);
     expect(verifyPassword(raw, hashed)).toBe(true);
     expect(verifyPassword("WrongPassword1!", hashed)).toBe(false);
-  });
-});
-
-describe("product shelf placement department, column & 4-row helpers", () => {
-  it("serializes department, shelf, column number, and 4-row breakdown", () => {
-    const placements = serializeShelfPositions([
-      {
-        id: "pos-1",
-        shelfId: "shelf-1",
-        positionCode: "COL-02",
-        slotIndex: 1,
-        quantity: 14,
-        maximumCapacity: 24,
-        reorderLevel: 6,
-        shelf: {
-          id: "shelf-1",
-          shelfCode: "BEV-A1",
-          shelfName: "Beverages Gondola 1",
-          department: {
-            id: "dept-1",
-            code: "BEV",
-            name: "Beverages",
-          },
-        },
-      },
-    ]);
-
-    expect(placements).toHaveLength(1);
-    expect(placements[0].departmentName).toBe("Beverages");
-    expect(placements[0].departmentCode).toBe("BEV");
-    expect(placements[0].shelfCode).toBe("BEV-A1");
-    expect(placements[0].columnNumber).toBe(2);
-    expect(placements[0].filledRows).toBe(3);
-    expect(placements[0].activeRowLabel).toBe("Rows 1–3");
-    expect(placements[0].rowPlan).toHaveLength(4);
-    expect(placements[0].rowPlan[0].quantity).toBe(6);
-    expect(placements[0].rowPlan[2].quantity).toBe(2);
-    expect(placements[0].rowPlan[3].quantity).toBe(0);
-  });
-
-  it("computes target shelf units per desired row count (1..4)", () => {
-    expect(unitsForTargetRows(1, 24)).toBe(6);
-    expect(unitsForTargetRows(2, 24)).toBe(12);
-    expect(unitsForTargetRows(4, 24)).toBe(24);
-    expect(unitsForTargetRows(3, 24, 10)).toBe(10);
   });
 });

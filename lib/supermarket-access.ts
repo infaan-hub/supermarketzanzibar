@@ -104,34 +104,6 @@ export function productScopeWhere(
   return { supermarketId: scope.supermarketId };
 }
 
-/** Product filter for global-showcase payloads (3D twin, realtime events). */
-export interface StoreDataScope {
-  supermarketId?: bigint;
-  supplierId?: bigint;
-}
-
-/**
- * Resolves the product-data scope for showcase payloads: platform roles are
- * unrestricted; store staff are locked to their supermarket (impossible id
- * -1 when unassigned); suppliers to products they supply.
- */
-export async function resolveStoreDataScope(
-  user: CurrentUser,
-): Promise<StoreDataScope | undefined> {
-  if (isPlatformRole(user.role)) return undefined;
-  if (normalizeRole(user.role) === "supplier") {
-    const supplier = await prisma.supplier.findFirst({
-      where: { userId: user.id },
-      select: { id: true },
-    });
-    return { supplierId: supplier?.id ?? -1n };
-  }
-  if (isStoreStaffRole(user.role)) {
-    return { supermarketId: ownSupermarketId(user) ?? -1n };
-  }
-  return undefined;
-}
-
 /**
  * True when the caller may manage (rename/delete) a category: platform
  * roles manage any; store staff only their own supermarket's categories

@@ -24,20 +24,16 @@ import {
   fetchGoodsReceipts,
   fetchProducts,
   fetchPurchaseOrders,
-  fetchWarehouse,
 } from "@/lib/api";
 import type {
   GoodsReceiptRecord,
   Product,
   PurchaseOrderRecord,
-  WarehouseLocationRecord,
 } from "@/types/api";
 
 interface ReceiveLine {
   productId: string;
   quantity: string;
-  batchNumber: string;
-  expiryDate: string;
 }
 
 function GoodsReceivedInner() {
@@ -49,30 +45,25 @@ function GoodsReceivedInner() {
   const [receipts, setReceipts] = React.useState<GoodsReceiptRecord[]>([]);
   const [orders, setOrders] = React.useState<PurchaseOrderRecord[]>([]);
   const [products, setProducts] = React.useState<Product[]>([]);
-  const [locations, setLocations] = React.useState<WarehouseLocationRecord[]>(
-    [],
-  );
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
   const [selectedPoId, setSelectedPoId] = React.useState(initialPoId);
-  const [warehouseLocationId, setWarehouseLocationId] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [lines, setLines] = React.useState<ReceiveLine[]>([
-    { productId: "", quantity: "12", batchNumber: "", expiryDate: "" },
+    { productId: "", quantity: "12" },
   ]);
 
   const load = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [grnRes, poRes, prodRes, whRes] = await Promise.all([
+      const [grnRes, poRes, prodRes] = await Promise.all([
         fetchGoodsReceipts(),
         fetchPurchaseOrders(),
         fetchProducts({ take: 200 }),
-        fetchWarehouse(),
       ]);
       setReceipts(grnRes.receipts);
       setOrders(
@@ -81,7 +72,6 @@ function GoodsReceivedInner() {
         ),
       );
       setProducts(prodRes.products);
-      setLocations(whRes.locations);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load goods receipts.",
@@ -105,8 +95,6 @@ function GoodsReceivedInner() {
       .map((i) => ({
         productId: i.productId,
         quantity: String(i.remainingQuantity),
-        batchNumber: "",
-        expiryDate: "",
       }));
     if (pendingLines.length > 0) {
       setLines(pendingLines);
@@ -120,8 +108,6 @@ function GoodsReceivedInner() {
       .map((l) => ({
         productId: l.productId,
         quantity: Number(l.quantity),
-        batchNumber: l.batchNumber.trim() || undefined,
-        expiryDate: l.expiryDate || undefined,
       }));
 
     if (validItems.length === 0) {
@@ -135,18 +121,15 @@ function GoodsReceivedInner() {
     try {
       const res = (await createGoodsReceipt({
         purchaseOrderId: selectedPoId || null,
-        warehouseLocationId: warehouseLocationId || null,
         notes: notes.trim() || undefined,
         items: validItems,
       })) as { receipt?: { receiptNumber: string; totalUnits: number } };
 
       setSelectedPoId("");
       setNotes("");
-      setLines([
-        { productId: "", quantity: "12", batchNumber: "", expiryDate: "" },
-      ]);
+      setLines([{ productId: "", quantity: "12" }]);
       setFeedback(
-        `Recorded ${res.receipt?.receiptNumber ?? "GRN"} (+${res.receipt?.totalUnits ?? 0} units) into warehouse & 3D Digital Twin.`,
+        `Recorded ${res.receipt?.receiptNumber ?? "GRN"} (+${res.receipt?.totalUnits ?? 0} units) into stock.`,
       );
       await load();
     } catch (err) {
@@ -162,18 +145,13 @@ function GoodsReceivedInner() {
     <div className="mx-auto w-full max-w-[1440px] space-y-6">
       <PageHeader
         title="Goods Received (GRN)"
-        description="Receive supplier shipments against purchase orders, assign warehouse rack locations, and log expiry batches."
+        description="Receive supplier shipments against purchase orders and update stock."
         actions={
-          <>
-            <Link href={href("/purchase-orders")}>
-              <Button size="sm" variant="secondary">
-                Purchase Orders
-              </Button>
-            </Link>
-            <Link href={href("/warehouse")}>
-              <Button size="sm">3D Warehouse</Button>
-            </Link>
-          </>
+          <Link href={href("/purchase-orders")}>
+            <Button size="sm" variant="secondary">
+              Purchase Orders
+            </Button>
+          </Link>
         }
       />
 
@@ -194,7 +172,7 @@ function GoodsReceivedInner() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted">
                   Purchase Order (Optional)
@@ -207,23 +185,6 @@ function GoodsReceivedInner() {
                   {orders.map((po) => (
                     <option key={po.id} value={po.id}>
                       {po.orderNumber} — {po.supplierName}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted">
-                  Destination Warehouse Rack
-                </label>
-                <Select
-                  value={warehouseLocationId}
-                  onChange={(e) => setWarehouseLocationId(e.target.value)}
-                >
-                  <option value="">Default Receiving Rack</option>
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.zoneCode} · {loc.rackCode}/{loc.levelCode}/
-                      {loc.positionCode}
                     </option>
                   ))}
                 </Select>
@@ -243,7 +204,7 @@ function GoodsReceivedInner() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-foreground">
-                  Received Items & Batches
+                  Received Items
                 </p>
                 <Button
                   type="button"
@@ -252,12 +213,7 @@ function GoodsReceivedInner() {
                   onClick={() =>
                     setLines((prev) => [
                       ...prev,
-                      {
-                        productId: "",
-                        quantity: "12",
-                        batchNumber: "",
-                        expiryDate: "",
-                      },
+                      { productId: "", quantity: "12" },
                     ])
                   }
                 >
@@ -268,7 +224,7 @@ function GoodsReceivedInner() {
               {lines.map((line, idx) => (
                 <div
                   key={idx}
-                  className="grid items-center gap-2 sm:grid-cols-[1.4fr_90px_140px_145px_auto]"
+                  className="grid items-center gap-2 sm:grid-cols-[1.4fr_90px_auto]"
                 >
                   <Select
                     value={line.productId}
@@ -301,29 +257,6 @@ function GoodsReceivedInner() {
                     }
                     placeholder="Qty"
                     required
-                  />
-                  <Input
-                    value={line.batchNumber}
-                    onChange={(e) =>
-                      setLines((prev) =>
-                        prev.map((l, i) =>
-                          i === idx ? { ...l, batchNumber: e.target.value } : l,
-                        ),
-                      )
-                    }
-                    placeholder="Batch #"
-                  />
-                  <Input
-                    type="date"
-                    value={line.expiryDate}
-                    onChange={(e) =>
-                      setLines((prev) =>
-                        prev.map((l, i) =>
-                          i === idx ? { ...l, expiryDate: e.target.value } : l,
-                        ),
-                      )
-                    }
-                    aria-label="Expiry date"
                   />
                   {lines.length > 1 && (
                     <Button
@@ -370,7 +303,6 @@ function GoodsReceivedInner() {
                   <TableHead>GRN #</TableHead>
                   <TableHead>Purchase Order</TableHead>
                   <TableHead>Supplier</TableHead>
-                  <TableHead>Warehouse Rack</TableHead>
                   <TableHead>Received By</TableHead>
                   <TableHead>Date</TableHead>
                 </TableRow>
@@ -389,9 +321,6 @@ function GoodsReceivedInner() {
                       )}
                     </TableCell>
                     <TableCell className="text-sm">{r.supplierName}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted">
-                      {r.warehouseLocation ?? "General Warehouse"}
-                    </TableCell>
                     <TableCell className="text-xs">{r.receivedBy}</TableCell>
                     <TableCell className="text-xs text-muted">
                       {new Date(r.receivedAt).toLocaleString()}

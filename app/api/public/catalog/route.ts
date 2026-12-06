@@ -9,14 +9,11 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { json, serverError } from "@/lib/http";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
-
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const categoryId = searchParams.get("categoryId")?.trim();

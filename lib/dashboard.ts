@@ -15,9 +15,7 @@ import {
 import { metricDelta } from "@/lib/dashboard-metrics";
 import { BUSINESS_TIME_ZONE } from "@/lib/timezone";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { isMissingTwinTables } from "@/services/digital-twin.service";
 import type {
-  DashboardDepartmentSummary,
   DashboardInventory,
   DashboardLowStockItem,
   DashboardOverview,
@@ -390,123 +388,6 @@ export async function getDashboardOverview(
     }),
   );
 
-  // Phase 11 operational rollups (expiring batches, pending POs, department stock).
-  let operations: DashboardOverview["operations"] = {
-    expiringSoonCount: 0,
-    expiredCount: 0,
-    pendingPurchaseOrdersCount: 0,
-    activeBatchesCount: 0,
-    totalPurchaseOrdersCount: 0,
-    warehouseUnitsTotal: 0,
-    departmentPerformance: [],
-  };
-
-  try {
-    const soon = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-    const [
-      expiringSoonCount,
-      expiredCount,
-      pendingPoCount,
-      totalPoCount,
-      activeBatchCount,
-      whSum,
-      deptRows,
-    ] = await Promise.all([
-      prisma.inventoryBatch.count({
-        where: {
-          quantity: { gt: 0 },
-          expiryDate: { gte: now, lte: soon },
-          ...(supermarketId ? { product: { supermarketId } } : {}),
-        },
-      }),
-      prisma.inventoryBatch.count({
-        where: {
-          quantity: { gt: 0 },
-          OR: [{ status: "expired" }, { expiryDate: { lt: now } }],
-          ...(supermarketId ? { product: { supermarketId } } : {}),
-        },
-      }),
-      prisma.purchaseOrder.count({
-        where: {
-          status: { in: ["draft", "ordered", "partially_received"] },
-          ...(supermarketId
-            ? { items: { some: { product: { supermarketId } } } }
-            : {}),
-        },
-      }),
-      prisma.purchaseOrder.count({
-        where: supermarketId
-          ? { items: { some: { product: { supermarketId } } } }
-          : undefined,
-      }),
-      prisma.inventoryBatch.count({
-        where: {
-          quantity: { gt: 0 },
-          ...(supermarketId ? { product: { supermarketId } } : {}),
-        },
-      }),
-      prisma.inventory.aggregate({
-        where: supermarketId ? { product: { supermarketId } } : undefined,
-        _sum: { quantityOnHand: true },
-      }),
-      prisma.department.findMany({
-        include: {
-          shelves: {
-            include: {
-              positions: {
-                select: {
-                  productId: true,
-                  quantity: true,
-                  reorderLevel: true,
-                  product: { select: { supermarketId: true } },
-                },
-              },
-            },
-          },
-        },
-        orderBy: { code: "asc" },
-      }),
-    ]);
-
-    const departmentPerformance: DashboardDepartmentSummary[] = deptRows.map(
-      (dept) => {
-        const positions = dept.shelves
-          .flatMap((s) => s.positions)
-          .filter(
-            (p) =>
-              !supermarketId || p.product?.supermarketId === supermarketId,
-          );
-        const assigned = positions.filter((p) => p.productId !== null);
-        return {
-          id: dept.id,
-          code: dept.code,
-          name: dept.name,
-          shelvesCount: dept.shelves.length,
-          productCount: assigned.length,
-          totalUnits: positions.reduce((sum, p) => sum + p.quantity, 0),
-          lowStockCount: assigned.filter(
-            (p) => p.quantity > 0 && p.quantity <= p.reorderLevel,
-          ).length,
-          outOfStockCount: assigned.filter((p) => p.quantity <= 0).length,
-        };
-      },
-    );
-
-    operations = {
-      expiringSoonCount,
-      expiredCount,
-      pendingPurchaseOrdersCount: pendingPoCount,
-      activeBatchesCount: activeBatchCount,
-      totalPurchaseOrdersCount: totalPoCount,
-      warehouseUnitsTotal: whSum._sum.quantityOnHand ?? 0,
-      departmentPerformance,
-    };
-  } catch (err) {
-    if (!isMissingTwinTables(err)) {
-      console.error("Dashboard operational rollups warning:", err);
-    }
-  }
-
   return {
     generatedAt: now.toISOString(),
     timeZone: BUSINESS_TIME_ZONE,
@@ -546,7 +427,6 @@ export async function getDashboardOverview(
     topSellers,
     stockMovements,
     supermarkets: supermarketBreakdown,
-    operations,
   };
 }
 

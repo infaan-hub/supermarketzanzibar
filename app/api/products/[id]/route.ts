@@ -20,21 +20,6 @@ import {
 import { isAdminRole } from "@/lib/auth/roles";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import { listProductBarcodes } from "@/services/barcode.service";
-import {
-  isValidProductAssetKey,
-  resolveEffectiveProductAsset,
-} from "@/lib/digital-twin/asset-manifest";
-import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
-import {
-  ShelfPlacementError,
-  applyProductShelfPlacement,
-  serializeShelfPositions,
-  upsertProductThreeDAsset,
-  type ApplyShelfPlacementInput,
-  type ShelfPositionWithHierarchy,
-} from "@/lib/product-placement";
-import { publishInventoryEvent } from "@/lib/realtime/event-bus";
-import { isMissingTwinTables } from "@/services/digital-twin.service";
 
 const MAX_MONEY = new Prisma.Decimal("99999999.99");
 
@@ -60,29 +45,15 @@ export async function GET(
   if (!productId) return badRequest("Invalid product ID.");
 
   try {
-    await ensureDigitalTwinSchema().catch(() => undefined);
-    const [product, barcodes, movements, shelfPositions] = await Promise.all([
-      prisma.product
-        .findUnique({
-          where: { id: productId },
-          include: {
-            category: true,
-            supplier: true,
-            supermarket: { select: { id: true, name: true } },
-            modelAsset: { select: { assetKey: true, version: true } },
-          },
-        })
-        .catch((err) => {
-          if (!isMissingTwinTables(err)) throw err;
-          return prisma.product.findUnique({
-            where: { id: productId },
-            include: {
-              category: true,
-              supplier: true,
-              supermarket: { select: { id: true, name: true } },
-            },
-          });
-        }),
+    const [product, barcodes, movements] = await Promise.all([
+      prisma.product.findUnique({
+        where: { id: productId },
+        include: {
+          category: true,
+          supplier: true,
+          supermarket: { select: { id: true, name: true } },
+        },
+      }),
       listProductBarcodes(productId),
       prisma.stockMovement.findMany({
         where: { productId },
@@ -90,24 +61,6 @@ export async function GET(
         orderBy: { date: "desc" },
         take: 25,
       }),
-      prisma.shelfPosition
-        .findMany({
-          where: { productId },
-          include: {
-            shelf: {
-              include: {
-                department: {
-                  select: { id: true, code: true, name: true },
-                },
-              },
-            },
-          },
-          orderBy: { slotIndex: "asc" },
-        })
-        .catch((err): ShelfPositionWithHierarchy[] => {
-          if (isMissingTwinTables(err)) return [];
-          throw err;
-        }),
     ]);
 
     if (!product) {
@@ -118,17 +71,6 @@ export async function GET(
     if (!canAccessProduct(guard.user, product.supermarketId)) {
       return forbidden("This product belongs to another supermarket.");
     }
-
-    const storedModelAsset =
-      "modelAsset" in product
-        ? (product.modelAsset as { assetKey: string; version: string } | null)
-        : null;
-    const effectiveAsset = resolveEffectiveProductAsset({
-      name: product.name,
-      categoryName: product.category?.name ?? null,
-      storedAssetKey: storedModelAsset?.assetKey ?? null,
-      storedAssetVersion: storedModelAsset?.version ?? null,
-    });
 
     return json({
       id: product.id.toString(),
@@ -159,9 +101,6 @@ export async function GET(
           }
         : null,
       image_available: Boolean(product.imageData),
-      assetKey: effectiveAsset.entry.key,
-      assetAutoDetected: !effectiveAsset.isExplicit,
-      shelfPlacements: serializeShelfPositions(shelfPositions),
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
       barcodes: barcodes.map((b) => ({
@@ -349,144 +288,17 @@ export async function PATCH(
     data.supermarket = { connect: { id: ownerId } };
   }
 
-  const hasAssetKeyField = body.assetKey !== undefined;
-  let explicitAssetKey: string | null = null;
-  if (hasAssetKeyField) {
-    const rawKey =
-      typeof body.assetKey === "string" ? body.assetKey.trim() : "";
-    if (rawKey && !isValidProductAssetKey(rawKey)) {
-      return validationError({
-        assetKey: ["Selected 3D product shape is not valid."],
-      });
-    }
-    explicitAssetKey = rawKey || null;
-  }
-
-  const shelfPlacementInput: ApplyShelfPlacementInput | null =
-    body.shelfPlacement && typeof body.shelfPlacement === "object"
-      ? (body.shelfPlacement as ApplyShelfPlacementInput)
-      : null;
-
   try {
-    if (shelfPlacementInput || hasAssetKeyField) {
-      await ensureDigitalTwinSchema().catch(() => undefined);
-    }
-
-    const { updated, placementResult } = await prisma.$transaction(
-      async (tx) => {
-        let upsertedAssetId: string | null = null;
-        if (hasAssetKeyField) {
-          if (explicitAssetKey) {
-            const upserted = await upsertProductThreeDAsset(
-              tx,
-              explicitAssetKey,
-            );
-            upsertedAssetId = upserted?.id ?? null;
-            if (upsertedAssetId) {
-              data.modelAsset = { connect: { id: upsertedAssetId } };
-            }
-          } else {
-            data.modelAsset = { disconnect: true };
-          }
-        }
-
-        const nextProduct = await tx.product.update({
-          where: { id: productId },
-          data,
-          include: {
-            category: true,
-            supplier: true,
-            modelAsset: { select: { assetKey: true, version: true } },
-          },
-        });
-
-        const nextEffective = resolveEffectiveProductAsset({
-          name: nextProduct.name,
-          categoryName: nextProduct.category?.name ?? null,
-          storedAssetKey: nextProduct.modelAsset?.assetKey ?? null,
-          storedAssetVersion: nextProduct.modelAsset?.version ?? null,
-        });
-
-        // Keep existing ThreeDObjectMapping records synced with the product's 3D shape.
-        if (hasAssetKeyField) {
-          const mappingAsset =
-            upsertedAssetId !== null
-              ? { id: upsertedAssetId }
-              : await upsertProductThreeDAsset(tx, nextEffective.entry.key);
-          await tx.threeDObjectMapping.updateMany({
-            where: {
-              linkedEntityType: "PRODUCT",
-              linkedEntityId: nextProduct.id.toString(),
-            },
-            data: { assetId: mappingAsset?.id ?? null },
-          });
-        }
-
-        let result: Awaited<ReturnType<typeof applyProductShelfPlacement>> = {
-          changed: false,
-        };
-        if (shelfPlacementInput) {
-          result = await applyProductShelfPlacement(tx, {
-            productId: nextProduct.id,
-            productName: nextProduct.name,
-            categoryName: nextProduct.category?.name ?? null,
-            productQuantity: nextProduct.quantity,
-            assetKey: nextEffective.entry.key,
-            placement: shelfPlacementInput,
-          });
-        }
-
-        return { updated: nextProduct, placementResult: result };
-      },
-    );
-
-    if (placementResult.changed || hasAssetKeyField) {
-      publishInventoryEvent({
-        type: "shelf_updated",
-        shelfId: placementResult.shelfId,
-        shelfCode: placementResult.shelfCode,
-        positionId: placementResult.positionId,
-        productId: updated.id.toString(),
-        quantity: placementResult.quantity,
-        updates: placementResult.positionId
-          ? [
-              {
-                productId: updated.id.toString(),
-                shelfCode: placementResult.shelfCode,
-                positionId: placementResult.positionId,
-                quantity: placementResult.quantity ?? 0,
-              },
-            ]
-          : undefined,
-        summary: placementResult.changed
-          ? `Updated shelf placement for ${updated.name}`
-          : `Updated 3D product shape for ${updated.name}`,
-      });
-    }
-
-    const shelfPositions = await prisma.shelfPosition
-      .findMany({
-        where: { productId },
+    const updated = await prisma.$transaction(async (tx) =>
+      tx.product.update({
+        where: { id: productId },
+        data,
         include: {
-          shelf: {
-            include: {
-              department: { select: { id: true, code: true, name: true } },
-            },
-          },
+          category: true,
+          supplier: true,
         },
-        orderBy: { slotIndex: "asc" },
-      })
-      .catch((err): ShelfPositionWithHierarchy[] => {
-        if (isMissingTwinTables(err)) return [];
-        throw err;
-      });
-
-    const updatedEffective = resolveEffectiveProductAsset({
-      name: updated.name,
-      categoryName: updated.category?.name ?? null,
-      storedAssetKey: updated.modelAsset?.assetKey ?? null,
-      storedAssetVersion: updated.modelAsset?.version ?? null,
-    });
+      }),
+    );
 
     return json({
       id: updated.id.toString(),
@@ -511,16 +323,10 @@ export async function PATCH(
         ? updated.supermarketId.toString()
         : null,
       image_available: Boolean(updated.imageData),
-      assetKey: updatedEffective.entry.key,
-      assetAutoDetected: !updatedEffective.isExplicit,
-      shelfPlacements: serializeShelfPositions(shelfPositions),
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,
     });
   } catch (error) {
-    if (error instanceof ShelfPlacementError) {
-      return json({ detail: error.message }, { status: error.status });
-    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"
@@ -555,18 +361,9 @@ export async function DELETE(
       return forbidden("This product belongs to another supermarket.");
     }
 
-    const deletedProduct = await prisma.product.update({
+    await prisma.product.update({
       where: { id: productId },
       data: { isActive: false },
-      select: { id: true, name: true, barcode: true, price: true },
-    });
-
-    publishInventoryEvent({
-      type: "product_deleted",
-      productId: deletedProduct.id.toString(),
-      quantity: 0,
-      delta: 0,
-      summary: `Product ${deletedProduct.name} deleted`,
     });
 
     return json({ detail: "Product deleted." });

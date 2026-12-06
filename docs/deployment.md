@@ -1,6 +1,5 @@
 # Deployment, Migration & Recovery Guide
 
-This guide covers safe, non-destructive deployment of **Supermarket Zanzibar — 3D Digital Twin & Inventory Management System** to production (Vercel / Node.js + PostgreSQL / Neon).
 
 ## 1. Non-Destructive Database Migration
 
@@ -23,7 +22,6 @@ pg_dump "$DATABASE_URL" --format=custom --file="backup_$(date +%Y%m%d_%H%M%S).du
 
 ### Step 2: Apply Pending Additive Migrations
 
-Deploy builds (`npm run build`) automatically run `scripts/ensure_additive_schema.mjs` whenever a live `DATABASE_URL` is configured, and clicking **Initialize 3D Store & Sync Inventory** (`POST /api/digital-twin`) also idempotently bootstraps any missing additive tables/columns (`lib/digital-twin/ensure-schema.ts`).
 
 You can also run the non-destructive applier manually at any time (works even on legacy Django-origin Neon databases without a baselined `_prisma_migrations` table):
 
@@ -51,20 +49,6 @@ Ensure the following variables are configured in your hosting environment (never
 | `JWT_SECRET` | Yes | Strong random secret (≥ 32 chars) for access & refresh JWT signing. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional | Enables digital email receipts on POS checkout. |
 
-## 3. 3D GLB Asset Verification & Regeneration
-
-All 31 `.glb` assets live under `public/models/` and are served statically by Next.js with zero external CDN dependencies.
-
-- To regenerate the procedural glTF 2.0 baseline assets:
-  ```bash
-  node scripts/generate_glb_assets.mjs
-  ```
-- To upgrade any asset with artist-crafted Blender models, open `scripts/blender/build_supermarket_assets.py` in Blender 4.x, refine geometry/materials, and export to the exact paths listed in `lib/digital-twin/asset-manifest.ts` (preserving required node names such as `Frame`, `Top_Shelf`, `Bottom_Shelf`, `Shelf_Labels`, `Product_Position_01..06`, and `Level_01..03`).
-- Validate every asset with:
-  ```bash
-  npm test -- tests/glb-assets.test.ts
-  ```
-
 ## 4. Production Build & Startup
 
 ```bash
@@ -82,11 +66,8 @@ Verify database connectivity, timezone, and SMTP status as an authenticated admi
 GET /api/settings
 ```
 
-### First-Time 3D Digital Twin Initialization
 
 1. Sign in as an `admin` or `manager`.
-2. Navigate to `/digital-twin`.
-3. Click **Initialize 3D Store & Sync Inventory** (`POST /api/digital-twin`). This idempotently populates the flagship `Store`, 10 `Department` records, 18 `Shelf` fixtures, `ShelfPosition` slots, `WarehouseLocation` racks (`Zone_A`–`Zone_D`), `ThreeDAsset` registry, and maps all active `Product` records using their exact on-hand PostgreSQL quantities.
 
 ## 5. Rollback & Recovery
 

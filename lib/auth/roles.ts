@@ -2,15 +2,15 @@
 // API routes, AuthProvider, Sidebar, Header, and pages.
 //
 // Portal layout:
-// - Guest (no login): `/` (Public Storefront), `/store-3d` (Read-only 3D Store),
+// - Guest (no login): `/` (Public Storefront),
 //   `/login`, `/register`, `/unauthorized`.
 // - Admin (`admin`): ALL management pages live under `/admin/*`, including user
 //   registration for `manager`, `marketmaster`, and other roles.
 // - Manager (`manager`): ALL manager pages live under `/manager/*` — inventory,
-//   stock, products, receiving goods, supplier orders, shelves, warehouse, POS, reports.
+//   stock, products, receiving goods, supplier orders, POS, reports.
 // - MarketMaster (`marketmaster`): ALL MarketMaster pages live under `/market/*` —
 //   POS (checkout, sales, payments, customers) and all products (catalogue, categories, barcodes).
-// - Viewer (`viewer`): read-only exploration of overview, 3D store & warehouse.
+// - Viewer (`viewer`): read-only exploration of overview and products.
 // - Supplier (`supplier`): dedicated self-service portal under `/supplier/*`.
 
 export const ALL_ROLES = [
@@ -70,12 +70,6 @@ export const DASHBOARD_ROLES: readonly string[] = [
   "viewer",
   "customer",
 ];
-export const WAREHOUSE_VIEW_ROLES: readonly string[] = [
-  "admin",
-  "manager",
-  "supplier",
-  "viewer",
-];
 export const SUPPLIER_PORTAL_ROLES: readonly string[] = [
   "supplier",
   "admin",
@@ -85,8 +79,6 @@ export const SUPPLIER_PORTAL_ROLES: readonly string[] = [
 /** Paths accessible without signing in. */
 export const PUBLIC_PATHS = [
   "/",
-  "/3d-store",
-  "/store-3d",
   "/login",
   "/register",
   "/unauthorized",
@@ -151,13 +143,7 @@ export function isPublicPath(pathname: string): boolean {
 
 /** True for consumer storefront pages that render their own guest navigation bar. */
 export function isStorefrontPath(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/3d-store" ||
-    pathname.startsWith("/3d-store/") ||
-    pathname === "/store-3d" ||
-    pathname.startsWith("/store-3d/")
-  );
+  return pathname === "/";
 }
 
 /** True for auth/status utility pages that render without app shell chrome. */
@@ -198,10 +184,6 @@ export function portalHref(
   if (!path.startsWith("/")) return path;
   if (
     path === "/" ||
-    path === "/3d-store" ||
-    path.startsWith("/3d-store?") ||
-    path === "/store-3d" ||
-    path.startsWith("/store-3d?") ||
     path.startsWith("/login") ||
     path.startsWith("/register") ||
     path.startsWith("/unauthorized") ||
@@ -248,18 +230,13 @@ export function portalHref(
 
 /**
  * If an administrator visits a legacy non-`/admin/*` management route (like
- * `/dashboard`, `/pos`, `/users`, `/settings`, `/digital-twin`), return its
+ * `/dashboard`, `/pos`, `/users`, `/settings`), return its
  * canonical `/admin/...` path so all Admin pages consistently start with `/admin/`.
- * Returns `null` when no redirect is needed (e.g. public storefront `/` or `/store-3d`,
  * `/supplier*`, `/manager*`, `/market*`, or already under `/admin`).
  */
 export function adminCanonicalRedirect(pathname: string): string | null {
   if (
     pathname === "/" ||
-    pathname === "/3d-store" ||
-    pathname.startsWith("/3d-store/") ||
-    pathname === "/store-3d" ||
-    pathname.startsWith("/store-3d/") ||
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
     pathname === "/manager" ||
@@ -295,10 +272,6 @@ export function adminCanonicalRedirect(pathname: string): string | null {
 export function managerCanonicalRedirect(pathname: string): string | null {
   if (
     pathname === "/" ||
-    pathname === "/3d-store" ||
-    pathname.startsWith("/3d-store/") ||
-    pathname === "/store-3d" ||
-    pathname.startsWith("/store-3d/") ||
     pathname === "/manager" ||
     pathname.startsWith("/manager/") ||
     pathname === "/admin" ||
@@ -330,10 +303,6 @@ export function managerCanonicalRedirect(pathname: string): string | null {
 export function marketCanonicalRedirect(pathname: string): string | null {
   if (
     pathname === "/" ||
-    pathname === "/3d-store" ||
-    pathname.startsWith("/3d-store/") ||
-    pathname === "/store-3d" ||
-    pathname.startsWith("/store-3d/") ||
     pathname === "/market" ||
     pathname.startsWith("/market/") ||
     pathname === "/manager" ||
@@ -424,16 +393,10 @@ export function requiredRolesForPath(
   if (
     pathname === "/goods-received" ||
     pathname.startsWith("/goods-received/") ||
-    pathname === "/shelves" ||
-    pathname.startsWith("/shelves/") ||
     pathname === "/stock" ||
     pathname.startsWith("/stock/")
   ) {
     return INVENTORY_ROLES;
-  }
-
-  if (pathname === "/warehouse" || pathname.startsWith("/warehouse/")) {
-    return WAREHOUSE_VIEW_ROLES;
   }
 
   if (
@@ -475,10 +438,6 @@ export function requiredRolesForPath(
   }
 
   if (
-    pathname === "/digital-twin" ||
-    pathname.startsWith("/digital-twin/") ||
-    pathname === "/departments" ||
-    pathname.startsWith("/departments/") ||
     pathname === "/products" ||
     pathname.startsWith("/products/") ||
     pathname === "/categories" ||
@@ -534,7 +493,7 @@ export function roleDescription(role: string | null | undefined): string {
     case "marketmaster":
       return "Manages Point of Sale (POS), sales, payments, customers, and all products, categories, and barcodes.";
     case "viewer":
-      return "Read-only access to overview, 3D store, warehouse, products, and departments.";
+      return "Read-only access to overview and products.";
     case "supplier":
       return "Self-service supplier portal for assigned products, purchase orders, and deliveries.";
     case "customer":
