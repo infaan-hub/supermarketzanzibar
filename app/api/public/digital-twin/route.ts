@@ -146,7 +146,9 @@ async function loadPublicProductMetaMap(
 async function buildLiveReadOnlyRetailProjection(): Promise<DigitalTwinSnapshot> {
   const now = new Date();
   const products = await prisma.product.findMany({
-    where: { isActive: true },
+    // Only supermarket-owned products are part of the public marketplace;
+    // legacy unassigned products stay out until an admin assigns them.
+    where: { isActive: true, supermarketId: { not: null } },
     select: {
       id: true,
       name: true,

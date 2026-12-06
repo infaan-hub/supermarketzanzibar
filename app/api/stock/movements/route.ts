@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import {
   badRequest,
   conflict,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -13,6 +14,12 @@ import {
 } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { requireInventory, requireStaff } from "@/lib/auth/request";
+import {
+  canAccessProduct,
+  isStoreStaffRole,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { resolveBarcode } from "@/services/barcode.service";
 import { recordAuditLog } from "@/lib/audit";
@@ -50,17 +57,27 @@ export async function GET(request: NextRequest) {
     if (productId && /^\d+$/.test(productId)) {
       where.productId = BigInt(productId);
     }
-    // Scope the ledger to movements performed by staff of one supermarket.
-    if (supermarketId && /^\d+$/.test(supermarketId)) {
-      where.performedBy = { supermarketId: BigInt(supermarketId) };
+    // Scope the ledger by the product's owning supermarket. Store staff
+    // are forced to their own store server-side regardless of the request.
+    const requestedSupermarketId =
+      supermarketId && /^\d+$/.test(supermarketId)
+        ? BigInt(supermarketId)
+        : undefined;
+    const scope = resolveStoreScope(guard.user, requestedSupermarketId);
+    const productWhere: Prisma.ProductWhereInput = {};
+    if (scope.type === "store") {
+      productWhere.supermarketId = scope.supermarketId;
+    } else if (scope.type === "none") {
+      where.id = { in: [] };
     }
     if (search) {
-      where.product = {
-        OR: [
-          { name: { contains: search, mode: "insensitive" } },
-          { barcode: { contains: search, mode: "insensitive" } },
-        ],
-      };
+      productWhere.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { barcode: { contains: search, mode: "insensitive" } },
+      ];
+    }
+    if (Object.keys(productWhere).length > 0) {
+      where.product = productWhere;
     }
     if (start || end) {
       where.date = {};
@@ -210,6 +227,30 @@ export async function POST(request: NextRequest) {
     }
 
     const productId = BigInt(resolved.product.id);
+
+    // Isolation: store staff may only move their own supermarket's stock;
+    // suppliers may only move stock of products they supply.
+    const ownedProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true, supplierId: true },
+    });
+    if (!ownedProduct) {
+      return notFound(`No product matches barcode "${barcode}".`);
+    }
+    if (isStoreStaffRole(guard.user.role)) {
+      if (!canAccessProduct(guard.user, ownedProduct.supermarketId)) {
+        return forbidden("This product belongs to another supermarket.");
+      }
+    } else if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (!supplier || ownedProduct.supplierId !== supplier.id) {
+        return forbidden("This product is not supplied by you.");
+      }
+    }
+
     const multiplier = resolved.packaging.quantityMultiplier;
     const units = packages * multiplier;
 

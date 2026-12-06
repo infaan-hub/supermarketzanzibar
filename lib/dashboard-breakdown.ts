@@ -2,10 +2,9 @@
 //
 // The all-supermarkets admin dashboard shows one section per registered
 // supermarket. Sales are attributed through the cashier's `User.supermarketId`
-// (the same rule as the scoped dashboard), while inventory mirrors the scoped
-// product list: products assigned to the supermarket plus the shared catalogue.
-// Shared products therefore appear under every supermarket, which is why the
-// inventory panel carries an explicit note.
+// (the same rule as the scoped dashboard); inventory, top sellers, and stock
+// movements are attributed through the product's owning supermarket. Every
+// product belongs to exactly one supermarket — there is no shared catalogue.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -89,19 +88,6 @@ function inventoryFromRow(
     lowStockCount: row.low_stock,
     outOfStockCount: row.out_of_stock,
     stockValue: toNumber(row.stock_value),
-  };
-}
-
-function addInventory(
-  left: DashboardInventory,
-  right: DashboardInventory,
-): DashboardInventory {
-  return {
-    activeProducts: left.activeProducts + right.activeProducts,
-    totalUnits: left.totalUnits + right.totalUnits,
-    lowStockCount: left.lowStockCount + right.lowStockCount,
-    outOfStockCount: left.outOfStockCount + right.outOfStockCount,
-    stockValue: left.stockValue + right.stockValue,
   };
 }
 
@@ -228,28 +214,23 @@ export async function getDashboardSupermarketBreakdown(
       FROM (
         SELECT
           sm.id AS id,
-          u.supermarket_id AS supermarket_id,
+          pr.supermarket_id AS supermarket_id,
           pr.name AS product_name,
           sm.movement_type AS movement_type,
           sm.quantity AS quantity,
           sm.date AS date,
           ROW_NUMBER() OVER (
-            PARTITION BY u.supermarket_id
+            PARTITION BY pr.supermarket_id
             ORDER BY sm.date DESC, sm.id DESC
           ) AS rank_position
         FROM supermarketzanzibar_stockmovement sm
-        JOIN supermarketzanzibar_customuser u ON u.id = sm.performed_by_id
         JOIN supermarketzanzibar_product pr ON pr.id = sm.product_id
-        WHERE u.supermarket_id IS NOT NULL
+        WHERE pr.supermarket_id IS NOT NULL
       ) ranked
       WHERE rank_position <= ${STOCK_MOVEMENT_LIMIT}
       ORDER BY supermarket_id, date DESC, id DESC
     `,
   ]);
-
-  const sharedInventory = inventoryFromRow(
-    inventoryRows.find((row) => row.supermarket_id === null),
-  );
 
   const trendByStore = new Map<
     string,
@@ -373,10 +354,7 @@ export async function getDashboardSupermarketBreakdown(
         granularity: period.granularity,
         points,
       },
-      inventory: addInventory(
-        inventoryByStore.get(storeId) ?? EMPTY_INVENTORY,
-        sharedInventory,
-      ),
+      inventory: inventoryByStore.get(storeId) ?? { ...EMPTY_INVENTORY },
       topSellers,
       stockMovements,
     };

@@ -8,12 +8,18 @@ import {
   badRequest,
   conflict,
   created,
+  forbidden,
   json,
   notFound,
   serverError,
   serviceUnavailable,
   validationError,
 } from "@/lib/http";
+import { prisma } from "@/lib/db";
+import {
+  canAccessProduct,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import {
   BarcodeError,
@@ -32,11 +38,18 @@ export async function GET(request: NextRequest) {
 
   try {
     if (!productIdParam) {
-      const supermarketId =
+      const requestedSupermarketId =
         supermarketParam && /^\d+$/.test(supermarketParam)
           ? BigInt(supermarketParam)
           : undefined;
-      const barcodes = await listAllBarcodes(supermarketId);
+      // Isolation: store staff are forced to their own supermarket.
+      const scope = resolveStoreScope(guard.user, requestedSupermarketId);
+      if (scope.type === "none") {
+        return json({ barcodes: [] });
+      }
+      const barcodes = await listAllBarcodes(
+        scope.type === "store" ? scope.supermarketId : undefined,
+      );
       return json({ barcodes });
     }
 
@@ -45,6 +58,14 @@ export async function GET(request: NextRequest) {
       productId = BigInt(productIdParam);
     } catch {
       return badRequest("productId must be a numeric product id.");
+    }
+
+    const ownedProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true },
+    });
+    if (ownedProduct && !canAccessProduct(guard.user, ownedProduct.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
     }
 
     const barcodes = await listProductBarcodes(productId);
@@ -146,6 +167,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const ownedProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true },
+    });
+    if (ownedProduct && !canAccessProduct(guard.user, ownedProduct.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
+
     const barcodeRecord = await createProductBarcode({
       productId,
       barcode,

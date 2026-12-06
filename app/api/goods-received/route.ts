@@ -5,11 +5,19 @@
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireInventory } from "@/lib/auth/request";
 import {
+  canAccessProduct,
+  isStoreStaffRole,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
+import {
   badRequest,
   created,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -48,7 +56,37 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
+    // Isolation: staff see receipts for their own supermarket's products
+    // (or received by their store's staff); suppliers only their own.
+    const scope = resolveStoreScope(guard.user);
+    let receiptWhere: Prisma.GoodsReceiptWhereInput = {};
+    if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      receiptWhere = supplier
+        ? { supplierId: supplier.id }
+        : { id: { in: [] } };
+    } else if (scope.type === "store") {
+      receiptWhere = {
+        OR: [
+          {
+            purchaseOrder: {
+              items: {
+                some: { product: { supermarketId: scope.supermarketId } },
+              },
+            },
+          },
+          { receivedBy: { supermarketId: scope.supermarketId } },
+        ],
+      };
+    } else if (scope.type === "none") {
+      receiptWhere = { id: { in: [] } };
+    }
+
     const receipts = await prisma.goodsReceipt.findMany({
+      where: receiptWhere,
       include: {
         purchaseOrder: {
           select: {
@@ -155,6 +193,42 @@ export async function POST(request: NextRequest) {
       if (!po) return notFound("Purchase order not found.");
       if (po.status === "cancelled") {
         return badRequest("Cannot receive goods against a cancelled purchase order.");
+      }
+    }
+
+    // Isolation: received products must belong to the caller's supermarket
+    // (suppliers: only products they supply).
+    const receivedIds = Array.from(
+      new Set(parsed.data.items.map((i) => BigInt(i.productId))),
+    );
+    const receivedProducts = await prisma.product.findMany({
+      where: { id: { in: receivedIds } },
+      select: { id: true, name: true, supermarketId: true, supplierId: true },
+    });
+    const receivedById = new Map(
+      receivedProducts.map((p) => [p.id.toString(), p]),
+    );
+    if (isStoreStaffRole(guard.user.role)) {
+      for (const item of parsed.data.items) {
+        const prod = receivedById.get(item.productId);
+        if (!prod) return notFound(`Product ${item.productId} not found.`);
+        if (!canAccessProduct(guard.user, prod.supermarketId)) {
+          return forbidden(
+            `"${prod.name}" belongs to another supermarket and cannot be received here.`,
+          );
+        }
+      }
+    } else if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      for (const item of parsed.data.items) {
+        const prod = receivedById.get(item.productId);
+        if (!prod) return notFound(`Product ${item.productId} not found.`);
+        if (!supplier || prod.supplierId !== supplier.id) {
+          return forbidden(`"${prod.name}" is not supplied by you.`);
+        }
       }
     }
 

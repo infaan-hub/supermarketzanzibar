@@ -4,11 +4,19 @@
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireExplorer, requireInventory } from "@/lib/auth/request";
 import {
+  canAccessProduct,
+  isStoreStaffRole,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
+import {
   badRequest,
   created,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -48,6 +56,25 @@ export async function GET(request: NextRequest) {
   const rack = searchParams.get("rack")?.trim();
 
   try {
+    // Isolation: rack locations are shared physical space, but inventory
+    // records are filtered to the caller's own supermarket (suppliers:
+    // products they supply) so store stock figures never mix.
+    const scope = resolveStoreScope(guard.user);
+    let recordWhere: Prisma.InventoryWhereInput | undefined;
+    if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      recordWhere = supplier
+        ? { product: { supplierId: supplier.id } }
+        : { id: { in: [] } };
+    } else if (scope.type === "store") {
+      recordWhere = { product: { supermarketId: scope.supermarketId } };
+    } else if (scope.type === "none") {
+      recordWhere = { id: { in: [] } };
+    }
+
     const locations = await prisma.warehouseLocation.findMany({
       where: {
         ...(zone ? { zoneCode: zone } : {}),
@@ -55,6 +82,7 @@ export async function GET(request: NextRequest) {
       },
       include: {
         inventoryRecords: {
+          where: recordWhere,
           include: {
             product: {
               select: {
@@ -185,6 +213,20 @@ export async function POST(request: NextRequest) {
 
     if (!product) return notFound("Product not found.");
     if (!location) return notFound("Warehouse location not found.");
+
+    if (isStoreStaffRole(guard.user.role)) {
+      if (!canAccessProduct(guard.user, product.supermarketId)) {
+        return forbidden("This product belongs to another supermarket.");
+      }
+    } else if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (!supplier || product.supplierId !== supplier.id) {
+        return forbidden("This product is not supplied by you.");
+      }
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const updatedProduct = await tx.product.update({

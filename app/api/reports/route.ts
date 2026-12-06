@@ -9,6 +9,11 @@ import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
 import { requireManager } from "@/lib/auth/request";
 import { roleDescription, roleLabel } from "@/lib/auth/roles";
+import {
+  productScopeWhere,
+  resolveStoreScope,
+  saleScopeWhere,
+} from "@/lib/supermarket-access";
 import { buildDashboardPeriod, isDashboardRange } from "@/lib/dashboard-range";
 import { BUSINESS_TIME_ZONE } from "@/lib/timezone";
 import type { RoleActivityReport, RoleMemberReportRow } from "@/types/api";
@@ -39,6 +44,14 @@ export async function GET(request: NextRequest) {
     const now = new Date();
     const period = buildDashboardPeriod(rawRange, now);
 
+    // Isolation: a store manager's report covers only their own
+    // supermarket (sales, products, movements, staff). Admins stay global.
+    const scope = resolveStoreScope(guard.user);
+    const storeId = scope.type === "store" ? scope.supermarketId : null;
+    const saleScope = saleScopeWhere(guard.user);
+    const hasSaleScope = Object.keys(saleScope).length > 0;
+    const productScope = productScopeWhere(guard.user);
+
     const [
       confirmedSales,
       cancelledCount,
@@ -50,7 +63,14 @@ export async function GET(request: NextRequest) {
       periodAuditLogs,
     ] = await Promise.all([
       prisma.sale.findMany({
-        where: confirmedSaleWhere(period.start, period.end),
+        where: hasSaleScope
+          ? {
+              AND: [
+                confirmedSaleWhere(period.start, period.end),
+                saleScope,
+              ],
+            }
+          : confirmedSaleWhere(period.start, period.end),
         include: {
           payment: true,
           items: {
@@ -71,10 +91,11 @@ export async function GET(request: NextRequest) {
         where: {
           createdAt: { gte: period.start, lt: period.end },
           status: "cancelled",
+          ...(hasSaleScope ? { AND: [saleScope] } : {}),
         },
       }),
       prisma.product.findMany({
-        where: { isActive: true, quantity: { gt: 0 } },
+        where: { isActive: true, quantity: { gt: 0 }, ...productScope },
         select: {
           id: true,
           name: true,
@@ -87,6 +108,11 @@ export async function GET(request: NextRequest) {
         orderBy: { quantity: "desc" },
       }),
       prisma.user.findMany({
+        where: storeId
+          ? { supermarketId: storeId }
+          : scope.type === "none"
+            ? { id: { in: [] } }
+            : undefined,
         select: {
           id: true,
           username: true,
@@ -101,13 +127,23 @@ export async function GET(request: NextRequest) {
       }),
       prisma.stockMovement
         .findMany({
-          where: { date: { gte: period.start, lt: period.end } },
+          where: {
+            date: { gte: period.start, lt: period.end },
+            ...(storeId ? { product: { supermarketId: storeId } } : {}),
+            ...(scope.type === "none" ? { id: { in: [] } } : {}),
+          },
           select: { performedById: true, quantity: true },
         })
         .catch(() => [] as Array<{ performedById: bigint | null; quantity: number }>),
       prisma.purchaseOrder
         .findMany({
-          where: { createdAt: { gte: period.start, lt: period.end } },
+          where: {
+            createdAt: { gte: period.start, lt: period.end },
+            ...(storeId
+              ? { items: { some: { product: { supermarketId: storeId } } } }
+              : {}),
+            ...(scope.type === "none" ? { id: { in: [] } } : {}),
+          },
           select: {
             createdById: true,
             supplier: { select: { userId: true } },
@@ -122,7 +158,24 @@ export async function GET(request: NextRequest) {
         ),
       prisma.goodsReceipt
         .findMany({
-          where: { receivedAt: { gte: period.start, lt: period.end } },
+          where: {
+            receivedAt: { gte: period.start, lt: period.end },
+            ...(storeId
+              ? {
+                  OR: [
+                    {
+                      purchaseOrder: {
+                        items: {
+                          some: { product: { supermarketId: storeId } },
+                        },
+                      },
+                    },
+                    { receivedBy: { supermarketId: storeId } },
+                  ],
+                }
+              : {}),
+            ...(scope.type === "none" ? { id: { in: [] } } : {}),
+          },
           select: {
             receivedById: true,
             supplier: { select: { userId: true } },
@@ -137,7 +190,13 @@ export async function GET(request: NextRequest) {
         ),
       prisma.auditLog
         .findMany({
-          where: { createdAt: { gte: period.start, lt: period.end } },
+          where: {
+            createdAt: { gte: period.start, lt: period.end },
+            ...(storeId
+              ? { actor: { is: { supermarketId: storeId } } }
+              : {}),
+            ...(scope.type === "none" ? { id: { in: [] } } : {}),
+          },
           select: {
             actorId: true,
             action: true,

@@ -8,11 +8,13 @@ import { requireInventory } from "@/lib/auth/request";
 import {
   badRequest,
   conflict,
+  forbidden,
   json,
   notFound,
   serverError,
   validationError,
 } from "@/lib/http";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 import { resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
@@ -87,10 +89,14 @@ export async function PATCH(
           select: {
             id: true,
             name: true,
+            supermarketId: true,
             category: { select: { name: true } },
           },
         });
         if (!prod) return notFound("Selected product was not found.");
+        if (!canAccessProduct(guard.user, prod.supermarketId)) {
+          return forbidden("This product belongs to another supermarket.");
+        }
         nextProductId = prod.id;
         productMeta = {
           id: prod.id,

@@ -10,10 +10,12 @@ import { requireInventory } from "@/lib/auth/request";
 import {
   badRequest,
   created,
+  forbidden,
   notFound,
   serverError,
   validationError,
 } from "@/lib/http";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 import { resolveProductAsset } from "@/lib/digital-twin/asset-manifest";
@@ -107,10 +109,14 @@ export async function POST(
           id: true,
           name: true,
           barcode: true,
+          supermarketId: true,
           category: { select: { name: true } },
         },
       });
       if (!prod) return notFound("Selected product was not found.");
+      if (!canAccessProduct(guard.user, prod.supermarketId)) {
+        return forbidden("This product belongs to another supermarket.");
+      }
       productMeta = {
         id: prod.id,
         name: prod.name,

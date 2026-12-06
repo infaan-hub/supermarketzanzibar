@@ -325,13 +325,21 @@ export async function POST(request: NextRequest) {
     const productIds = Array.from(normalizedMap.keys());
     const dbProducts = await prisma.product.findMany({
       where: { id: { in: productIds }, isActive: true },
-      select: { id: true, name: true, price: true, quantity: true },
+      select: {
+        id: true,
+        name: true,
+        price: true,
+        quantity: true,
+        supermarketId: true,
+      },
     });
     const productById = new Map(dbProducts.map((p) => [p.id, p]));
 
     for (const [pid, qty] of normalizedMap.entries()) {
       const prod = productById.get(pid);
-      if (!prod) {
+      // Unassigned legacy products belong to no supermarket and cannot be
+      // ordered until an admin assigns them to one.
+      if (!prod || !prod.supermarketId) {
         return badRequest(`Product #${pid.toString()} is no longer available.`);
       }
       if (prod.quantity < qty) {

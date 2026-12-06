@@ -5,6 +5,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
+import { saleScopeWhere } from "@/lib/supermarket-access";
 
 export async function GET(request: NextRequest) {
   const guard = await requireStaff(request);
@@ -25,11 +26,15 @@ export async function GET(request: NextRequest) {
 
     if (status) where.status = status;
     if (method) where.paymentMethod = method;
-    // Supermarket scope: sales rung up by that supermarket's staff.
-    if (supermarketId && /^\d+$/.test(supermarketId)) {
-      where.AND = [
-        { user: { is: { supermarketId: BigInt(supermarketId) } } },
-      ];
+    // Supermarket isolation: store staff are forced to their own store
+    // server-side; platform roles may narrow by cashier's supermarket.
+    const requestedSupermarketId =
+      supermarketId && /^\d+$/.test(supermarketId)
+        ? BigInt(supermarketId)
+        : undefined;
+    const scopeWhere = saleScopeWhere(guard.user, requestedSupermarketId);
+    if (Object.keys(scopeWhere).length > 0) {
+      where.AND = [scopeWhere];
     }
 
     if (search) {

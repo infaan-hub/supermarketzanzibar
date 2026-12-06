@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
   badRequest,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -16,6 +17,8 @@ import {
   requireProductManager,
   requireStaff,
 } from "@/lib/auth/request";
+import { isAdminRole } from "@/lib/auth/roles";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { listProductBarcodes } from "@/services/barcode.service";
 import {
   isValidProductAssetKey,
@@ -65,6 +68,7 @@ export async function GET(
           include: {
             category: true,
             supplier: true,
+            supermarket: { select: { id: true, name: true } },
             modelAsset: { select: { assetKey: true, version: true } },
           },
         })
@@ -72,7 +76,11 @@ export async function GET(
           if (!isMissingTwinTables(err)) throw err;
           return prisma.product.findUnique({
             where: { id: productId },
-            include: { category: true, supplier: true },
+            include: {
+              category: true,
+              supplier: true,
+              supermarket: { select: { id: true, name: true } },
+            },
           });
         }),
       listProductBarcodes(productId),
@@ -106,6 +114,11 @@ export async function GET(
       return notFound("Product not found.");
     }
 
+    // Supermarket isolation: store staff can only open their own products.
+    if (!canAccessProduct(guard.user, product.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
+
     const storedModelAsset =
       "modelAsset" in product
         ? (product.modelAsset as { assetKey: string; version: string } | null)
@@ -134,6 +147,15 @@ export async function GET(
         ? {
             id: product.supplier.id.toString(),
             companyName: product.supplier.companyName,
+          }
+        : null,
+      supermarketId: product.supermarketId
+        ? product.supermarketId.toString()
+        : null,
+      supermarket: product.supermarket
+        ? {
+            id: product.supermarket.id.toString(),
+            name: product.supermarket.name,
           }
         : null,
       image_available: Boolean(product.imageData),
@@ -183,6 +205,25 @@ export async function PATCH(
     body = raw as Record<string, unknown>;
   } catch {
     return badRequest("A JSON body is required.");
+  }
+
+  // Supermarket isolation: only the owning supermarket's staff (or a
+  // platform admin) may modify this product.
+  let currentProduct: { id: bigint; supermarketId: bigint | null } | null;
+  try {
+    currentProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true, supermarketId: true },
+    });
+  } catch (error) {
+    console.error("Update product lookup failed:", error);
+    return serverError("Unable to update product.");
+  }
+  if (!currentProduct) {
+    return notFound("Product not found.");
+  }
+  if (!canAccessProduct(guard.user, currentProduct.supermarketId)) {
+    return forbidden("This product belongs to another supermarket.");
   }
 
   const data: Prisma.ProductUpdateInput = {};
@@ -253,6 +294,33 @@ export async function PATCH(
       if (!supId) return validationError({ supplierId: ["Invalid supplier."] });
       data.supplier = { connect: { id: supId } };
     }
+  }
+
+  // Ownership changes are admin-only (used to assign legacy unassigned
+  // products to a supermarket). A product must always belong to a store.
+  if (body.supermarketId !== undefined) {
+    if (!isAdminRole(guard.user.role)) {
+      return validationError({
+        supermarketId: ["Only an administrator can change the owning supermarket."],
+      });
+    }
+    if (body.supermarketId === null || body.supermarketId === "") {
+      return validationError({
+        supermarketId: ["Select the supermarket that owns this product."],
+      });
+    }
+    const ownerId = parseProductId(String(body.supermarketId));
+    if (!ownerId) {
+      return validationError({ supermarketId: ["Invalid supermarket."] });
+    }
+    const owner = await prisma.supermarket.findUnique({
+      where: { id: ownerId },
+      select: { id: true },
+    });
+    if (!owner) {
+      return validationError({ supermarketId: ["Supermarket not found."] });
+    }
+    data.supermarket = { connect: { id: ownerId } };
   }
 
   const hasAssetKeyField = body.assetKey !== undefined;
@@ -413,6 +481,9 @@ export async function PATCH(
             companyName: updated.supplier.companyName,
           }
         : null,
+      supermarketId: updated.supermarketId
+        ? updated.supermarketId.toString()
+        : null,
       image_available: Boolean(updated.imageData),
       assetKey: updatedEffective.entry.key,
       assetAutoDetected: !updatedEffective.isExplicit,
@@ -447,6 +518,17 @@ export async function DELETE(
   if (!productId) return badRequest("Invalid product ID.");
 
   try {
+    const existing = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true },
+    });
+    if (!existing) {
+      return notFound("Product not found.");
+    }
+    if (!canAccessProduct(guard.user, existing.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
+
     const deletedProduct = await prisma.product.update({
       where: { id: productId },
       data: { isActive: false },

@@ -4,7 +4,7 @@
 
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,8 +30,18 @@ import { BatchesAndAdjustments } from "@/components/stock/batches-and-adjustment
 import { useAuth } from "@/components/auth/auth-provider";
 import { useCategories } from "@/hooks/useCategories";
 import { useStock } from "@/hooks/useStock";
-import { adjustStockByBarcode, createProduct } from "@/lib/api";
-import { isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
+import {
+  adjustStockByBarcode,
+  createProduct,
+  fetchSupermarketsSummary,
+} from "@/lib/api";
+import {
+  isAdminRole,
+  isManagerOnlyRole,
+  isMarketMasterRole,
+  portalHref,
+} from "@/lib/auth/roles";
+import type { SupermarketSummaryRow } from "@/types/api";
 import { cn } from "@/lib/utils";
 
 type MovementMode = "IN" | "OUT";
@@ -41,6 +51,7 @@ interface CountForm {
   categoryId: string;
   price: string;
   costPrice: string;
+  supermarketId: string;
 }
 
 const EMPTY_COUNT_FORM: CountForm = {
@@ -48,6 +59,7 @@ const EMPTY_COUNT_FORM: CountForm = {
   categoryId: "",
   price: "",
   costPrice: "",
+  supermarketId: "",
 };
 
 interface FinalizedProduct {
@@ -89,10 +101,27 @@ export function StockPageContent({
   showInventoryTools?: boolean;
 }) {
   const { user } = useAuth();
+  const isAdmin = isAdminRole(user?.role);
   const scopedSupermarketId =
     isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role)
       ? (user?.supermarket_id ?? undefined)
       : undefined;
+  const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>(
+    [],
+  );
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchSupermarketsSummary()
+      .then((res) => {
+        if (!cancelled) setSupermarkets(res.supermarkets ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
   const { data, loading, refreshing, error, refresh } =
     useStock(scopedSupermarketId);
   const { data: categoriesData } = useCategories();
@@ -163,6 +192,10 @@ export function StockPageContent({
       setCountError("Detect at least one item with the camera before finalizing.");
       return;
     }
+    if (isAdmin && !countForm.supermarketId) {
+      setCountError("Select the supermarket that owns this product.");
+      return;
+    }
 
     setFinalizing(true);
 
@@ -173,6 +206,7 @@ export function StockPageContent({
         price: countForm.price,
         costPrice: countForm.costPrice || "0",
         quantity: countedUnits,
+        supermarketId: countForm.supermarketId || undefined,
       });
 
       const finalized: FinalizedProduct = {
@@ -391,6 +425,35 @@ export function StockPageContent({
                   />
                 </div>
               </div>
+
+              {isAdmin && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="count-supermarket"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Owning supermarket
+                  </label>
+                  <Select
+                    id="count-supermarket"
+                    value={countForm.supermarketId}
+                    onChange={(event) =>
+                      setCountForm((form) => ({
+                        ...form,
+                        supermarketId: event.target.value,
+                      }))
+                    }
+                    disabled={finalizing}
+                  >
+                    <option value="">Select supermarket</option>
+                    {supermarkets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
 
               <div className="rounded-lg border border-border bg-accent/5 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">

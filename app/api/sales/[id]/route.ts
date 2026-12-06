@@ -4,8 +4,9 @@
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { badRequest, json, notFound, serverError } from "@/lib/http";
+import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requirePos, requireStaff } from "@/lib/auth/request";
+import { canAccessSale, getSaleAccessShape } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 import { isMissingTwinTables } from "@/services/digital-twin.service";
@@ -98,6 +99,10 @@ export async function GET(
   try {
     const detail = await loadSaleDetail(saleId);
     if (!detail) return notFound("Sale not found.");
+    const shape = await getSaleAccessShape(saleId);
+    if (shape && !canAccessSale(guard.user, shape)) {
+      return forbidden("This sale belongs to another supermarket.");
+    }
     return json(detail);
   } catch (error) {
     console.error("Get sale detail failed:", error);
@@ -142,6 +147,11 @@ export async function PATCH(
       include: { items: true, payment: true },
     });
     if (!existing) return notFound("Sale not found.");
+
+    const shape = await getSaleAccessShape(saleId);
+    if (shape && !canAccessSale(guard.user, shape)) {
+      return forbidden("This sale belongs to another supermarket.");
+    }
 
     const shouldRestock =
       nextStatus === "cancelled" && existing.status !== "cancelled";

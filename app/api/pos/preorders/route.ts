@@ -10,6 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { json, serverError } from "@/lib/http";
 import { requirePos } from "@/lib/auth/request";
+import { saleScopeWhere } from "@/lib/supermarket-access";
 
 const PENDING_STATUSES = ["pending", "pending_payment", "processing"];
 const COMPLETED_STATUSES = ["completed", "delivered"];
@@ -71,10 +72,15 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Isolation: store staff only see customer orders containing their own
+    // supermarket's products (platform roles see all).
+    const scopeWhere = saleScopeWhere(guard.user);
+
     const sales = await prisma.sale.findMany({
       where: {
         AND: [
           baseWhere,
+          ...(Object.keys(scopeWhere).length > 0 ? [scopeWhere] : []),
           ...(searchWhere.length > 0 ? [{ OR: searchWhere }] : []),
         ],
       },

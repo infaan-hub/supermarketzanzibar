@@ -29,6 +29,7 @@ import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   createProduct,
   fetchShelves,
+  fetchSupermarketsSummary,
   uploadProductImage,
 } from "@/lib/api";
 import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
@@ -42,7 +43,7 @@ import {
 } from "@/lib/product-category-routing";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Product, ShelfRecord } from "@/types/api";
+import type { Product, ShelfRecord, SupermarketSummaryRow } from "@/types/api";
 
 export default function ProductsPage() {
   const { user } = useAuth();
@@ -67,6 +68,8 @@ export default function ProductsPage() {
   const [newCostPrice, setNewCostPrice] = useState("");
   const [newQuantity, setNewQuantity] = useState("0");
   const [newCategoryId, setNewCategoryId] = useState("");
+  const [newSupermarketId, setNewSupermarketId] = useState("");
+  const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>([]);
   const [newDescription, setNewDescription] = useState("");
   const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
@@ -110,6 +113,28 @@ export default function ProductsPage() {
       cancelled = true;
     };
   }, []);
+
+  // Admins must choose the owning supermarket for a new product (each
+  // product belongs to exactly one supermarket). Default to the current
+  // admin scope when it is narrowed to a single store.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchSupermarketsSummary()
+      .then((res) => {
+        if (!cancelled) setSupermarkets(res.supermarkets ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin && scopedSupermarketId) {
+      setNewSupermarketId((current) => current || scopedSupermarketId);
+    }
+  }, [isAdmin, scopedSupermarketId]);
 
   useEffect(() => {
     return () => {
@@ -297,6 +322,13 @@ export default function ProductsPage() {
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageProducts || creating) return;
+    const createSupermarketId = isAdmin
+      ? newSupermarketId || scopedSupermarketId
+      : scopedSupermarketId;
+    if (isAdmin && !createSupermarketId) {
+      setCreateError("Select the supermarket that owns this product.");
+      return;
+    }
     setCreating(true);
     setCreateError(null);
     setCreateNotice(null);
@@ -308,7 +340,7 @@ export default function ProductsPage() {
         costPrice: newCostPrice.trim() || undefined,
         quantity: Math.max(0, Number.parseInt(newQuantity || "0", 10) || 0),
         categoryId: newCategoryId || null,
-        supermarketId: scopedSupermarketId ?? undefined,
+        supermarketId: createSupermarketId ?? undefined,
         description: newDescription.trim() || undefined,
         assetKey: effectiveAssetKey || null,
         shelfPlacement: hasShelfPlacement
@@ -343,6 +375,7 @@ export default function ProductsPage() {
       setNewCostPrice("");
       setNewQuantity("0");
       setNewCategoryId("");
+      setNewSupermarketId("");
       setNewDescription("");
       handleSelectNewImage(null);
       setNewDepartmentId("");
@@ -554,6 +587,21 @@ export default function ProductsPage() {
                         );
                       })}
                     </Select>
+                    {isAdmin && (
+                      <Select
+                        value={newSupermarketId}
+                        onChange={(e) => setNewSupermarketId(e.target.value)}
+                        aria-label="Owning supermarket"
+                        required
+                      >
+                        <option value="">Owning supermarket *</option>
+                        {supermarkets.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
                     <Input
                       placeholder="Short description (optional)"
                       value={newDescription}

@@ -9,6 +9,10 @@ import { Prisma } from "@prisma/client";
 import { badRequest, json, serverError } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { requirePos } from "@/lib/auth/request";
+import {
+  canAccessProduct,
+  isStoreStaffRole,
+} from "@/lib/supermarket-access";
 import { generateReceipt } from "@/lib/receipt";
 import { sendOrderEmail } from "@/lib/mail";
 import { isEmailValid, text as cleanText } from "@/lib/validation";
@@ -226,13 +230,30 @@ export async function POST(request: NextRequest) {
       );
       const products = await tx.product.findMany({
         where: { id: { in: uniqueIds }, isActive: true },
-        select: { id: true, name: true, quantity: true, price: true },
+        select: {
+          id: true,
+          name: true,
+          quantity: true,
+          price: true,
+          supermarketId: true,
+        },
       });
 
       for (const [pidStr, qty] of requestedQuantities.entries()) {
         const product = products.find((p) => p.id === BigInt(pidStr));
         if (!product) {
           throw new CheckoutError(`Product not found: ${pidStr}`, 404);
+        }
+        // Isolation: store staff can only sell their own supermarket's
+        // products (covers both barcode scans and cart items).
+        if (
+          isStoreStaffRole(guard.user.role) &&
+          !canAccessProduct(guard.user, product.supermarketId)
+        ) {
+          throw new CheckoutError(
+            `"${product.name}" belongs to another supermarket and cannot be sold here.`,
+            403,
+          );
         }
         if (product.quantity < qty) {
           throw new CheckoutError(

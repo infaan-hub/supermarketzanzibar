@@ -22,7 +22,13 @@ export async function GET(request: NextRequest) {
     const categoryId = searchParams.get("categoryId")?.trim();
     const take = searchParams.get("take");
 
-    const where: Prisma.ProductWhereInput = { isActive: true };
+    // Every sellable product belongs to exactly one supermarket; legacy
+    // unassigned products are not part of the marketplace until an admin
+    // assigns them to a supermarket.
+    const where: Prisma.ProductWhereInput = {
+      isActive: true,
+      supermarketId: { not: null },
+    };
     if (categoryId && /^\d+$/.test(categoryId)) {
       where.categoryId = BigInt(categoryId);
     }
@@ -58,11 +64,17 @@ export async function GET(request: NextRequest) {
           id: true,
           name: true,
           description: true,
-          _count: { select: { products: { where: { isActive: true } } } },
+          _count: {
+            select: {
+              products: { where: { isActive: true, supermarketId: { not: null } } },
+            },
+          },
         },
         orderBy: { name: "asc" },
       }),
-      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({
+        where: { isActive: true, supermarketId: { not: null } },
+      }),
     ]);
 
     return json({

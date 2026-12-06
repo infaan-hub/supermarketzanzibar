@@ -7,8 +7,9 @@
 import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
+import { badRequest, conflict, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requirePos } from "@/lib/auth/request";
+import { canAccessSale, getSaleAccessShape } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { generateReceipt } from "@/lib/receipt";
 import { markSaleBarcodesSold } from "@/services/barcode-sale.service";
@@ -71,6 +72,10 @@ export async function POST(
       },
     });
     if (!existing) return notFound("Order not found.");
+    const shape = await getSaleAccessShape(saleId);
+    if (shape && !canAccessSale(guard.user, shape)) {
+      return forbidden("This order belongs to another supermarket.");
+    }
     if (existing.status === "cancelled") {
       return conflict("This order was cancelled and cannot be paid.");
     }

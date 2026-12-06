@@ -4,11 +4,14 @@ import type { NextRequest } from "next/server";
 import { requireProductManager } from "@/lib/auth/request";
 import {
   badRequest,
+  forbidden,
   json,
   notFound,
   serverError,
   serviceUnavailable,
 } from "@/lib/http";
+import { prisma } from "@/lib/db";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { BarcodeError, deleteProductBarcode } from "@/services/barcode.service";
 
 export async function DELETE(
@@ -22,6 +25,14 @@ export async function DELETE(
   if (!id.trim()) return badRequest("Barcode ID is required.");
 
   try {
+    const label = await prisma.productBarcode.findUnique({
+      where: { id: id.trim() },
+      select: { product: { select: { supermarketId: true } } },
+    });
+    if (label && !canAccessProduct(guard.user, label.product.supermarketId)) {
+      return forbidden("This barcode belongs to another supermarket.");
+    }
+
     await deleteProductBarcode(id.trim());
     return json({ detail: "Barcode label removed." });
   } catch (error) {

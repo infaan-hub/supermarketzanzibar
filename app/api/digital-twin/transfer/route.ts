@@ -3,8 +3,14 @@
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/db";
 import { requireInventory } from "@/lib/auth/request";
-import { badRequest, json, serverError, validationError } from "@/lib/http";
+import {
+  canAccessProduct,
+  isStoreStaffRole,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
+import { badRequest, forbidden, json, serverError, validationError } from "@/lib/http";
 import {
   DigitalTwinError,
   transferWarehouseToShelf,
@@ -41,6 +47,33 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    // Isolation: the transferred product is the target column's product —
+    // staff may only restock their own supermarket's products.
+    const position = await prisma.shelfPosition.findUnique({
+      where: { id: parsed.data.shelfPositionId },
+      select: {
+        product: {
+          select: { supermarketId: true, supplierId: true, name: true },
+        },
+      },
+    });
+    const product = position?.product ?? null;
+    if (product && isStoreStaffRole(guard.user.role)) {
+      if (!canAccessProduct(guard.user, product.supermarketId)) {
+        return forbidden(
+          `"${product.name}" belongs to another supermarket and cannot be restocked here.`,
+        );
+      }
+    } else if (product && normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (!supplier || product.supplierId !== supplier.id) {
+        return forbidden(`"${product.name}" is not supplied by you.`);
+      }
+    }
+
     const result = await transferWarehouseToShelf({
       ...parsed.data,
       actorId: guard.user.id,

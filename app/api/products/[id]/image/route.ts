@@ -6,8 +6,9 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { badRequest, json, notFound, serverError } from "@/lib/http";
+import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { publishInventoryEvent } from "@/lib/realtime/event-bus";
 
@@ -97,6 +98,17 @@ export async function POST(
   }
 
   try {
+    const existing = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true },
+    });
+    if (!existing) {
+      return notFound("Product not found.");
+    }
+    if (!canAccessProduct(guard.user, existing.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
+
     const buffer = Buffer.from(await candidate.arrayBuffer());
     const safeName = (candidate.name || "product-image")
       .replace(/[^\w.\- ]+/g, "_")
@@ -163,6 +175,17 @@ export async function DELETE(
   if (!productId) return badRequest("Invalid product ID.");
 
   try {
+    const existing = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { supermarketId: true },
+    });
+    if (!existing) {
+      return notFound("Product not found.");
+    }
+    if (!canAccessProduct(guard.user, existing.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
+
     const updated = await prisma.product.update({
       where: { id: productId },
       data: {

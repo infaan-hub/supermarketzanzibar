@@ -116,9 +116,7 @@ function StoreInventoryTable({
       </div>
 
       <p className="border-t border-border/70 px-4 py-2.5 text-[11px] leading-relaxed text-muted sm:px-5">
-        Each supermarket includes its assigned products plus the shared
-        catalogue, so shared products can appear under more than one
-        supermarket. Combined catalogue:{" "}
+        Each supermarket counts only its own products. Combined catalogue:{" "}
         <span className="font-medium text-foreground">
           {formatCount(combined.activeProducts)} active products
         </span>{" "}

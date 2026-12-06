@@ -7,8 +7,15 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireInventory, requireManager } from "@/lib/auth/request";
 import {
+  canAccessProduct,
+  isStoreStaffRole,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
+import {
   badRequest,
   created,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -47,8 +54,33 @@ export async function GET(request: NextRequest) {
   const status = searchParams.get("status")?.trim();
 
   try {
+    // Isolation: managers see their own supermarket's POs; suppliers only
+    // POs addressed to them.
+    const where: Prisma.PurchaseOrderWhereInput = {};
+    if (status) where.status = status;
+    if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (supplier) {
+        where.supplierId = supplier.id;
+      } else {
+        where.id = { in: [] };
+      }
+    } else {
+      const scope = resolveStoreScope(guard.user);
+      if (scope.type === "store") {
+        where.items = {
+          some: { product: { supermarketId: scope.supermarketId } },
+        };
+      } else if (scope.type === "none") {
+        where.id = { in: [] };
+      }
+    }
+
     const orders = await prisma.purchaseOrder.findMany({
-      where: status ? { status } : undefined,
+      where,
       include: {
         supplier: { select: { id: true, companyName: true } },
         createdBy: { select: { fullName: true, username: true } },
@@ -145,12 +177,23 @@ export async function POST(request: NextRequest) {
     const productIds = parsed.data.items.map((i) => BigInt(i.productId));
     const existingProducts = await prisma.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true },
+      select: { id: true, name: true, supermarketId: true },
     });
     const validIds = new Set(existingProducts.map((p) => p.id.toString()));
     for (const item of parsed.data.items) {
       if (!validIds.has(item.productId)) {
         return notFound(`Product ${item.productId} not found.`);
+      }
+    }
+    // Isolation: a store manager may only order their own supermarket's
+    // products.
+    if (isStoreStaffRole(guard.user.role)) {
+      for (const product of existingProducts) {
+        if (!canAccessProduct(guard.user, product.supermarketId)) {
+          return forbidden(
+            `"${product.name}" belongs to another supermarket and cannot be ordered here.`,
+          );
+        }
       }
     }
 

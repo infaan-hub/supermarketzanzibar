@@ -125,6 +125,7 @@ export interface ProductDetail extends Product {
   costPrice: number | string;
   isActive: boolean;
   updatedAt: string;
+  supermarket?: { id: string; name: string } | null;
   barcodes: ProductBarcodeItem[];
   recentMovements: ProductStockMovementSummary[];
   shelfPlacements: ProductShelfPlacement[];
@@ -157,6 +158,8 @@ export interface UpdateProductRequest {
   costPrice?: number | string;
   categoryId?: string | null;
   supplierId?: string | null;
+  /** Owning supermarket (admin only; a product must always belong to one). */
+  supermarketId?: string | null;
   description?: string;
   isActive?: boolean;
   /** Optional explicit 3D product shape key ("" or null clears override back to auto-detect). */
@@ -406,7 +409,6 @@ export interface SupermarketsSummaryResponse {
     managers: number;
     marketmasters: number;
     products: number;
-    sharedProducts: number;
     salesOrders: number;
     salesRevenue: number;
     movementsIn: number;

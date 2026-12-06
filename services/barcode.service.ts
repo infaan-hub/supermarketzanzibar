@@ -163,15 +163,14 @@ export async function listProductBarcodes(productId: bigint) {
 }
 
 /** List all active product + pack labels for the bulk label print studio.
- * When `supermarketId` is given, only that supermarket's products plus the
- * shared (unassigned) catalogue are listed. */
+ * When `supermarketId` is given, only that supermarket's own products are
+ * listed — there is no shared catalogue. Callers resolve the effective
+ * scope server-side (see `lib/supermarket-access`). */
 export async function listAllBarcodes(supermarketId?: bigint) {
   const products = await prisma.product.findMany({
     where: {
       isActive: true,
-      ...(supermarketId
-        ? { OR: [{ supermarketId }, { supermarketId: null }] }
-        : {}),
+      ...(supermarketId ? { supermarketId } : {}),
     },
     include: {
       category: true,

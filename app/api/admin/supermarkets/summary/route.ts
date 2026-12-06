@@ -1,8 +1,8 @@
 // GET /api/admin/supermarkets/summary - Cross-supermarket summary rollup
-// (admin only). Aggregates staff seats, assigned products, confirmed sales,
-// and stock movements per registered supermarket, plus shared-catalogue
-// totals. Used by the admin dashboard, sales, products, barcodes, stock
-// movements, and settings pages.
+// (admin only). Aggregates staff seats, owned products, confirmed sales,
+// and stock movements per registered supermarket. Every product belongs to
+// exactly one supermarket — there is no shared catalogue. Used by the admin
+// dashboard, sales, products, barcodes, stock movements, and settings pages.
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       orderBy: { name: "asc" },
     });
 
-    const [staffGroups, productGroups, sharedProducts, saleGroups, movementGroups] =
+    const [staffGroups, productGroups, saleGroups, movementGroups] =
       await Promise.all([
         prisma.user.groupBy({
           by: ["supermarketId", "role"],
@@ -39,7 +39,6 @@ export async function GET(request: NextRequest) {
           where: { supermarketId: { not: null } },
           _count: { _all: true },
         }),
-        prisma.product.count({ where: { supermarketId: null } }),
         prisma.sale.groupBy({
           by: ["userId"],
           where: {
@@ -166,7 +165,6 @@ export async function GET(request: NextRequest) {
           0,
         ),
         products: summaries.reduce((sum, s) => sum + s.productsCount, 0),
-        sharedProducts,
         salesOrders: summaries.reduce((sum, s) => sum + s.salesOrders, 0),
         salesRevenue: summaries.reduce((sum, s) => sum + s.salesRevenue, 0),
         movementsIn: summaries.reduce((sum, s) => sum + s.movementsIn, 0),

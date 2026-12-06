@@ -16,7 +16,7 @@ import type { SupermarketsSummaryResponse } from "@/types/api";
 /**
  * All-supermarkets summary for admin pages: one row per registered
  * supermarket with staff seats, assigned products, confirmed sales, and
- * stock movement totals, plus a totals line including the shared catalogue.
+ * stock movement totals, plus a totals line.
  * The row matching the current scope selection (if any) is highlighted.
  */
 export function SupermarketSummary() {
@@ -64,8 +64,7 @@ export function SupermarketSummary() {
         {totals && (
           <p className="mt-0.5 text-xs text-muted">
             {totals.supermarkets} supermarkets · {totals.managers} managers ·{" "}
-            {totals.marketmasters} marketmasters · {totals.products} assigned
-            products (+{totals.sharedProducts} shared) ·{" "}
+            {totals.marketmasters} marketmasters · {totals.products} products ·{" "}
             {formatCount(totals.salesOrders)} confirmed orders ·{" "}
             {formatMoney(totals.salesRevenue)} revenue
           </p>

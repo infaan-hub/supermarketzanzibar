@@ -28,6 +28,7 @@ export interface CurrentUser {
   address: string | null;
   role: string;
   isActive: boolean;
+  supermarketId: bigint | null;
   accessWindowStart: Date | null;
   accessWindowEnd: Date | null;
 }
@@ -192,6 +193,7 @@ export function toCurrentUser(user: {
   address: string | null;
   role: string;
   isActive: boolean;
+  supermarketId: bigint | null;
   accessWindowStart: Date | null;
   accessWindowEnd: Date | null;
 }): CurrentUser {
@@ -204,6 +206,7 @@ export function toCurrentUser(user: {
     address: user.address,
     role: user.role,
     isActive: user.isActive,
+    supermarketId: user.supermarketId,
     accessWindowStart: user.accessWindowStart,
     accessWindowEnd: user.accessWindowEnd,
   };

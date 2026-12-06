@@ -8,8 +8,9 @@ import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { badRequest, json, notFound, serverError, validationError } from "@/lib/http";
+import { badRequest, forbidden, json, notFound, serverError, validationError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
+import { canAccessProduct } from "@/lib/supermarket-access";
 import { createProductBarcode } from "@/services/barcode.service";
 
 function parseProductId(raw: string): bigint | null {
@@ -59,9 +60,13 @@ export async function POST(
         quantity: true,
         price: true,
         isActive: true,
+        supermarketId: true,
       },
     });
     if (!product) return notFound("Product not found.");
+    if (!canAccessProduct(guard.user, product.supermarketId)) {
+      return forbidden("This product belongs to another supermarket.");
+    }
 
     const fullProduct = await prisma.$transaction(async (tx) => {
       const updated = await tx.product.update({
@@ -82,6 +87,7 @@ export async function POST(
             productId,
             quantity,
             movementType: "IN",
+            performedById: guard.user.id,
           },
         });
       }

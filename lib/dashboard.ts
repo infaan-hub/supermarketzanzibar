@@ -108,7 +108,7 @@ async function inventoryTotals(
   supermarketId?: bigint,
 ): Promise<DashboardInventory> {
   const scope = supermarketId
-    ? Prisma.sql`WHERE (supermarket_id = ${supermarketId} OR supermarket_id IS NULL)`
+    ? Prisma.sql`WHERE supermarket_id = ${supermarketId}`
     : Prisma.empty;
   const [row] = await prisma.$queryRaw<InventoryRow[]>`
     SELECT
@@ -216,18 +216,7 @@ export async function getDashboardOverview(
       where: {
         isActive: true,
         quantity: { lte: LOW_STOCK_THRESHOLD },
-        ...(supermarketId
-          ? {
-              AND: [
-                {
-                  OR: [
-                    { supermarketId },
-                    { supermarketId: null },
-                  ],
-                },
-              ],
-            }
-          : {}),
+        ...(supermarketId ? { supermarketId } : {}),
       },
       orderBy: [{ quantity: "asc" }, { name: "asc" }],
       take: LOW_STOCK_LIMIT,
@@ -273,9 +262,7 @@ export async function getDashboardOverview(
       take: TOP_SELLERS_LIMIT,
     }),
     prisma.stockMovement.findMany({
-      where: supermarketId
-        ? { performedBy: { is: { supermarketId } } }
-        : undefined,
+      where: supermarketId ? { product: { supermarketId } } : undefined,
       orderBy: { date: "desc" },
       take: STOCK_MOVEMENT_LIMIT,
       select: {
@@ -426,26 +413,53 @@ export async function getDashboardOverview(
       deptRows,
     ] = await Promise.all([
       prisma.inventoryBatch.count({
-        where: { quantity: { gt: 0 }, expiryDate: { gte: now, lte: soon } },
+        where: {
+          quantity: { gt: 0 },
+          expiryDate: { gte: now, lte: soon },
+          ...(supermarketId ? { product: { supermarketId } } : {}),
+        },
       }),
       prisma.inventoryBatch.count({
         where: {
           quantity: { gt: 0 },
           OR: [{ status: "expired" }, { expiryDate: { lt: now } }],
+          ...(supermarketId ? { product: { supermarketId } } : {}),
         },
       }),
       prisma.purchaseOrder.count({
-        where: { status: { in: ["draft", "ordered", "partially_received"] } },
+        where: {
+          status: { in: ["draft", "ordered", "partially_received"] },
+          ...(supermarketId
+            ? { items: { some: { product: { supermarketId } } } }
+            : {}),
+        },
       }),
-      prisma.purchaseOrder.count(),
-      prisma.inventoryBatch.count({ where: { quantity: { gt: 0 } } }),
-      prisma.inventory.aggregate({ _sum: { quantityOnHand: true } }),
+      prisma.purchaseOrder.count({
+        where: supermarketId
+          ? { items: { some: { product: { supermarketId } } } }
+          : undefined,
+      }),
+      prisma.inventoryBatch.count({
+        where: {
+          quantity: { gt: 0 },
+          ...(supermarketId ? { product: { supermarketId } } : {}),
+        },
+      }),
+      prisma.inventory.aggregate({
+        where: supermarketId ? { product: { supermarketId } } : undefined,
+        _sum: { quantityOnHand: true },
+      }),
       prisma.department.findMany({
         include: {
           shelves: {
             include: {
               positions: {
-                select: { productId: true, quantity: true, reorderLevel: true },
+                select: {
+                  productId: true,
+                  quantity: true,
+                  reorderLevel: true,
+                  product: { select: { supermarketId: true } },
+                },
               },
             },
           },
@@ -456,7 +470,12 @@ export async function getDashboardOverview(
 
     const departmentPerformance: DashboardDepartmentSummary[] = deptRows.map(
       (dept) => {
-        const positions = dept.shelves.flatMap((s) => s.positions);
+        const positions = dept.shelves
+          .flatMap((s) => s.positions)
+          .filter(
+            (p) =>
+              !supermarketId || p.product?.supermarketId === supermarketId,
+          );
         const assigned = positions.filter((p) => p.productId !== null);
         return {
           id: dept.id,

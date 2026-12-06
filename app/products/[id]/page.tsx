@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isInventoryRole, isProductRole, portalHref } from "@/lib/auth/roles";
+import { isAdminRole, isInventoryRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import {
   addProductStock,
   archiveProduct,
@@ -30,13 +30,14 @@ import {
   deleteProductImage,
   fetchProductDetail,
   fetchShelves,
+  fetchSupermarketsSummary,
   updateProduct,
   uploadProductImage,
 } from "@/lib/api";
 import { useCategories } from "@/hooks/useCategories";
 import { useSuppliers } from "@/hooks/useSuppliers";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
-import type { ProductDetail, ShelfRecord } from "@/types/api";
+import type { ProductDetail, ShelfRecord, SupermarketSummaryRow } from "@/types/api";
 
 export default function ProductDetailPage({
   params,
@@ -46,6 +47,7 @@ export default function ProductDetailPage({
   const { id } = use(params);
   const router = useRouter();
   const { user } = useAuth();
+  const isAdmin = isAdminRole(user?.role);
   const canEdit = isProductRole(user?.role);
   const canDelete = isProductRole(user?.role);
   const canAdjustStock = isInventoryRole(user?.role);
@@ -64,6 +66,10 @@ export default function ProductDetailPage({
   const [costPrice, setCostPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [supplierId, setSupplierId] = useState("");
+  const [supermarketId, setSupermarketId] = useState("");
+  const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>(
+    [],
+  );
   const [description, setDescription] = useState("");
 
   // Shelf Department, Shelf, Column & Row placement state
@@ -110,6 +116,7 @@ export default function ProductDetailPage({
       setCostPrice(String(detail.costPrice));
       setCategoryId(detail.category?.id ?? "");
       setSupplierId(detail.supplier?.id ?? "");
+      setSupermarketId(detail.supermarketId ?? "");
       setDescription(detail.description ?? "");
       setImageVersion(detail.updatedAt || String(Date.now()));
       setImgFailed(false);
@@ -141,6 +148,19 @@ export default function ProductDetailPage({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchSupermarketsSummary()
+      .then((res) => {
+        if (!cancelled) setSupermarkets(res.supermarkets ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   useEffect(() => {
     return () => {
@@ -250,6 +270,12 @@ export default function ProductDetailPage({
         costPrice,
         categoryId: categoryId || null,
         supplierId: supplierId || null,
+        // Only admins change ownership, and only when actually different.
+        ...(isAdmin &&
+        supermarketId &&
+        supermarketId !== (product.supermarketId ?? "")
+          ? { supermarketId }
+          : {}),
         description,
         ...(placementDirty
           ? {
@@ -677,6 +703,38 @@ export default function ProductDetailPage({
                     ))}
                   </Select>
                 </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">
+                  Owning Supermarket
+                </label>
+                {isAdmin ? (
+                  <Select
+                    value={supermarketId}
+                    onChange={(e) => setSupermarketId(e.target.value)}
+                    disabled={!canEdit}
+                  >
+                    <option value="">Select supermarket</option>
+                    {supermarkets.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <p className="text-sm text-muted">
+                    {product.supermarket?.name ?? "Unassigned"}
+                  </p>
+                )}
+                {!product.supermarketId && (
+                  <p className="text-xs text-muted">
+                    This product is not assigned to any supermarket yet, so
+                    store staff cannot see or sell it.
+                    {isAdmin
+                      ? " Assign it to a supermarket above."
+                      : " Ask an administrator to assign it."}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Description</label>

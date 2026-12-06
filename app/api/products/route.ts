@@ -14,6 +14,11 @@ import {
 } from "@/lib/http";
 import { prisma } from "@/lib/db";
 import { requireExplorer, requireProductManager } from "@/lib/auth/request";
+import {
+  isStoreStaffRole,
+  ownSupermarketId,
+  productScopeWhere,
+} from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { getProductById } from "@/lib/products";
@@ -159,17 +164,17 @@ export async function GET(request: NextRequest) {
     if (supplierId && /^\d+$/.test(supplierId)) {
       where.supplierId = BigInt(supplierId);
     }
-    // Supermarket scope: products assigned to that supermarket plus the
-    // shared (unassigned) catalogue.
-    if (supermarketId && /^\d+$/.test(supermarketId)) {
-      where.AND = [
-        {
-          OR: [
-            { supermarketId: BigInt(supermarketId) },
-            { supermarketId: null },
-          ],
-        },
-      ];
+    // Supermarket isolation: store staff only ever list their own
+    // supermarket's products; platform roles may narrow to one supermarket
+    // or list all. Unassigned (legacy) products are never shared into a
+    // store's list.
+    const requestedSupermarketId =
+      supermarketId && /^\d+$/.test(supermarketId)
+        ? BigInt(supermarketId)
+        : undefined;
+    const scopeWhere = productScopeWhere(guard.user, requestedSupermarketId);
+    if (Object.keys(scopeWhere).length > 0) {
+      where.AND = [scopeWhere];
     }
     if (lowStock) {
       where.quantity = { lte: LOW_STOCK_THRESHOLD };
@@ -370,28 +375,49 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  let supermarketId: bigint | null = null;
+  // Every product belongs to exactly one supermarket — there is no shared
+  // catalogue. Store staff always register under their own supermarket;
+  // other roles (admin) must choose the owning supermarket explicitly.
+  let explicitSupermarketId: bigint | null = null;
   if (
     input.supermarketId !== undefined &&
     input.supermarketId !== null &&
     input.supermarketId !== ""
   ) {
     try {
-      supermarketId = BigInt(String(input.supermarketId));
+      explicitSupermarketId = BigInt(String(input.supermarketId));
     } catch {
       return validation("supermarketId", "Supermarket must be a numeric id.");
     }
-    if (supermarketId <= 0n) {
+    if (explicitSupermarketId <= 0n) {
       return validation("supermarketId", "Supermarket must be a numeric id.");
     }
+  }
+
+  let supermarketId: bigint | null = null;
+  if (isStoreStaffRole(guard.user.role)) {
+    const own = ownSupermarketId(guard.user);
+    if (!own) {
+      return validation(
+        "supermarketId",
+        "Your account is not assigned to a supermarket, so you cannot register products.",
+      );
+    }
+    if (explicitSupermarketId && explicitSupermarketId !== own) {
+      return validation(
+        "supermarketId",
+        "Products can only be registered under your own supermarket.",
+      );
+    }
+    supermarketId = own;
   } else {
-    // Default to the creator's own supermarket (managers/marketmasters);
-    // admins without a supermarket leave the product in the shared catalogue.
-    const creator = await prisma.user.findUnique({
-      where: { id: guard.user.id },
-      select: { supermarketId: true },
-    });
-    supermarketId = creator?.supermarketId ?? null;
+    supermarketId = explicitSupermarketId;
+    if (!supermarketId) {
+      return validation(
+        "supermarketId",
+        "Select the supermarket that owns this product.",
+      );
+    }
   }
 
   const description =
@@ -516,6 +542,7 @@ export async function POST(request: NextRequest) {
             productId: createdProduct.id,
             quantity,
             movementType: "IN",
+            performedById: guard.user.id,
           },
         });
       }

@@ -16,15 +16,19 @@ export interface StockLevel {
   reorderLevel: number;
 }
 
+/**
+ * Stock levels for active products. When `supermarketId` is given, only
+ * that supermarket's own products are returned — there is no shared
+ * catalogue. Callers resolve the effective scope server-side (see
+ * `lib/supermarket-access`).
+ */
 export async function findStockLevels(
   supermarketId?: bigint,
 ): Promise<StockLevel[]> {
   const products = await prisma.product.findMany({
     where: {
       isActive: true,
-      ...(supermarketId
-        ? { OR: [{ supermarketId }, { supermarketId: null }] }
-        : {}),
+      ...(supermarketId ? { supermarketId } : {}),
     },
     select: {
       id: true,

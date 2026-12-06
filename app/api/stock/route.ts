@@ -3,6 +3,7 @@
 import type { NextRequest } from "next/server";
 import { json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
+import { resolveStoreScope } from "@/lib/supermarket-access";
 import { findStockLevels } from "@/lib/stock";
 
 export async function GET(request: NextRequest) {
@@ -13,11 +14,18 @@ export async function GET(request: NextRequest) {
     const supermarketParam = request.nextUrl.searchParams
       .get("supermarketId")
       ?.trim();
-    const supermarketId =
+    const requestedSupermarketId =
       supermarketParam && /^\d+$/.test(supermarketParam)
         ? BigInt(supermarketParam)
         : undefined;
-    const stock = await findStockLevels(supermarketId);
+    // Isolation: store staff are forced to their own supermarket server-side.
+    const scope = resolveStoreScope(guard.user, requestedSupermarketId);
+    if (scope.type === "none") {
+      return json({ stock: [] });
+    }
+    const stock = await findStockLevels(
+      scope.type === "store" ? scope.supermarketId : undefined,
+    );
 
     return json({
       stock: stock.map((s) => ({

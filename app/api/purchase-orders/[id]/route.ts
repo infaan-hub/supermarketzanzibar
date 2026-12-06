@@ -7,12 +7,40 @@ import { prisma } from "@/lib/db";
 import { requireInventory, requireManager } from "@/lib/auth/request";
 import {
   badRequest,
+  forbidden,
   json,
   notFound,
   serverError,
   validationError,
 } from "@/lib/http";
+import { isStoreStaffRole } from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit";
+
+/** Isolation check for a single purchase order. */
+async function assertPoAccess(
+  user: {
+    id: bigint;
+    role: string;
+    supermarketId: bigint | null;
+  },
+  po: {
+    supplierId: bigint;
+    items: Array<{ product: { supermarketId: bigint | null } }>;
+  },
+): Promise<boolean> {
+  if (normalizeRole(user.role) === "supplier") {
+    const supplier = await prisma.supplier.findFirst({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    return Boolean(supplier) && po.supplierId === supplier!.id;
+  }
+  if (!isStoreStaffRole(user.role)) return true;
+  const own = user.supermarketId;
+  if (!own) return false;
+  return po.items.some((item) => item.product.supermarketId === own);
+}
 
 const patchPoSchema = z.object({
   status: z.enum(["draft", "ordered", "partially_received", "received", "cancelled"]),
@@ -33,11 +61,25 @@ export async function GET(
       where: { id },
       include: {
         supplier: { select: { id: true, companyName: true } },
-        items: { include: { product: { select: { id: true, name: true, barcode: true } } } },
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                barcode: true,
+                supermarketId: true,
+              },
+            },
+          },
+        },
         goodsReceipts: { orderBy: { receivedAt: "desc" } },
       },
     });
     if (!po) return notFound("Purchase order not found.");
+    if (!(await assertPoAccess(guard.user, po))) {
+      return forbidden("This purchase order belongs to another supermarket.");
+    }
 
     return json({
       id: po.id,
@@ -91,8 +133,18 @@ export async function PATCH(
   }
 
   try {
-    const existing = await prisma.purchaseOrder.findUnique({ where: { id } });
+    const existing = await prisma.purchaseOrder.findUnique({
+      where: { id },
+      include: {
+        items: {
+          select: { product: { select: { supermarketId: true } } },
+        },
+      },
+    });
     if (!existing) return notFound("Purchase order not found.");
+    if (!(await assertPoAccess(guard.user, existing))) {
+      return forbidden("This purchase order belongs to another supermarket.");
+    }
 
     const updated = await prisma.purchaseOrder.update({
       where: { id },

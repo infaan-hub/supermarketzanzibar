@@ -3,11 +3,19 @@
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireInventory } from "@/lib/auth/request";
 import {
+  canAccessProduct,
+  isStoreStaffRole,
+  resolveStoreScope,
+} from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
+import {
   badRequest,
   created,
+  forbidden,
   json,
   notFound,
   serverError,
@@ -44,19 +52,37 @@ export async function GET(request: NextRequest) {
     const now = new Date();
     const soon = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
+    // Isolation: staff see only their supermarket's batches; suppliers
+    // only batches of products they supply.
+    const where: Prisma.InventoryBatchWhereInput = {};
+    if (filter === "expired") {
+      where.quantity = { gt: 0 };
+      where.OR = [{ status: "expired" }, { expiryDate: { lt: now } }];
+    } else if (filter === "expiring") {
+      where.quantity = { gt: 0 };
+      where.expiryDate = { gte: now, lte: soon };
+    }
+    if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (supplier) {
+        where.product = { supplierId: supplier.id };
+      } else {
+        where.id = { in: [] };
+      }
+    } else {
+      const scope = resolveStoreScope(guard.user);
+      if (scope.type === "store") {
+        where.product = { supermarketId: scope.supermarketId };
+      } else if (scope.type === "none") {
+        where.id = { in: [] };
+      }
+    }
+
     const batches = await prisma.inventoryBatch.findMany({
-      where:
-        filter === "expired"
-          ? {
-              quantity: { gt: 0 },
-              OR: [{ status: "expired" }, { expiryDate: { lt: now } }],
-            }
-          : filter === "expiring"
-            ? {
-                quantity: { gt: 0 },
-                expiryDate: { gte: now, lte: soon },
-              }
-            : undefined,
+      where,
       include: {
         product: { select: { id: true, name: true, barcode: true } },
         warehouseLocation: {
@@ -126,9 +152,22 @@ export async function POST(request: NextRequest) {
     const productId = BigInt(parsed.data.productId);
     const product = await prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, supermarketId: true, supplierId: true },
     });
     if (!product) return notFound("Product not found.");
+    if (isStoreStaffRole(guard.user.role)) {
+      if (!canAccessProduct(guard.user, product.supermarketId)) {
+        return forbidden("This product belongs to another supermarket.");
+      }
+    } else if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      if (!supplier || product.supplierId !== supplier.id) {
+        return forbidden("This product is not supplied by you.");
+      }
+    }
 
     let store = await prisma.store.findFirst({ orderBy: { createdAt: "asc" } });
     if (!store) {
