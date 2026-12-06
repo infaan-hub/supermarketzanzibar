@@ -4,6 +4,7 @@
 
 import type { NextRequest } from "next/server";
 import { requireExplorer, requireManager } from "@/lib/auth/request";
+import { resolveStoreDataScope } from "@/lib/supermarket-access";
 import { json, serverError, serviceUnavailable } from "@/lib/http";
 import {
   getDigitalTwinSnapshot,
@@ -19,7 +20,10 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    const snapshot = await getDigitalTwinSnapshot();
+    // Isolation: store staff / suppliers only see their own products in
+    // the twin; platform roles see the full flagship layout.
+    const scope = await resolveStoreDataScope(guard.user);
+    const snapshot = await getDigitalTwinSnapshot(false, scope);
     return json(snapshot);
   } catch (error) {
     if (isMissingTwinTables(error)) {
@@ -37,7 +41,8 @@ export async function POST(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    const snapshot = await initializeDigitalTwinLayout(guard.user.id);
+    const scope = await resolveStoreDataScope(guard.user);
+    const snapshot = await initializeDigitalTwinLayout(guard.user.id, scope);
     return json(snapshot, 201);
   } catch (error) {
     if (isMissingTwinTables(error)) {

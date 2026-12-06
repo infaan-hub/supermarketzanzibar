@@ -35,6 +35,27 @@ export function ownSupermarketId(user: CurrentUser): bigint | null {
 }
 
 /**
+ * Assignment invariant for accounts: every manager/marketmaster must be
+ * assigned to exactly one supermarket, and no other role may carry a
+ * supermarket assignment. Returns an error message when violated.
+ */
+export function storeAssignmentError(
+  role: string | null | undefined,
+  supermarketId: bigint | null | undefined,
+): string | null {
+  if (isStoreStaffRole(role)) {
+    if (!supermarketId) {
+      return "Manager and marketmaster accounts must be assigned to a supermarket.";
+    }
+    return null;
+  }
+  if (supermarketId) {
+    return "Only manager and marketmaster accounts can be assigned to a supermarket.";
+  }
+  return null;
+}
+
+/**
  * Resolves the effective supermarket scope for a caller.
  * - Store staff: always their own store (`none` when unassigned); any
  *   requested scope is ignored.
@@ -81,6 +102,34 @@ export function productScopeWhere(
   if (scope.type === "all") return {};
   if (scope.type === "none") return { id: { in: [] } };
   return { supermarketId: scope.supermarketId };
+}
+
+/** Product filter for global-showcase payloads (3D twin, realtime events). */
+export interface StoreDataScope {
+  supermarketId?: bigint;
+  supplierId?: bigint;
+}
+
+/**
+ * Resolves the product-data scope for showcase payloads: platform roles are
+ * unrestricted; store staff are locked to their supermarket (impossible id
+ * -1 when unassigned); suppliers to products they supply.
+ */
+export async function resolveStoreDataScope(
+  user: CurrentUser,
+): Promise<StoreDataScope | undefined> {
+  if (isPlatformRole(user.role)) return undefined;
+  if (normalizeRole(user.role) === "supplier") {
+    const supplier = await prisma.supplier.findFirst({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    return { supplierId: supplier?.id ?? -1n };
+  }
+  if (isStoreStaffRole(user.role)) {
+    return { supermarketId: ownSupermarketId(user) ?? -1n };
+  }
+  return undefined;
 }
 
 /** Minimal sale shape needed for access decisions. */

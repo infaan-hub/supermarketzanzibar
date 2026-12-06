@@ -6,6 +6,7 @@ import {
   productScopeWhere,
   resolveStoreScope,
   saleScopeWhere,
+  storeAssignmentError,
 } from "../lib/supermarket-access";
 
 function user(overrides: Partial<CurrentUser>): CurrentUser {
@@ -104,6 +105,21 @@ describe("supermarket isolation scope resolution", () => {
     expect(
       canAccessSale(admin, { userSupermarketId: 20n, itemSupermarketIds: [] }),
     ).toBe(true);
+  });
+
+  it("requires every manager/marketmaster to be assigned to a supermarket", () => {
+    expect(storeAssignmentError("manager", 10n)).toBeNull();
+    expect(storeAssignmentError("marketmaster", 10n)).toBeNull();
+    expect(storeAssignmentError("manager", null)).toMatch(/assigned to a supermarket/);
+    expect(storeAssignmentError("marketmaster", undefined)).toMatch(
+      /assigned to a supermarket/,
+    );
+    expect(storeAssignmentError("admin", null)).toBeNull();
+    expect(storeAssignmentError("viewer", null)).toBeNull();
+    expect(storeAssignmentError("supplier", null)).toBeNull();
+    expect(storeAssignmentError("customer", null)).toBeNull();
+    expect(storeAssignmentError("admin", 10n)).toMatch(/Only manager/);
+    expect(storeAssignmentError("customer", 10n)).toMatch(/Only manager/);
   });
 
   it("builds a staff sale filter covering own sales and own-product orders", () => {

@@ -14,6 +14,7 @@ import {
   validationError,
 } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
+import { saleScopeWhere } from "@/lib/supermarket-access";
 import { isEmailValid } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -28,11 +29,17 @@ export async function GET(request: NextRequest) {
     const page = searchParams.get("page");
 
     const where: Prisma.CustomerWhereInput = {};
-    // Supermarket scope: customers who bought from that supermarket's staff.
-    if (supermarketId && /^\d+$/.test(supermarketId)) {
-      where.AND = [
-        { sales: { some: { user: { supermarketId: BigInt(supermarketId) } } } },
-      ];
+    // Supermarket isolation: store staff are forced to their own store
+    // server-side — customers who have bought from that supermarket (sales
+    // rung up by its staff or containing its products). Platform roles may
+    // narrow by the requested supermarket.
+    const requestedSupermarketId =
+      supermarketId && /^\d+$/.test(supermarketId)
+        ? BigInt(supermarketId)
+        : undefined;
+    const scopeWhere = saleScopeWhere(guard.user, requestedSupermarketId);
+    if (Object.keys(scopeWhere).length > 0) {
+      where.AND = [{ sales: { some: scopeWhere } }];
     }
     if (search) {
       where.OR = [

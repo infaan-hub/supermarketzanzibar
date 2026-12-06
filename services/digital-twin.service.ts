@@ -28,6 +28,25 @@ import {
 import { recordAuditLog } from "@/lib/audit";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { ensureDigitalTwinSchema } from "@/lib/digital-twin/ensure-schema";
+import type { StoreDataScope } from "@/lib/supermarket-access";
+
+/**
+ * Prisma product filter for a caller-scoped snapshot. `undefined` means
+ * unrestricted (platform roles / public showcase).
+ */
+function twinProductWhere(
+  scope?: StoreDataScope,
+): Prisma.ProductWhereInput | undefined {
+  if (!scope) return undefined;
+  const where: Prisma.ProductWhereInput = {};
+  if (scope.supermarketId !== undefined) {
+    where.supermarketId = scope.supermarketId;
+  }
+  if (scope.supplierId !== undefined) {
+    where.supplierId = scope.supplierId;
+  }
+  return where;
+}
 import type {
   DigitalTwinSnapshot,
   TwinDepartmentNode,
@@ -90,7 +109,10 @@ function departmentCodeForProduct(
  * (Zones A-D), all 31 ThreeDAssets, ThreeDObjectMappings, and map existing real
  * Product records using their actual `Product.quantity`.
  */
-export async function initializeDigitalTwinLayout(actorId?: bigint | null) {
+export async function initializeDigitalTwinLayout(
+  actorId?: bigint | null,
+  scope?: StoreDataScope,
+) {
   // Automatically ensure all strictly additive Digital Twin tables & nullable
   // columns exist in PostgreSQL (safe & idempotent on existing Neon DBs).
   await ensureDigitalTwinSchema();
@@ -439,7 +461,7 @@ export async function initializeDigitalTwinLayout(actorId?: bigint | null) {
     summary: `Digital Twin synchronized (${products.length} products mapped).`,
   });
 
-  return getDigitalTwinSnapshot(true);
+  return getDigitalTwinSnapshot(true, scope);
 }
 
 const TWIN_SNAPSHOT_TTL_MS = 4_000;
@@ -460,10 +482,14 @@ if (!globalForTwinCache.__szTwinCacheSubscribed) {
   });
 }
 
-/** Build the complete live Digital Twin state directly from PostgreSQL (with fast in-flight deduplication & 4s cache). */
+/** Build the complete live Digital Twin state directly from PostgreSQL (with fast in-flight deduplication & 4s cache). Scoped snapshots (store staff / suppliers) bypass the shared cache so figures never leak across supermarkets. */
 export async function getDigitalTwinSnapshot(
   bypassCache = false,
+  scope?: StoreDataScope,
 ): Promise<DigitalTwinSnapshot> {
+  if (scope) {
+    return buildDigitalTwinSnapshotFromDb(scope);
+  }
   if (!bypassCache) {
     const cached = globalForTwinCache.__szTwinSnapshotCache;
     if (cached && cached.expiresAt > Date.now()) {
@@ -492,9 +518,12 @@ export async function getDigitalTwinSnapshot(
   return run;
 }
 
-async function buildDigitalTwinSnapshotFromDb(): Promise<DigitalTwinSnapshot> {
+async function buildDigitalTwinSnapshotFromDb(
+  scope?: StoreDataScope,
+): Promise<DigitalTwinSnapshot> {
   const now = new Date();
   const soonThreshold = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const productScope = twinProductWhere(scope);
 
   let store;
   try {
@@ -565,6 +594,9 @@ async function buildDigitalTwinSnapshotFromDb(): Promise<DigitalTwinSnapshot> {
         include: {
           department: true,
           positions: {
+            where: productScope
+              ? { OR: [{ productId: null }, { product: productScope }] }
+              : undefined,
             include: {
               product: {
                 select: {
@@ -595,7 +627,10 @@ async function buildDigitalTwinSnapshotFromDb(): Promise<DigitalTwinSnapshot> {
         orderBy: [{ rackCode: "asc" }, { levelCode: "asc" }, { positionCode: "asc" }],
       }),
       prisma.inventory.findMany({
-        where: { storeId: store.id },
+        where: {
+          storeId: store.id,
+          ...(productScope ? { product: productScope } : {}),
+        },
         include: {
           product: {
             select: {
@@ -616,13 +651,19 @@ async function buildDigitalTwinSnapshotFromDb(): Promise<DigitalTwinSnapshot> {
         },
       }),
       prisma.inventoryBatch.findMany({
-        where: { storeId: store.id, quantity: { gt: 0 } },
+        where: {
+          storeId: store.id,
+          quantity: { gt: 0 },
+          ...(productScope ? { product: productScope } : {}),
+        },
         orderBy: { expiryDate: "asc" },
       }),
       prisma.threeDObjectMapping.findMany({
         include: { asset: true },
       }),
-      prisma.product.count({ where: { isActive: true } }),
+      prisma.product.count({
+        where: { isActive: true, ...(productScope ?? {}) },
+      }),
     ]);
 
   // Aggregate warehouse stock by productId and by warehouseLocationId.
@@ -906,11 +947,12 @@ async function buildDigitalTwinSnapshotFromDb(): Promise<DigitalTwinSnapshot> {
 /** Phase 15: Global 3D search across products, barcodes, SKUs, shelves & warehouse racks. */
 export async function locateInDigitalTwin(
   rawQuery: string,
+  scope?: StoreDataScope,
 ): Promise<TwinLocateResult> {
   const query = rawQuery.trim();
   if (!query) return { query: "", matches: [] };
 
-  const snapshot = await getDigitalTwinSnapshot();
+  const snapshot = await getDigitalTwinSnapshot(false, scope);
   const q = query.toLowerCase();
 
   const matchesByProduct = new Map<

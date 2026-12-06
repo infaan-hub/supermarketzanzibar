@@ -9,7 +9,13 @@ import {
   authenticateTokenString,
   extractBearerToken,
 } from "@/lib/auth/request";
-import { isExplorerRole } from "@/lib/auth/roles";
+import { isExplorerRole, normalizeRole } from "@/lib/auth/roles";
+import {
+  isPlatformRole,
+  isStoreStaffRole,
+  ownSupermarketId,
+} from "@/lib/supermarket-access";
+import { prisma } from "@/lib/db";
 import { forbidden, unauthorized } from "@/lib/http";
 import { subscribeInventoryEvents } from "@/lib/realtime/event-bus";
 
@@ -28,6 +34,45 @@ export async function GET(request: NextRequest) {
   if (!isExplorerRole(auth.user.role)) {
     return forbidden("Authorized store viewer or staff access is required.");
   }
+
+  // Isolation: platform roles receive every event; store staff only events
+  // for their own supermarket's products, suppliers only their products.
+  const unrestricted = isPlatformRole(auth.user.role);
+  const ownStoreId = isStoreStaffRole(auth.user.role)
+    ? ownSupermarketId(auth.user)
+    : null;
+  let supplierId: bigint | null = null;
+  if (normalizeRole(auth.user.role) === "supplier") {
+    const supplier = await prisma.supplier.findFirst({
+      where: { userId: auth.user.id },
+      select: { id: true },
+    });
+    supplierId = supplier?.id ?? -1n;
+  }
+  const visibilityCache = new Map<string, boolean>();
+  const eventVisible = async (productId?: string): Promise<boolean> => {
+    if (unrestricted) return true;
+    if (!productId || !/^\d+$/.test(productId)) return false;
+    const cached = visibilityCache.get(productId);
+    if (cached !== undefined) return cached;
+    let visible = false;
+    try {
+      const product = await prisma.product.findUnique({
+        where: { id: BigInt(productId) },
+        select: { supermarketId: true, supplierId: true },
+      });
+      if (product) {
+        visible =
+          supplierId !== null
+            ? product.supplierId === supplierId
+            : ownStoreId !== null && product.supermarketId === ownStoreId;
+      }
+    } catch {
+      visible = false;
+    }
+    visibilityCache.set(productId, visible);
+    return visible;
+  };
 
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
@@ -52,7 +97,15 @@ export async function GET(request: NextRequest) {
       );
 
       unsubscribe = subscribeInventoryEvents((event) => {
-        send(`event: inventory\ndata: ${JSON.stringify(event)}\n\n`);
+        if (unrestricted) {
+          send(`event: inventory\ndata: ${JSON.stringify(event)}\n\n`);
+          return;
+        }
+        void eventVisible(event.productId).then((visible) => {
+          if (visible) {
+            send(`event: inventory\ndata: ${JSON.stringify(event)}\n\n`);
+          }
+        });
       });
 
       heartbeat = setInterval(() => {

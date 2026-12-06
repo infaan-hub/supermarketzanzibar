@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/jwt";
 import { ALL_ROLES, normalizeRole } from "@/lib/auth/roles";
 import { supermarketSeatError } from "@/services/supermarket.service";
+import { storeAssignmentError } from "@/lib/supermarket-access";
 import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
 
 export class AuthError extends Error {
@@ -366,9 +367,15 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
 
   await ensureUniqueUserFields(input.username, input.email, input.phone);
 
-  // Supermarket staff seats: managers/marketmasters may be assigned to a
-  // supermarket, capped at 2 managers and 3 marketmasters per supermarket.
+  // Supermarket assignment is mandatory for store staff: every manager and
+  // marketmaster belongs to exactly one supermarket, and no other role may
+  // carry an assignment. Seats are capped at 2 managers and 3
+  // marketmasters per supermarket.
   const supermarketId = input.supermarketId ?? null;
+  const assignmentError = storeAssignmentError(role, supermarketId);
+  if (assignmentError) {
+    throw new AuthError(assignmentError, 400, "bad_request");
+  }
   if (supermarketId !== null) {
     const supermarket = await prisma.supermarket.findUnique({
       where: { id: supermarketId },

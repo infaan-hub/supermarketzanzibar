@@ -3,6 +3,7 @@
 
 import type { NextRequest } from "next/server";
 import { requireExplorer } from "@/lib/auth/request";
+import { resolveStoreDataScope } from "@/lib/supermarket-access";
 import { json, serverError } from "@/lib/http";
 import { locateInDigitalTwin } from "@/services/digital-twin.service";
 
@@ -15,7 +16,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q") ?? "";
-    const result = await locateInDigitalTwin(q);
+    const scope = await resolveStoreDataScope(guard.user);
+    const result = await locateInDigitalTwin(q, scope);
     return json(result);
   } catch (error) {
     console.error("Locate in digital twin failed:", error);

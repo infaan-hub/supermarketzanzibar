@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,12 @@ import {
 } from "@/components/ui/table";
 import { useUsers } from "@/hooks/useUsers";
 import { useAuth } from "@/components/auth/auth-provider";
-import { createUser, deleteUser, updateUser } from "@/lib/api";
+import {
+  createUser,
+  deleteUser,
+  fetchSupermarketsSummary,
+  updateUser,
+} from "@/lib/api";
 import {
   ALL_ROLES,
   normalizeRole,
@@ -33,7 +38,13 @@ import {
   roleLabel,
 } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/format";
-import type { User } from "@/types/api";
+import type { SupermarketSummaryRow, User } from "@/types/api";
+
+/** Manager/marketmaster accounts must belong to exactly one supermarket. */
+function isStoreStaffRoleValue(role: string): boolean {
+  const normalized = normalizeRole(role);
+  return normalized === "manager" || normalized === "marketmaster";
+}
 
 function generateStrongPassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#!";
@@ -65,6 +76,10 @@ export default function UsersPage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [role, setRole] = useState("manager");
+  const [createSupermarketId, setCreateSupermarketId] = useState("");
+  const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>(
+    [],
+  );
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showCreatePassword, setShowCreatePassword] = useState(false);
@@ -79,12 +94,25 @@ export default function UsersPage() {
   const [editPhone, setEditPhone] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editRole, setEditRole] = useState("manager");
+  const [editSupermarketId, setEditSupermarketId] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
   const [editCompanyName, setEditCompanyName] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [editConfirmPassword, setEditConfirmPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSupermarketsSummary()
+      .then((res) => {
+        if (!cancelled) setSupermarkets(res.supermarkets ?? []);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Row-level busy & page notifications
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -112,6 +140,7 @@ export default function UsersPage() {
     setEditPhone(target.phone);
     setEditAddress(target.address ?? "");
     setEditRole(isKnown ? normalized : target.role);
+    setEditSupermarketId(target.supermarketId ?? "");
     setEditIsActive(target.is_active);
     setEditCompanyName("");
     setEditPassword("");
@@ -136,6 +165,12 @@ export default function UsersPage() {
       setFormError("Password and confirm password do not match.");
       return;
     }
+    if (isStoreStaffRoleValue(role) && !createSupermarketId) {
+      setFormError(
+        "Select the supermarket this account belongs to. Managers and marketmasters can only access their assigned supermarket.",
+      );
+      return;
+    }
 
     setCreating(true);
     try {
@@ -148,6 +183,9 @@ export default function UsersPage() {
         role,
         password,
         companyName: role === "supplier" ? companyName.trim() : undefined,
+        supermarketId: isStoreStaffRoleValue(role)
+          ? createSupermarketId
+          : undefined,
       });
       setUsername("");
       setFullName("");
@@ -158,6 +196,7 @@ export default function UsersPage() {
       setConfirmPassword("");
       setShowCreatePassword(false);
       setCompanyName("");
+      setCreateSupermarketId("");
       setShowCreate(false);
       setNotice(
         `${roleLabel(created.role)} account @${created.username} created. The user can now sign in at /login using their username or email and the password you set.`,
@@ -204,6 +243,11 @@ export default function UsersPage() {
         phone: editPhone.trim(),
         address: editAddress.trim(),
         ...(!isSelf && hasValidEditRole ? { role: normalizedEditRole } : {}),
+        // Assignment follows the role: store staff must name their
+        // supermarket; other roles carry no assignment.
+        ...(isStoreStaffRoleValue(normalizedEditRole)
+          ? { supermarketId: editSupermarketId || null }
+          : { supermarketId: null }),
         ...(!isSelf ? { is_active: editIsActive } : {}),
         ...(editPassword.length > 0 ? { password: editPassword } : {}),
         ...(normalizedEditRole === "supplier" && editCompanyName.trim()
@@ -474,6 +518,30 @@ export default function UsersPage() {
                   </div>
                 )}
 
+                {isStoreStaffRoleValue(role) && (
+                  <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                    <label className="text-xs font-medium text-muted">
+                      Assigned Supermarket *
+                    </label>
+                    <Select
+                      value={createSupermarketId}
+                      onChange={(e) => setCreateSupermarketId(e.target.value)}
+                      aria-label="Assigned supermarket"
+                      required
+                    >
+                      <option value="">Select supermarket</option>
+                      {supermarkets.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Select>
+                    <p className="text-[11px] text-muted">
+                      This account can only access this supermarket.
+                    </p>
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-muted">
@@ -645,6 +713,30 @@ export default function UsersPage() {
                     ))}
                   </Select>
                 </div>
+
+                {isStoreStaffRoleValue(normalizeRole(editRole)) && (
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted">
+                      Assigned Supermarket *
+                    </label>
+                    <Select
+                      value={editSupermarketId}
+                      onChange={(e) => setEditSupermarketId(e.target.value)}
+                      disabled={editingIsSelf}
+                      aria-label="Assigned supermarket"
+                    >
+                      <option value="">Select supermarket</option>
+                      {supermarkets.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Select>
+                    <p className="text-[11px] text-muted">
+                      This account can only access this supermarket.
+                    </p>
+                  </div>
+                )}
 
                 {normalizeRole(editRole) === "supplier" && (
                   <div className="space-y-1">

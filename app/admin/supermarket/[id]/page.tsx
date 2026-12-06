@@ -83,13 +83,13 @@ function StaffSection({
   async function handleUnassign(member: SupermarketStaffMember) {
     if (
       !window.confirm(
-        `Unassign ${member.full_name} from this supermarket? Their account is kept.`,
+        `Unassign ${member.full_name} from this supermarket and deactivate their account? Active manager/marketmaster accounts must belong to a supermarket. You can reactivate them later from Users once reassigned.`,
       )
     ) {
       return;
     }
     try {
-      await updateUser(member.id, { supermarketId: null });
+      await updateUser(member.id, { supermarketId: null, is_active: false });
       await onChanged();
     } catch (err) {
       setError(

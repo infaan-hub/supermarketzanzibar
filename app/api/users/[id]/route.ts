@@ -19,6 +19,7 @@ import {
   parseSupermarketId,
   supermarketSeatError,
 } from "@/services/supermarket.service";
+import { storeAssignmentError } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 
 function isMissingOptionalTable(error: unknown): boolean {
@@ -168,6 +169,31 @@ export async function PATCH(
     targetSupermarketId !== undefined
       ? targetSupermarketId
       : existing.supermarketId;
+
+  // Assignment invariant: an active manager/marketmaster must belong to a
+  // supermarket, and no other role may carry one. Enforced whenever role,
+  // assignment, or activation state changes (deactivating while
+  // unassigning stays allowed). Unrelated profile edits on legacy
+  // unassigned accounts are not blocked.
+  const willBeActive =
+    body.is_active !== undefined
+      ? Boolean(body.is_active)
+      : body.isActive !== undefined
+        ? Boolean(body.isActive)
+        : existing.isActive;
+  const touchesAssignment =
+    nextRole !== undefined ||
+    targetSupermarketId !== undefined ||
+    body.is_active !== undefined ||
+    body.isActive !== undefined;
+  if (touchesAssignment && willBeActive) {
+    const assignmentError = storeAssignmentError(
+      effectiveRole,
+      effectiveSupermarketId ?? null,
+    );
+    if (assignmentError) return badRequest(assignmentError);
+  }
+
   if (effectiveSupermarketId !== null && effectiveSupermarketId !== undefined) {
     if (targetSupermarketId !== undefined || nextRole !== undefined) {
       const seatError = await supermarketSeatError(

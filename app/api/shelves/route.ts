@@ -5,6 +5,8 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireExplorer, requireManager } from "@/lib/auth/request";
+import { resolveStoreScope } from "@/lib/supermarket-access";
+import { normalizeRole } from "@/lib/auth/roles";
 import {
   badRequest,
   conflict,
@@ -73,6 +75,8 @@ export async function GET(request: NextRequest) {
                 barcode: true,
                 price: true,
                 quantity: true,
+                supermarketId: true,
+                supplierId: true,
                 category: { select: { name: true } },
               },
             },
@@ -83,8 +87,39 @@ export async function GET(request: NextRequest) {
       orderBy: { shelfCode: "asc" },
     });
 
+    // Isolation: shelf fixtures are shared physical layout, but positioned
+    // products are filtered to the caller's own supermarket (suppliers:
+    // products they supply). Empty positions stay visible.
+    const scope = resolveStoreScope(guard.user);
+    let supplierScopeId: bigint | undefined;
+    if (normalizeRole(guard.user.role) === "supplier") {
+      const supplier = await prisma.supplier.findFirst({
+        where: { userId: guard.user.id },
+        select: { id: true },
+      });
+      supplierScopeId = supplier?.id ?? -1n;
+    }
+    const positionVisible = (product: {
+      supermarketId: bigint | null;
+      supplierId: bigint | null;
+    } | null): boolean => {
+      if (!product) return true;
+      if (supplierScopeId !== undefined) {
+        return product.supplierId === supplierScopeId;
+      }
+      if (scope.type === "store") {
+        return product.supermarketId === scope.supermarketId;
+      }
+      if (scope.type === "none") return false;
+      return true;
+    };
+
     return json({
-      shelves: shelves.map((s) => ({
+      shelves: shelves.map((s) => {
+        const visiblePositions = s.positions.filter((p) =>
+          positionVisible(p.product),
+        );
+        return {
         id: s.id,
         shelfCode: s.shelfCode,
         shelfName: s.shelfName,
@@ -92,8 +127,8 @@ export async function GET(request: NextRequest) {
         capacity: s.capacity,
         status: s.status,
         department: s.department,
-        totalUnits: s.positions.reduce((sum, p) => sum + p.quantity, 0),
-        positions: s.positions.map((p) => ({
+        totalUnits: visiblePositions.reduce((sum, p) => sum + p.quantity, 0),
+        positions: visiblePositions.map((p) => ({
           id: p.id,
           positionCode: p.positionCode,
           slotIndex: p.slotIndex,
@@ -113,7 +148,8 @@ export async function GET(request: NextRequest) {
               }
             : null,
         })),
-      })),
+        };
+      }),
     });
   } catch (error) {
     if (isMissingTwinTables(error)) {

@@ -4,9 +4,39 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
+import {
+  badRequest,
+  conflict,
+  forbidden,
+  json,
+  notFound,
+  serverError,
+} from "@/lib/http";
 import { requirePos, requireStaff } from "@/lib/auth/request";
+import type { CurrentUser } from "@/lib/auth/request";
+import {
+  isPlatformRole,
+  saleScopeWhere,
+} from "@/lib/supermarket-access";
 import { isEmailValid } from "@/lib/validation";
+
+/**
+ * Isolation: store staff may only access customers who have bought from
+ * their supermarket (platform roles unrestricted).
+ */
+async function assertCustomerAccess(
+  user: CurrentUser,
+  customerId: bigint,
+): Promise<boolean> {
+  if (isPlatformRole(user.role)) return true;
+  const scopeWhere = saleScopeWhere(user);
+  if (Object.keys(scopeWhere).length === 0) return true;
+  const found = await prisma.customer.findFirst({
+    where: { id: customerId, sales: { some: scopeWhere } },
+    select: { id: true },
+  });
+  return Boolean(found);
+}
 
 function parseId(raw: string): bigint | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -79,6 +109,9 @@ export async function GET(
   try {
     const detail = await loadCustomerDetail(customerId);
     if (!detail) return notFound("Customer not found.");
+    if (!(await assertCustomerAccess(guard.user, customerId))) {
+      return forbidden("This customer belongs to another supermarket.");
+    }
     return json(detail);
   } catch (error) {
     console.error("Get customer detail failed:", error);
@@ -112,6 +145,9 @@ export async function PATCH(
       include: { user: true },
     });
     if (!existing) return notFound("Customer not found.");
+    if (!(await assertCustomerAccess(guard.user, customerId))) {
+      return forbidden("This customer belongs to another supermarket.");
+    }
 
     const userData: Prisma.UserUpdateInput = {};
     const customerData: Prisma.CustomerUpdateInput = {};

@@ -550,8 +550,14 @@ export async function getDashboardOverview(
   };
 }
 
-/** Legacy stats endpoint, using the same corrected revenue and timezone rules. */
-export async function getDashboardStats(): Promise<DashboardStats> {
+/**
+ * Legacy stats endpoint, using the same corrected revenue and timezone rules.
+ * When `supermarketId` is given, every figure is scoped to that
+ * supermarket (store staff are always scoped by the route).
+ */
+export async function getDashboardStats(
+  supermarketId?: bigint,
+): Promise<DashboardStats> {
   const now = new Date();
   const today = buildDashboardPeriod("today", now);
   const week = buildDashboardPeriod("week", now);
@@ -559,18 +565,25 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
   const [todayTotals, weekTotals, monthTotals, pending, inventory, totalCustomers] =
     await Promise.all([
-      revenueTotals(revenueWhere(today.start, today.end)),
-      revenueTotals(revenueWhere(week.start, week.end)),
-      revenueTotals(revenueWhere(month.start, month.end)),
+      revenueTotals(revenueWhere(today.start, today.end, supermarketId)),
+      revenueTotals(revenueWhere(week.start, week.end, supermarketId)),
+      revenueTotals(revenueWhere(month.start, month.end, supermarketId)),
       prisma.sale.aggregate({
         where: {
           status: { not: "cancelled" },
           payment: { is: { status: "pending" } },
+          ...(supermarketId
+            ? { user: { is: { supermarketId } } }
+            : {}),
         },
         _count: { _all: true },
       }),
-      inventoryTotals(),
-      prisma.customer.count(),
+      inventoryTotals(supermarketId),
+      prisma.customer.count({
+        where: supermarketId
+          ? { sales: { some: { user: { supermarketId } } } }
+          : undefined,
+      }),
     ]);
 
   return {
