@@ -1,0 +1,159 @@
+// Admin supermarket management (`/admin/management`).
+//
+// Lists every registered supermarket; entering one opens its management
+// area (`/admin/management/:id`) where the admin manages that store's
+// products, categories, and stock.
+
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SkeletonText } from "@/components/ui/skeleton";
+import { ArrowRightIcon, SupermarketLogoIcon } from "@/components/ui/icons";
+import { fetchSupermarketsSummary } from "@/lib/api";
+import { formatCount, formatMoney } from "@/lib/format";
+import type { SupermarketSummaryRow } from "@/types/api";
+
+export default function AdminManagementPage() {
+  const [rows, setRows] = useState<SupermarketSummaryRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetchSupermarketsSummary();
+        if (!cancelled) setRows(response.supermarkets ?? []);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load supermarkets.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter((row) =>
+      [row.name, row.location, row.phone]
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [rows, search]);
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+      <PageHeader
+        title="Supermarket Management"
+        description="Enter a supermarket to manage its own products, categories, and stock."
+      />
+
+      <Input
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search by name, location, or phone…"
+        aria-label="Search supermarkets"
+        className="max-w-md"
+      />
+
+      {loading && rows.length === 0 ? (
+        <SkeletonText lines={5} />
+      ) : error ? (
+        <Card>
+          <CardContent className="space-y-3 p-6 text-center">
+            <p className="text-sm text-danger">{error}</p>
+            <Button
+              variant="secondary"
+              onClick={() => window.location.reload()}
+            >
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          title="No supermarkets found"
+          description="Register a supermarket first, then enter it here to manage its products and categories."
+          action={
+            <Link href="/admin/supermarket">
+              <Button>Go to supermarket registry</Button>
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((supermarket) => (
+            <Card key={supermarket.id} className="overflow-hidden">
+              {supermarket.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={supermarket.image_url}
+                  alt={supermarket.name}
+                  className="h-36 w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-36 items-center justify-center bg-surface-subtle text-muted">
+                  <SupermarketLogoIcon className="h-12 w-12" />
+                </div>
+              )}
+              <CardContent className="space-y-3 p-4">
+                <div>
+                  <p className="font-display text-base font-semibold text-foreground">
+                    {supermarket.name}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {[supermarket.location, supermarket.phone]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="secondary">
+                    {formatCount(supermarket.productsCount)} products
+                  </Badge>
+                  <Badge variant="secondary">
+                    {formatCount(supermarket.salesOrders)} orders ·{" "}
+                    {formatMoney(supermarket.salesRevenue)}
+                  </Badge>
+                  <Badge variant="secondary">
+                    Managers {supermarket.managersCount}/
+                    {supermarket.managerLimit} · Marketmasters{" "}
+                    {supermarket.marketmastersCount}/
+                    {supermarket.marketmasterLimit}
+                  </Badge>
+                </div>
+
+                <Link href={`/admin/management/${supermarket.id}`}>
+                  <Button size="sm" className="w-full">
+                    Enter supermarket
+                    <ArrowRightIcon className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

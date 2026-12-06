@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchCategories, invalidateApiCache } from "@/lib/api";
 import type { CategoriesResponse } from "@/types/api";
 
-export function useCategories(search?: string) {
+export function useCategories(search?: string, supermarketId?: string) {
   const [data, setData] = useState<CategoriesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -16,7 +16,7 @@ export function useCategories(search?: string) {
       try {
         setLoading(true);
         setError(null);
-        const d = await fetchCategories({ search, take: 100 });
+        const d = await fetchCategories({ search, supermarketId, take: 100 });
         if (!cancelled) setData(d);
       } catch (err) {
         if (!cancelled)
@@ -28,7 +28,7 @@ export function useCategories(search?: string) {
     return () => {
       cancelled = true;
     };
-  }, [search, tick]);
+  }, [search, supermarketId, tick]);
 
   const refresh = useCallback(() => {
     invalidateApiCache();

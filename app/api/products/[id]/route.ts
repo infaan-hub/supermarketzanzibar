@@ -282,6 +282,32 @@ export async function PATCH(
     } else {
       const catId = parseProductId(String(body.categoryId));
       if (!catId) return validationError({ categoryId: ["Invalid category."] });
+      // Isolation: the category must belong to the product's supermarket
+      // (or be a platform category). Effective owner accounts for a
+      // simultaneous admin reassignment in the same request.
+      const requestedOwner =
+        body.supermarketId !== undefined &&
+        body.supermarketId !== null &&
+        body.supermarketId !== ""
+          ? parseProductId(String(body.supermarketId))
+          : null;
+      const effectiveSupermarketId =
+        requestedOwner ?? currentProduct.supermarketId;
+      const category = await prisma.category.findUnique({
+        where: { id: catId },
+        select: { supermarketId: true },
+      });
+      if (!category) {
+        return validationError({ categoryId: ["Category not found."] });
+      }
+      if (
+        category.supermarketId &&
+        category.supermarketId !== effectiveSupermarketId
+      ) {
+        return validationError({
+          categoryId: ["Category belongs to another supermarket."],
+        });
+      }
       data.category = { connect: { id: catId } };
     }
   }

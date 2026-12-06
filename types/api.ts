@@ -227,6 +227,8 @@ export interface Category {
   name: string;
   description: string;
   productCount: number;
+  /** Owning supermarket id, or null for a platform-wide category. */
+  supermarketId?: string | null;
   image_available: boolean;
   createdAt: string;
   updatedAt: string;

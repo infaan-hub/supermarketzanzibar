@@ -6,8 +6,12 @@
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { json, serverError } from "@/lib/http";
+import { json, serverError, validationError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
+import {
+  isStoreStaffRole,
+  ownSupermarketId,
+} from "@/lib/supermarket-access";
 import {
   PRODUCT_CATEGORY_ROUTES,
   categoryRouteDescription,
@@ -18,8 +22,53 @@ export async function POST(request: NextRequest) {
   const guard = await requireProductManager(request);
   if (!guard.ok) return guard.response;
 
+  // Owner scope: staff seed under their own supermarket; admins seed
+  // platform categories unless a supermarket id is passed.
+  let ownerId: bigint | null = null;
+  if (isStoreStaffRole(guard.user.role)) {
+    const own = ownSupermarketId(guard.user);
+    if (!own) {
+      return validationError({
+        supermarketId: [
+          "Your account is not assigned to a supermarket, so you cannot seed categories.",
+        ],
+      });
+    }
+    ownerId = own;
+  } else {
+    const body = (await request.json().catch(() => null)) as {
+      supermarketId?: unknown;
+    } | null;
+    if (
+      body?.supermarketId !== undefined &&
+      body.supermarketId !== null &&
+      body.supermarketId !== ""
+    ) {
+      try {
+        ownerId = BigInt(String(body.supermarketId));
+      } catch {
+        return validationError({
+          supermarketId: ["Supermarket must be a numeric id."],
+        });
+      }
+      if (ownerId <= 0n) {
+        return validationError({
+          supermarketId: ["Supermarket must be a numeric id."],
+        });
+      }
+      const supermarket = await prisma.supermarket.findUnique({
+        where: { id: ownerId },
+        select: { id: true },
+      });
+      if (!supermarket) {
+        return validationError({ supermarketId: ["Supermarket not found."] });
+      }
+    }
+  }
+
   try {
     const existing = await prisma.category.findMany({
+      where: { supermarketId: ownerId },
       select: { name: true },
     });
     const plan = planCategoryRouteSeeding(existing.map((c) => c.name));
@@ -29,7 +78,10 @@ export async function POST(request: NextRequest) {
       // Re-check right before inserting so two managers opening the page at the
       // same time cannot create duplicate rows for the same route.
       const duplicate = await prisma.category.findFirst({
-        where: { name: { equals: route.category, mode: "insensitive" } },
+        where: {
+          name: { equals: route.category, mode: "insensitive" },
+          supermarketId: ownerId,
+        },
         select: { id: true },
       });
       if (duplicate) continue;
@@ -38,6 +90,7 @@ export async function POST(request: NextRequest) {
         data: {
           name: route.category,
           description: categoryRouteDescription(route),
+          supermarketId: ownerId,
         },
         select: { name: true },
       });

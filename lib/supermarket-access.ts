@@ -132,6 +132,42 @@ export async function resolveStoreDataScope(
   return undefined;
 }
 
+/**
+ * True when the caller may manage (rename/delete) a category: platform
+ * roles manage any; store staff only their own supermarket's categories
+ * (platform categories with NULL supermarket are admin-managed).
+ */
+export function canManageCategory(
+  user: CurrentUser,
+  categorySupermarketId: bigint | null,
+): boolean {
+  if (isPlatformRole(user.role)) return true;
+  if (!isStoreStaffRole(user.role)) return false;
+  const own = ownSupermarketId(user);
+  return own !== null && categorySupermarketId === own;
+}
+
+/**
+ * Category list visibility for picker-style lists: store staff see their
+ * own supermarket's categories plus platform (NULL) ones; platform roles
+ * see everything. When `exactSupermarketId` is given (management views),
+ * only that supermarket's own categories are visible.
+ */
+export function categoryListWhere(
+  user: CurrentUser,
+  exactSupermarketId?: bigint | null,
+): Prisma.CategoryWhereInput {
+  const scope = resolveStoreScope(user, exactSupermarketId);
+  if (scope.type === "all") return {};
+  if (scope.type === "none") return { id: { in: [] } };
+  if (exactSupermarketId && !isStoreStaffRole(user.role)) {
+    return { supermarketId: scope.supermarketId };
+  }
+  return {
+    OR: [{ supermarketId: scope.supermarketId }, { supermarketId: null }],
+  };
+}
+
 /** Minimal sale shape needed for access decisions. */
 export interface SaleAccessShape {
   userSupermarketId: bigint | null;

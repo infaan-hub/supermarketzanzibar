@@ -3,6 +3,8 @@ import type { CurrentUser } from "../lib/auth/request";
 import {
   canAccessProduct,
   canAccessSale,
+  canManageCategory,
+  categoryListWhere,
   productScopeWhere,
   resolveStoreScope,
   saleScopeWhere,
@@ -120,6 +122,25 @@ describe("supermarket isolation scope resolution", () => {
     expect(storeAssignmentError("customer", null)).toBeNull();
     expect(storeAssignmentError("admin", 10n)).toMatch(/Only manager/);
     expect(storeAssignmentError("customer", 10n)).toMatch(/Only manager/);
+  });
+
+  it("limits category management to the owning supermarket's staff", () => {
+    expect(canManageCategory(managerA, 10n)).toBe(true);
+    expect(canManageCategory(managerA, 20n)).toBe(false);
+    // Platform (unassigned) categories are admin-managed only.
+    expect(canManageCategory(managerA, null)).toBe(false);
+    expect(canManageCategory(marketmasterB, 20n)).toBe(true);
+    expect(canManageCategory(admin, null)).toBe(true);
+    expect(canManageCategory(admin, 20n)).toBe(true);
+  });
+
+  it("scopes category lists: staff see own + platform, exact views see one store", () => {
+    expect(categoryListWhere(managerA)).toEqual({
+      OR: [{ supermarketId: 10n }, { supermarketId: null }],
+    });
+    expect(categoryListWhere(admin)).toEqual({});
+    expect(categoryListWhere(admin, 20n)).toEqual({ supermarketId: 20n });
+    expect(categoryListWhere(unassignedManager)).toEqual({ id: { in: [] } });
   });
 
   it("builds a staff sale filter covering own sales and own-product orders", () => {

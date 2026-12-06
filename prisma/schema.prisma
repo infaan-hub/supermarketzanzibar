@@ -75,18 +75,25 @@ model Supermarket {
 
   products Product[]
 
+  categories Category[]
+
   @@map("supermarketzanzibar_supermarket")
 }
 
 model Category {
-  id          BigInt   @id @default(autoincrement())
-  name        String   @db.VarChar(200)
-  description String   @default("")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              BigInt       @id @default(autoincrement())
+  name            String       @db.VarChar(200)
+  description     String       @default("")
+  // Owning supermarket for store-specific categories; NULL is a platform
+  // category shared by every supermarket (legacy taxonomy).
+  supermarketId   BigInt?      @map("supermarket_id")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  products Product[]
+  supermarket Supermarket? @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  products    Product[]
 
+  @@index([supermarketId])
   @@map("supermarketzanzibar_category")
 }
 

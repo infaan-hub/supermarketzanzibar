@@ -1,11 +1,22 @@
 // GET  /api/categories - List categories with product counts.
 // POST /api/categories - Create a new category (marketmaster/manager/admin).
+//
+// Categories belong to a supermarket (`supermarketId`); NULL is a platform
+// category shared by every store (legacy taxonomy). Store staff create and
+// see only their supermarket's categories plus platform ones; admins may
+// create platform categories or assign one to a supermarket (the
+// `/admin/management/:id/category` area passes the supermarket id).
 
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { badRequest, created, json, serverError, validationError } from "@/lib/http";
 import { requireExplorer, requireProductManager } from "@/lib/auth/request";
+import {
+  categoryListWhere,
+  isStoreStaffRole,
+  ownSupermarketId,
+} from "@/lib/supermarket-access";
 
 export async function GET(request: NextRequest) {
   const guard = await requireExplorer(request);
@@ -14,10 +25,20 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
+    const supermarketParam = searchParams.get("supermarketId")?.trim();
     const take = searchParams.get("take");
     const page = searchParams.get("page");
 
+    const exactSupermarketId =
+      supermarketParam && /^\d+$/.test(supermarketParam)
+        ? BigInt(supermarketParam)
+        : undefined;
+    const scopeWhere = categoryListWhere(guard.user, exactSupermarketId);
+
     const where: Prisma.CategoryWhereInput = {};
+    if (Object.keys(scopeWhere).length > 0) {
+      where.AND = [scopeWhere];
+    }
     if (search) {
       where.OR = [
         { name: { contains: search, mode: "insensitive" } },
@@ -45,6 +66,7 @@ export async function GET(request: NextRequest) {
         name: c.name,
         description: c.description,
         productCount: c._count.products,
+        supermarketId: c.supermarketId ? c.supermarketId.toString() : null,
         image_available: false,
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
@@ -84,9 +106,63 @@ export async function POST(request: NextRequest) {
     return validationError({ name: ["Category name must be 200 characters or fewer."] });
   }
 
+  // Owning supermarket: staff always create under their own store; admins
+  // pass the supermarket explicitly (omitted = platform category).
+  let explicitSupermarketId: bigint | null = null;
+  if (
+    body.supermarketId !== undefined &&
+    body.supermarketId !== null &&
+    body.supermarketId !== ""
+  ) {
+    try {
+      explicitSupermarketId = BigInt(String(body.supermarketId));
+    } catch {
+      return validationError({
+        supermarketId: ["Supermarket must be a numeric id."],
+      });
+    }
+    if (explicitSupermarketId <= 0n) {
+      return validationError({
+        supermarketId: ["Supermarket must be a numeric id."],
+      });
+    }
+  }
+
+  let supermarketId: bigint | null;
+  if (isStoreStaffRole(guard.user.role)) {
+    const own = ownSupermarketId(guard.user);
+    if (!own) {
+      return validationError({
+        supermarketId: [
+          "Your account is not assigned to a supermarket, so you cannot create categories.",
+        ],
+      });
+    }
+    if (explicitSupermarketId && explicitSupermarketId !== own) {
+      return validationError({
+        supermarketId: [
+          "Categories can only be created under your own supermarket.",
+        ],
+      });
+    }
+    supermarketId = own;
+  } else {
+    supermarketId = explicitSupermarketId;
+  }
+
   try {
+    if (supermarketId !== null) {
+      const supermarket = await prisma.supermarket.findUnique({
+        where: { id: supermarketId },
+        select: { id: true },
+      });
+      if (!supermarket) {
+        return validationError({ supermarketId: ["Supermarket not found."] });
+      }
+    }
+
     const category = await prisma.category.create({
-      data: { name, description },
+      data: { name, description, supermarketId },
     });
 
     return created({
@@ -94,6 +170,9 @@ export async function POST(request: NextRequest) {
       name: category.name,
       description: category.description,
       productCount: 0,
+      supermarketId: category.supermarketId
+        ? category.supermarketId.toString()
+        : null,
       image_available: false,
       createdAt: category.createdAt,
       updatedAt: category.updatedAt,

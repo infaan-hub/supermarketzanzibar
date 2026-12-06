@@ -446,9 +446,20 @@ export async function POST(request: NextRequest) {
     if (categoryId !== null) {
       const category = await prisma.category.findUnique({
         where: { id: categoryId },
-        select: { id: true, name: true },
+        select: { id: true, name: true, supermarketId: true },
       });
       if (!category) return validation("categoryId", "Category not found.");
+      // Isolation: a product may only use its own supermarket's categories
+      // (or platform categories with no supermarket).
+      if (
+        category.supermarketId &&
+        category.supermarketId !== supermarketId
+      ) {
+        return validation(
+          "categoryId",
+          "Category belongs to another supermarket.",
+        );
+      }
       categoryNameForPlacement = category.name;
     }
 

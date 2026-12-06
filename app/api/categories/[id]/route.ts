@@ -6,12 +6,15 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
   badRequest,
+  forbidden,
   json,
   notFound,
   serverError,
   validationError,
 } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
+import { canManageCategory } from "@/lib/supermarket-access";
+import { isAdminRole } from "@/lib/auth/roles";
 
 function parseId(raw: string): bigint | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -42,6 +45,17 @@ export async function PATCH(
     return badRequest("Invalid JSON body.");
   }
 
+  // Isolation: only the owning supermarket's staff (or an admin) may
+  // manage this category.
+  const existingCategory = await prisma.category.findUnique({
+    where: { id: categoryId },
+    select: { supermarketId: true },
+  });
+  if (!existingCategory) return notFound("Category not found.");
+  if (!canManageCategory(guard.user, existingCategory.supermarketId)) {
+    return forbidden("This category belongs to another supermarket.");
+  }
+
   const data: Prisma.CategoryUpdateInput = {};
   if (body.name !== undefined) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -56,6 +70,31 @@ export async function PATCH(
       typeof body.description === "string" ? body.description.trim() : "";
   }
 
+  // Reassignment is admin-only; null makes it a platform category.
+  if (body.supermarketId !== undefined) {
+    if (!isAdminRole(guard.user.role)) {
+      return validationError({
+        supermarketId: ["Only an administrator can change the owning supermarket."],
+      });
+    }
+    if (body.supermarketId === null || body.supermarketId === "") {
+      data.supermarket = { disconnect: true };
+    } else {
+      const ownerId = parseId(String(body.supermarketId));
+      if (!ownerId) {
+        return validationError({ supermarketId: ["Invalid supermarket."] });
+      }
+      const owner = await prisma.supermarket.findUnique({
+        where: { id: ownerId },
+        select: { id: true },
+      });
+      if (!owner) {
+        return validationError({ supermarketId: ["Supermarket not found."] });
+      }
+      data.supermarket = { connect: { id: ownerId } };
+    }
+  }
+
   try {
     const updated = await prisma.category.update({
       where: { id: categoryId },
@@ -68,6 +107,9 @@ export async function PATCH(
       name: updated.name,
       description: updated.description,
       productCount: updated._count.products,
+      supermarketId: updated.supermarketId
+        ? updated.supermarketId.toString()
+        : null,
       image_available: false,
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,
@@ -96,6 +138,15 @@ export async function DELETE(
   if (!categoryId) return badRequest("Invalid category ID.");
 
   try {
+    const existingCategory = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { supermarketId: true },
+    });
+    if (!existingCategory) return notFound("Category not found.");
+    if (!canManageCategory(guard.user, existingCategory.supermarketId)) {
+      return forbidden("This category belongs to another supermarket.");
+    }
+
     // Detach any products pointing to this category before removing it.
     await prisma.$transaction([
       prisma.product.updateMany({

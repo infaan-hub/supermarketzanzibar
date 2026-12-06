@@ -30,6 +30,10 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261205020000_add_product_supermarket/migration.sql",
   ),
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261206000000_add_category_supermarket/migration.sql",
+  ),
 ];
 
 function isUsableDatabaseUrl(url) {

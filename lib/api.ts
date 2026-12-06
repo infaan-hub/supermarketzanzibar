@@ -446,6 +446,7 @@ export async function fetchCategories(
 export async function createCategory(input: {
   name: string;
   description?: string;
+  supermarketId?: string | null;
 }): Promise<Category> {
   return request<Category>("/api/categories", {
     method: "POST",
@@ -456,7 +457,7 @@ export async function createCategory(input: {
 
 export async function updateCategory(
   id: string,
-  input: { name?: string; description?: string },
+  input: { name?: string; description?: string; supermarketId?: string | null },
 ): Promise<Category> {
   return request<Category>(`/api/categories/${encodeURIComponent(id)}`, {
     method: "PATCH",
