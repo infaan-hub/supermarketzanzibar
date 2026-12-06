@@ -1,7 +1,7 @@
 // Store & POS configuration defaults and browser persistence.
 //
-// Keeps receipt headers, tax rate, low-stock thresholds, and paper width in
-// one strongly-typed module without requiring a breaking DB schema migration.
+// Keeps receipt headers, low-stock thresholds, and paper width in one
+// strongly-typed module without requiring a breaking DB schema migration.
 
 import { LOW_STOCK_THRESHOLD, REORDER_LEVEL } from "@/lib/inventory";
 
@@ -12,9 +12,6 @@ export interface StoreSettings {
   storeTagline: string;
   storePhone: string;
   storeAddress: string;
-  taxNumber: string;
-  /** Percentage, e.g. 15 means 15%. */
-  taxRatePercent: number;
   lowStockThreshold: number;
   reorderLevel: number;
   receiptWidth: ReceiptPaperWidth;
@@ -26,8 +23,6 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeTagline: "Fresh Food, Groceries & Everyday Essentials",
   storePhone: "+255 777 000 000",
   storeAddress: "Po. 1478, Stone Town Main Road, Zanzibar",
-  taxNumber: "",
-  taxRatePercent: 15,
   lowStockThreshold: LOW_STOCK_THRESHOLD,
   reorderLevel: REORDER_LEVEL,
   receiptWidth: "80mm",
@@ -38,8 +33,8 @@ const STORAGE_KEY = "sz_store_settings";
 export const SETTINGS_EVENT = "sz-settings-change";
 
 // Settings can be stored per supermarket (`sz_store_settings:<id>`) so each
-// supermarket has its own receipt branding, tax rate, and thresholds. The
-// unscoped key remains the global/shared settings.
+// supermarket has its own receipt branding and thresholds. The unscoped key
+// remains the global/shared settings.
 export function storeSettingsStorageKey(scopeId?: string | null): string {
   return scopeId && scopeId !== "all"
     ? `${STORAGE_KEY}:${scopeId}`
@@ -50,7 +45,6 @@ export function sanitizeStoreSettings(
   raw: Partial<StoreSettings> | null | undefined,
 ): StoreSettings {
   const input = raw ?? {};
-  const taxRate = Number(input.taxRatePercent);
   const lowThreshold = Number(input.lowStockThreshold);
   const reorder = Number(input.reorderLevel);
   const receiptWidth: ReceiptPaperWidth =
@@ -73,14 +67,6 @@ export function sanitizeStoreSettings(
       typeof input.storeAddress === "string"
         ? input.storeAddress.trim().slice(0, 200)
         : DEFAULT_STORE_SETTINGS.storeAddress,
-    taxNumber:
-      typeof input.taxNumber === "string"
-        ? input.taxNumber.trim().slice(0, 60)
-        : DEFAULT_STORE_SETTINGS.taxNumber,
-    taxRatePercent:
-      Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 50
-        ? Math.round(taxRate * 100) / 100
-        : DEFAULT_STORE_SETTINGS.taxRatePercent,
     lowStockThreshold:
       Number.isInteger(lowThreshold) && lowThreshold >= 0 && lowThreshold <= 10_000
         ? lowThreshold

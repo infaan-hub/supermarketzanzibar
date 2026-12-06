@@ -307,12 +307,10 @@ describe("store settings sanitization", () => {
   it("falls back to defaults on invalid or out-of-range values", () => {
     const clean = sanitizeStoreSettings({
       storeName: "   ",
-      taxRatePercent: 999,
       lowStockThreshold: -5,
       receiptWidth: "invalid" as never,
     });
     expect(clean.storeName).toBe(DEFAULT_STORE_SETTINGS.storeName);
-    expect(clean.taxRatePercent).toBe(DEFAULT_STORE_SETTINGS.taxRatePercent);
     expect(clean.lowStockThreshold).toBe(
       DEFAULT_STORE_SETTINGS.lowStockThreshold,
     );
@@ -322,14 +320,12 @@ describe("store settings sanitization", () => {
   it("preserves valid custom store settings", () => {
     const clean = sanitizeStoreSettings({
       storeName: "Zanzibar Fresh Mart",
-      taxRatePercent: 18,
+      lowStockThreshold: 12,
       receiptWidth: "58mm",
-      taxNumber: "102-334-556",
     });
     expect(clean.storeName).toBe("Zanzibar Fresh Mart");
-    expect(clean.taxRatePercent).toBe(18);
+    expect(clean.lowStockThreshold).toBe(12);
     expect(clean.receiptWidth).toBe("58mm");
-    expect(clean.taxNumber).toBe("102-334-556");
   });
 });
 
@@ -351,9 +347,7 @@ describe("text receipt formatting", () => {
       ],
       subtotal: 30000,
       discount: 2000,
-      taxAmount: 4200,
-      taxRatePercent: 15,
-      grandTotal: 32200,
+      grandTotal: 28000,
       paymentMethod: "mobile_money",
       paymentStatus: "confirmed",
       createdAt: new Date("2026-11-22T09:00:00Z"),
@@ -362,6 +356,7 @@ describe("text receipt formatting", () => {
     expect(output).toContain("SUPERMARKET ZANZIBAR RECEIPT");
     expect(output).toContain("Control #: ZN26112200000042");
     expect(output).toContain("Discount");
+    expect(output).not.toContain("Tax");
     expect(output).not.toContain("$");
   });
 });

@@ -169,14 +169,6 @@ export default function ShoppingCartPage() {
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between">
-                    <span className="text-muted">
-                      Tax ({cart.taxRatePercent}%)
-                    </span>
-                    <span className="font-medium tabular-nums">
-                      {formatMoney(cart.taxAmount)}
-                    </span>
-                  </div>
                   <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
                     <span>Total</span>
                     <span className="tabular-nums">

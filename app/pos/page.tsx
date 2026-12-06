@@ -879,7 +879,7 @@ export default function PosPage() {
               </div>
             </div>
 
-            {/* Subtotal, Tax & Total */}
+            {/* Subtotal, Discount & Total */}
             <div className="mt-4 space-y-2 text-xs">
               <div className="flex justify-between text-white/85">
                 <span>Sub Total</span>
@@ -895,12 +895,6 @@ export default function PosPage() {
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-white/85">
-                <span>Tax ({cart.taxRatePercent}%)</span>
-                <span className="font-semibold tabular-nums">
-                  {formatMoney(cart.taxAmount)}
-                </span>
-              </div>
               <div className="flex justify-between border-t border-white/15 pt-2.5 font-display text-base font-semibold text-white">
                 <span>TOTAL</span>
                 <span className="tabular-nums">

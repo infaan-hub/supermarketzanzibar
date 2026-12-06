@@ -264,12 +264,6 @@ export default function SaleDetailPage({
                   </span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span className="text-muted">Tax</span>
-                <span className="tabular-nums">
-                  {formatMoney(sale.taxAmount)}
-                </span>
-              </div>
               <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
                 <span>Grand Total</span>
                 <span className="tabular-nums">

@@ -744,7 +744,6 @@ export interface CheckoutPayload {
   customerPhone?: string;
   customerAddress?: string;
   paymentMethod: "cash" | "mobile_money" | "card" | "bank_transfer";
-  taxRatePercent?: number;
   discount?: number;
   idempotencyKey?: string;
 }
@@ -758,7 +757,6 @@ export interface CheckoutResponse {
     status: string;
     subtotal: number;
     discount: number;
-    taxAmount: number;
     grandTotal: number;
     paymentStatus: string;
     controlNumber: string;

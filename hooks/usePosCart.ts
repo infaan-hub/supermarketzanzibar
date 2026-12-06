@@ -1,14 +1,12 @@
 // Shared POS cart state.
 //
 // Persisted to localStorage so /pos, /shopping-cart, and the header badge
-// stay in sync across navigations. Uses authenticated `submitCheckout()`
-// and reads the live store tax rate from StoreSettings.
+// stay in sync across navigations. Uses authenticated `submitCheckout()`.
 
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchProductDetail, lookupBarcode, submitCheckout } from "@/lib/api";
-import { useStoreSettings } from "@/hooks/useStoreSettings";
 import { decodePickupCode, isPickupCode } from "@/lib/storefront/pickup-code";
 
 export interface CartItem {
@@ -44,8 +42,6 @@ export interface Receipt {
   customerEmail: string;
   subtotal: number;
   discount: number;
-  taxAmount: number;
-  taxRatePercent: number;
   grandTotal: number;
   items: Array<{
     productName: string;
@@ -132,7 +128,6 @@ export function readCartItemCount(): number {
 }
 
 export function usePosCart() {
-  const { settings } = useStoreSettings();
   const [cart, setCart] = useState<CartItem[]>(() => readJson(CART_KEY, []));
   const [customer, setCustomer] = useState<CustomerForm>(() =>
     readJson(CUSTOMER_KEY, EMPTY_CUSTOMER),
@@ -236,14 +231,10 @@ export function usePosCart() {
     }
   }, [discountInput]);
 
-  const taxRatePercent = settings.taxRatePercent;
-  const taxRate = taxRatePercent / 100;
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const parsedDiscount = Math.max(0, Number(discountInput) || 0);
   const discount = Math.min(parsedDiscount, subtotal);
-  const taxableAmount = Math.max(0, subtotal - discount);
-  const taxAmount = taxableAmount * taxRate;
-  const grandTotal = taxableAmount + taxAmount;
+  const grandTotal = Math.max(0, subtotal - discount);
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const addCartLine = useCallback((line: Omit<CartItem, "key" | "quantity">) => {
@@ -471,7 +462,6 @@ export function usePosCart() {
         customerPhone: customer.phone.trim() || undefined,
         customerAddress: customer.address.trim() || undefined,
         paymentMethod,
-        taxRatePercent,
         discount,
         idempotencyKey,
       });
@@ -483,8 +473,6 @@ export function usePosCart() {
         customerEmail: result.sale.customerEmail,
         subtotal: result.sale.subtotal,
         discount: result.sale.discount,
-        taxAmount: result.sale.taxAmount,
-        taxRatePercent,
         grandTotal: result.sale.grandTotal,
         items: cartSnapshot.map((i) => ({
           productName: i.unitId ? `${i.productName} (${i.unitId})` : i.productName,
@@ -541,7 +529,6 @@ export function usePosCart() {
     discountInput,
     setDiscountInput,
     discount,
-    taxRatePercent,
     checkingOut,
     receipt,
     setReceipt,
@@ -556,7 +543,6 @@ export function usePosCart() {
     setScanValue,
     handleScan,
     subtotal,
-    taxAmount,
     grandTotal,
     addCartLine,
     addToCart,

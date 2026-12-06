@@ -373,14 +373,6 @@ export default function CustomerOrdersPage() {
                     {formatMoney(order.subtotal)}
                   </strong>
                 </span>
-                {order.taxAmount > 0 && (
-                  <span>
-                    Tax:{" "}
-                    <strong className="text-white tabular-nums">
-                      {formatMoney(order.taxAmount)}
-                    </strong>
-                  </span>
-                )}
                 {order.discount > 0 && (
                   <span>
                     Discount:{" "}

@@ -20,14 +20,9 @@ import { fetchSaleDetail } from "@/lib/api";
 import type { SaleDetail } from "@/types/api";
 
 function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
-  const taxable = sale.subtotal - sale.discount;
-  const taxRatePercent =
-    taxable > 0
-      ? Number(((sale.taxAmount / taxable) * 100).toFixed(2))
-      : 0;
   const deliveryFee = Math.max(
     0,
-    sale.grandTotal - (sale.subtotal - sale.discount + sale.taxAmount),
+    sale.grandTotal - (sale.subtotal - sale.discount),
   );
 
   return {
@@ -37,8 +32,6 @@ function receiptFromSale(sale: SaleDetail): MarketPosReceiptData {
     customerEmail: sale.customerEmail,
     subtotal: sale.subtotal,
     discount: sale.discount,
-    taxAmount: sale.taxAmount,
-    taxRatePercent,
     deliveryFee,
     grandTotal: sale.grandTotal,
     items: sale.items.map((item) => ({

@@ -145,14 +145,9 @@ export default function ManagerPosPreorderPaymentPage() {
   const isCompleted = sale.status === "completed" || sale.status === "delivered";
   const paymentStatus =
     sale.payment?.status ?? (sale.paymentConfirmed ? "confirmed" : "pending");
-  const taxable = sale.subtotal - sale.discount;
-  const taxRatePercent =
-    taxable > 0
-      ? Number(((sale.taxAmount / taxable) * 100).toFixed(2))
-      : 0;
   const deliveryFee = Math.max(
     0,
-    sale.grandTotal - (sale.subtotal - sale.discount + sale.taxAmount),
+    sale.grandTotal - (sale.subtotal - sale.discount),
   );
 
   return (
@@ -250,12 +245,6 @@ export default function ManagerPosPreorderPaymentPage() {
                   </span>
                 </div>
               ) : null}
-              <div className="flex justify-between text-muted">
-                <span>Tax ({taxRatePercent}%)</span>
-                <span className="tabular-nums text-foreground">
-                  {formatMoney(sale.taxAmount)}
-                </span>
-              </div>
               {deliveryFee > 0 ? (
                 <div className="flex justify-between text-muted">
                   <span>Delivery</span>

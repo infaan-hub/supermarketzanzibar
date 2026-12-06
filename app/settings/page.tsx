@@ -1,7 +1,7 @@
 // Store & POS Settings page (`/settings`, admin only).
 //
-// Configures receipt headers, TIN/VAT number, live POS tax rate %, low-stock
-// thresholds, and thermal paper width, alongside live backend health diagnostics.
+// Configures receipt headers, low-stock thresholds, and thermal paper width,
+// alongside live backend health diagnostics.
 
 "use client";
 
@@ -32,10 +32,6 @@ export default function SettingsPage() {
   const [storeTagline, setStoreTagline] = useState(settings.storeTagline);
   const [storePhone, setStorePhone] = useState(settings.storePhone);
   const [storeAddress, setStoreAddress] = useState(settings.storeAddress);
-  const [taxNumber, setTaxNumber] = useState(settings.taxNumber);
-  const [taxRatePercent, setTaxRatePercent] = useState(
-    String(settings.taxRatePercent),
-  );
   const [lowStockThreshold, setLowStockThreshold] = useState(
     String(settings.lowStockThreshold),
   );
@@ -52,8 +48,6 @@ export default function SettingsPage() {
     setStoreTagline(settings.storeTagline);
     setStorePhone(settings.storePhone);
     setStoreAddress(settings.storeAddress);
-    setTaxNumber(settings.taxNumber);
-    setTaxRatePercent(String(settings.taxRatePercent));
     setLowStockThreshold(String(settings.lowStockThreshold));
     setReorderLevel(String(settings.reorderLevel));
     setReceiptWidth(settings.receiptWidth);
@@ -73,8 +67,6 @@ export default function SettingsPage() {
       storeTagline,
       storePhone,
       storeAddress,
-      taxNumber,
-      taxRatePercent: Number(taxRatePercent),
       lowStockThreshold: Number(lowStockThreshold),
       reorderLevel: Number(reorderLevel),
       receiptWidth,
@@ -101,8 +93,8 @@ export default function SettingsPage() {
         title="Store & POS Settings"
         description={
           scopeSupermarketId === "all"
-            ? "Configure global receipt branding, VAT rate, thermal paper width, and inventory alert thresholds."
-            : "Configure receipt branding, VAT rate, thermal paper width, and inventory alert thresholds for the selected supermarket."
+            ? "Configure global receipt branding, thermal paper width, and inventory alert thresholds."
+            : "Configure receipt branding, thermal paper width, and inventory alert thresholds for the selected supermarket."
         }
       />
 
@@ -149,35 +141,15 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-sm font-medium">TIN / VAT ID</label>
+                  <label className="text-sm font-medium">Store Address</label>
                   <Input
-                    placeholder="e.g. 123-456-789"
-                    value={taxNumber}
-                    onChange={(e) => setTaxNumber(e.target.value)}
+                    value={storeAddress}
+                    onChange={(e) => setStoreAddress(e.target.value)}
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium">Store Address</label>
-                <Input
-                  value={storeAddress}
-                  onChange={(e) => setStoreAddress(e.target.value)}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Tax Rate (%)</label>
-                  <Input
-                    type="number"
-                    min={0}
-                    max={50}
-                    step="0.5"
-                    value={taxRatePercent}
-                    onChange={(e) => setTaxRatePercent(e.target.value)}
-                  />
-                </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium">Low Stock Alert</label>
                   <Input

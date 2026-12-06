@@ -8,7 +8,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { submitCheckout } from "@/lib/api";
-import { useStoreSettings } from "@/hooks/useStoreSettings";
 
 export interface MarketPosScan {
   barcode: string;
@@ -45,8 +44,6 @@ export interface MarketPosReceipt {
   customerEmail: string;
   subtotal: number;
   discount: number;
-  taxAmount: number;
-  taxRatePercent: number;
   grandTotal: number;
   items: Array<{
     productName: string;
@@ -78,7 +75,6 @@ export function readMarketPosReceipt(): MarketPosReceipt | null {
 }
 
 export function useMarketPosCart() {
-  const { settings } = useStoreSettings();
   const [scans, setScans] = useState<MarketPosScan[]>(() =>
     readJson<MarketPosScan[]>(MARKET_POS_SCANS_KEY, []),
   );
@@ -139,9 +135,7 @@ export function useMarketPosCart() {
     () => scans.reduce((sum, scan) => sum + scan.price, 0),
     [scans],
   );
-  const taxRatePercent = settings.taxRatePercent;
-  const taxAmount = subtotal * (taxRatePercent / 100);
-  const grandTotal = subtotal + taxAmount;
+  const grandTotal = subtotal;
   const itemCount = scans.length;
   const baseUnitCount = useMemo(
     () =>
@@ -228,7 +222,6 @@ export function useMarketPosCart() {
       const result = await submitCheckout({
         barcodes,
         paymentMethod,
-        taxRatePercent,
         customerFullName: "Walk-in Customer",
         idempotencyKey,
       });
@@ -240,8 +233,6 @@ export function useMarketPosCart() {
         customerEmail: result.sale.customerEmail,
         subtotal: result.sale.subtotal,
         discount: result.sale.discount,
-        taxAmount: result.sale.taxAmount,
-        taxRatePercent,
         grandTotal: result.sale.grandTotal,
         items: scans.map((scan) => ({
           productName: scan.productName,
@@ -281,7 +272,7 @@ export function useMarketPosCart() {
     } finally {
       setCheckingOut(false);
     }
-  }, [paymentMethod, scans, taxRatePercent]);
+  }, [paymentMethod, scans]);
 
   return {
     scans,
@@ -295,8 +286,6 @@ export function useMarketPosCart() {
     itemCount,
     baseUnitCount,
     subtotal,
-    taxRatePercent,
-    taxAmount,
     grandTotal,
     hasBarcode,
     addScan,

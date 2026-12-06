@@ -25,8 +25,6 @@ export interface GenerateReceiptInput {
   items: ReceiptItem[];
   subtotal: number;
   discount?: number;
-  taxAmount: number;
-  taxRatePercent?: number;
   grandTotal: number;
   paymentMethod: string;
   paymentStatus: string;
@@ -35,7 +33,6 @@ export interface GenerateReceiptInput {
 
 export function generateReceipt(data: GenerateReceiptInput): string {
   const lines: string[] = [];
-  const taxLabel = `Tax (${data.taxRatePercent ?? 15}%)`;
   lines.push("=".repeat(56));
   lines.push("            SUPERMARKET ZANZIBAR RECEIPT");
   lines.push("=".repeat(56));
@@ -66,7 +63,6 @@ export function generateReceipt(data: GenerateReceiptInput): string {
   if (data.discount && data.discount > 0) {
     lines.push(`${"Discount".padEnd(42)} ${`-${formatTzs(data.discount)}`.padStart(13)}`);
   }
-  lines.push(`${taxLabel.padEnd(42)} ${formatTzs(data.taxAmount).padStart(13)}`);
   lines.push("-".repeat(56));
   lines.push(`${"Grand Total".padEnd(42)} ${formatTzs(data.grandTotal).padStart(13)}`);
   lines.push("");

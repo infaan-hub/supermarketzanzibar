@@ -1,8 +1,8 @@
 // Reports & End-of-Day Z-Report page (`/reports`, manager/admin only).
 //
 // Computes confirmed revenue, COGS (from Product.costPrice), gross profit &
-// margin %, tax collected, payment drawer breakdown, top profitable items,
-// and slow-moving stock across the Africa/Dar_es_Salaam business timezone.
+// margin %, payment drawer breakdown, top profitable items, and slow-moving
+// stock across the Africa/Dar_es_Salaam business timezone.
 
 "use client";
 
@@ -81,7 +81,6 @@ function exportReportCsv(report: ReportsResponse) {
     ["Gross Revenue (TZS)", String(report.financials.grossRevenue)],
     ["Subtotal (TZS)", String(report.financials.subtotalRevenue)],
     ["Discounts Given (TZS)", String(report.financials.discountsGiven)],
-    ["Tax Collected (TZS)", String(report.financials.taxCollected)],
     ["Cost of Goods Sold (TZS)", String(report.financials.costOfGoodsSold)],
     ["Gross Profit (TZS)", String(report.financials.grossProfit)],
     ["Gross Margin (%)", report.financials.grossMarginPercent.toFixed(2)],
@@ -425,12 +424,12 @@ export default function ReportsPage() {
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs font-medium text-muted">Tax Collected</p>
+            <p className="text-xs font-medium text-muted">Discounts Given</p>
             <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
-              {formatMoney(f.taxCollected)}
+              {formatMoney(f.discountsGiven)}
             </p>
             <p className="mt-1 text-xs text-muted">
-              Discounts: {formatMoney(f.discountsGiven)}
+              Avg order: {formatMoney(f.averageOrderValue)}
             </p>
           </CardContent>
         </Card>

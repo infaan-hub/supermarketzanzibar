@@ -78,12 +78,7 @@ export async function POST(request: NextRequest) {
         if (existingSale && existingSale.payment) {
           const subtotal = Number(existingSale.totalAmount);
           const discount = Number(existingSale.discount);
-          const taxAmount = Number(existingSale.tax);
           const grandTotal = Number(existingSale.finalAmount);
-          const existingTaxRate =
-            subtotal - discount > 0
-              ? Number(((taxAmount / (subtotal - discount)) * 100).toFixed(2))
-              : 0;
           const replayReceipt = generateReceipt({
             saleId: existingSale.id.toString(),
             controlNumber: existingSale.payment.controlNumber,
@@ -98,8 +93,6 @@ export async function POST(request: NextRequest) {
             })),
             subtotal,
             discount,
-            taxAmount,
-            taxRatePercent: existingTaxRate,
             grandTotal,
             paymentMethod: existingSale.paymentMethod,
             paymentStatus: existingSale.payment.status,
@@ -115,7 +108,6 @@ export async function POST(request: NextRequest) {
               status: existingSale.status,
               subtotal,
               discount,
-              taxAmount,
               grandTotal,
               paymentStatus: existingSale.payment.status,
               controlNumber: existingSale.payment.controlNumber,
@@ -152,13 +144,6 @@ export async function POST(request: NextRequest) {
         ? body.paymentMethod.trim().toLowerCase()
         : "cash";
     const paymentMethod = VALID_METHODS.has(rawMethod) ? rawMethod : "cash";
-
-    const rawTaxRate =
-      body.taxRatePercent !== undefined ? Number(body.taxRatePercent) : 15;
-    if (!Number.isFinite(rawTaxRate) || rawTaxRate < 0 || rawTaxRate > 50) {
-      return badRequest("taxRatePercent must be between 0 and 50.");
-    }
-    const taxRateDecimal = new Prisma.Decimal(rawTaxRate).div(100);
 
     const rawDiscount =
       body.discount !== undefined && body.discount !== ""
@@ -318,9 +303,7 @@ export async function POST(request: NextRequest) {
       const effectiveDiscount = requestedDiscount.gt(totalAmount)
         ? totalAmount
         : requestedDiscount;
-      const taxableSubtotal = totalAmount.minus(effectiveDiscount);
-      const taxAmount = taxableSubtotal.times(taxRateDecimal);
-      const finalAmount = taxableSubtotal.plus(taxAmount);
+      const finalAmount = totalAmount.minus(effectiveDiscount);
 
       // Verify optional customer FK if passed.
       let validCustomerId: bigint | null = null;
@@ -340,7 +323,6 @@ export async function POST(request: NextRequest) {
           userId: guard.user.id,
           idempotencyKey,
           totalAmount,
-          tax: taxAmount,
           discount: effectiveDiscount,
           finalAmount,
           paymentMethod,
@@ -466,7 +448,6 @@ export async function POST(request: NextRequest) {
 
     const subtotal = Number(sale.totalAmount);
     const discount = Number(sale.discount);
-    const taxAmount = Number(sale.tax);
     const grandTotal = Number(sale.finalAmount);
 
     const receipt = generateReceipt({
@@ -483,8 +464,6 @@ export async function POST(request: NextRequest) {
       })),
       subtotal,
       discount,
-      taxAmount,
-      taxRatePercent: rawTaxRate,
       grandTotal,
       paymentMethod: sale.paymentMethod,
       paymentStatus: sale.payment.status,
@@ -508,7 +487,6 @@ export async function POST(request: NextRequest) {
         status: sale.status,
         subtotal,
         discount,
-        taxAmount,
         grandTotal,
         paymentStatus: sale.payment.status,
         controlNumber: sale.payment.controlNumber,

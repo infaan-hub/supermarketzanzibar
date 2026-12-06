@@ -8,7 +8,7 @@ This document specifies how the Point of Sale (`/pos`) stays atomically synchron
 2. **Idempotency Protection (Phase 17)**:
    - `hooks/usePosCart.ts` attaches a unique `idempotencyKey` (`pos-<uuid>`) per checkout attempt.
    - Before mutating stock, `POST /api/checkout` checks `Sale.idempotencyKey`. If already processed, it replays the stored receipt (`idempotentReplay: true`) without double-charging or deducting stock twice.
-3. **Authoritative Server Pricing**: Line prices, discounts, and taxes are calculated from PostgreSQL `Product.price` using `Prisma.Decimal`. Client-supplied totals are ignored.
+3. **Authoritative Server Pricing**: Line prices and discounts are calculated from PostgreSQL `Product.price` using `Prisma.Decimal`. Client-supplied totals are ignored.
 4. **Transactional Stock & 3D Shelf Sync**:
    - Inside a single `prisma.$transaction`:
      - Conditional `product.updateMany({ where: { id, isActive: true, quantity: { gte: qty } }, data: { quantity: { decrement: qty } } })` prevents overselling under concurrent cashier traffic.

@@ -265,7 +265,6 @@ type SaleRow = {
   customerId: bigint | null;
   userId: bigint | null;
   totalAmount: unknown;
-  tax: unknown;
   discount: unknown;
   finalAmount: unknown;
   paymentMethod: string;
@@ -296,7 +295,6 @@ export function serializeSale(sale: SaleRow) {
     customer: sale.customerId ? sale.customerId.toString() : null,
     user: sale.userId ? sale.userId.toString() : null,
     total_amount: moneyString(sale.totalAmount as never),
-    tax: moneyString(sale.tax as never),
     discount: moneyString(sale.discount as never),
     final_amount: moneyString(sale.finalAmount as never),
     payment_method: sale.paymentMethod,

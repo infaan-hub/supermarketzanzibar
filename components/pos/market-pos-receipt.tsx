@@ -36,8 +36,6 @@ export interface MarketPosReceiptData {
   customerEmail?: string;
   subtotal: number;
   discount?: number;
-  taxAmount: number;
-  taxRatePercent?: number;
   /** Delivery fee included in the grand total, when applicable. */
   deliveryFee?: number;
   grandTotal: number;
@@ -75,7 +73,6 @@ export function MarketPosReceipt({
   supermarket,
 }: MarketPosReceiptProps) {
   const { settings } = useStoreSettings();
-  const taxRate = receipt.taxRatePercent ?? settings.taxRatePercent;
   const discount = Number(receipt.discount ?? 0);
   const deliveryFee = Number(receipt.deliveryFee ?? 0);
   const customer = receipt.customerFullName?.trim() || "Walk-in Customer";
@@ -237,12 +234,6 @@ export function MarketPosReceipt({
                 </span>
               </div>
             ) : null}
-            <div className="flex justify-between text-muted">
-              <span>Tax ({taxRate}%)</span>
-              <span className="tabular-nums text-foreground">
-                {formatMoney(receipt.taxAmount)}
-              </span>
-            </div>
             {deliveryFee > 0 ? (
               <div className="flex justify-between text-muted">
                 <span>Delivery</span>

@@ -34,8 +34,6 @@ export default function ManagerPosCartPage() {
     itemCount,
     baseUnitCount,
     subtotal,
-    taxRatePercent,
-    taxAmount,
     grandTotal,
     removeScan,
     removeLastProductScan,
@@ -190,12 +188,6 @@ export default function ManagerPosCartPage() {
                   <span>Subtotal</span>
                   <span className="tabular-nums text-foreground">
                     {formatMoney(subtotal)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-muted">
-                  <span>Tax ({taxRatePercent}%)</span>
-                  <span className="tabular-nums text-foreground">
-                    {formatMoney(taxAmount)}
                   </span>
                 </div>
                 <PosTotalBar

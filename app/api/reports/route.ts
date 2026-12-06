@@ -160,7 +160,6 @@ export async function GET(request: NextRequest) {
 
     let grossRevenue = 0;
     let subtotalRevenue = 0;
-    let taxCollected = 0;
     let discountsGiven = 0;
     let costOfGoodsSold = 0;
     let unitsSold = 0;
@@ -182,7 +181,6 @@ export async function GET(request: NextRequest) {
       const finalAmt = Number(sale.finalAmount);
       grossRevenue += finalAmt;
       subtotalRevenue += Number(sale.totalAmount);
-      taxCollected += Number(sale.tax);
       discountsGiven += Number(sale.discount);
 
       const method = (sale.payment?.paymentMethod ?? sale.paymentMethod ?? "other")
@@ -216,10 +214,10 @@ export async function GET(request: NextRequest) {
     }
 
     const confirmedOrders = confirmedSales.length;
-    const netSalesExTax = Math.max(0, subtotalRevenue - discountsGiven);
-    const grossProfit = netSalesExTax - costOfGoodsSold;
+    const netSales = Math.max(0, subtotalRevenue - discountsGiven);
+    const grossProfit = netSales - costOfGoodsSold;
     const grossMarginPercent =
-      netSalesExTax > 0 ? (grossProfit / netSalesExTax) * 100 : 0;
+      netSales > 0 ? (grossProfit / netSales) * 100 : 0;
     const averageOrderValue =
       confirmedOrders > 0 ? grossRevenue / confirmedOrders : 0;
 
@@ -443,7 +441,6 @@ export async function GET(request: NextRequest) {
         financials: {
           grossRevenue,
           subtotalRevenue,
-          taxCollected,
           discountsGiven,
           costOfGoodsSold,
           grossProfit,

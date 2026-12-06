@@ -49,7 +49,6 @@ async function loadSaleDetail(saleId: bigint) {
     paymentMethod: sale.payment?.paymentMethod ?? sale.paymentMethod,
     paymentConfirmed: sale.paymentConfirmed,
     subtotal: Number(sale.totalAmount),
-    taxAmount: Number(sale.tax),
     discount: Number(sale.discount),
     grandTotal: Number(sale.finalAmount),
     customerId: sale.customerId ? sale.customerId.toString() : null,

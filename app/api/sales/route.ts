@@ -96,7 +96,6 @@ export async function GET(request: NextRequest) {
           customerPhone: s.customerPhone || s.customer?.user.phone || "",
           itemsCount: s._count.items,
           totalAmount: Number(s.totalAmount),
-          taxAmount: Number(s.tax),
           discount: Number(s.discount),
           grandTotal: Number(s.finalAmount),
           status: s.status,

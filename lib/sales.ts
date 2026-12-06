@@ -14,7 +14,6 @@ export interface SaleCreateInput {
   customerId?: bigint | null;
   userId?: bigint | null;
   totalAmount: string;
-  tax?: string;
   discount?: string;
   finalAmount: string;
   paymentMethod: string;
@@ -53,7 +52,6 @@ export async function findManySales(options: SaleFindOptions = {}) {
         }
       : null,
     totalAmount: s.totalAmount,
-    taxAmount: s.tax,
     discount: s.discount,
     changeDue: s.finalAmount,
     grandTotal: s.finalAmount,

@@ -7,7 +7,6 @@ import { requireStaff } from "@/lib/auth/request";
 import { env } from "@/lib/env";
 import { BUSINESS_TIME_ZONE } from "@/lib/timezone";
 import { LOW_STOCK_THRESHOLD, REORDER_LEVEL } from "@/lib/inventory";
-import { DEFAULT_STORE_SETTINGS } from "@/lib/store-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +26,6 @@ export async function GET(request: NextRequest) {
     timeZone: BUSINESS_TIME_ZONE,
     smtpConfigured: env.smtpConfigured,
     nodeEnv: env.nodeEnv,
-    defaultTaxRatePercent: DEFAULT_STORE_SETTINGS.taxRatePercent,
     defaultLowStockThreshold: LOW_STOCK_THRESHOLD,
     defaultReorderLevel: REORDER_LEVEL,
     databaseConnected,

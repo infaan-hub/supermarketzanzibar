@@ -113,7 +113,6 @@ function downloadReceiptPng(sale: SaleDetail, settings: StoreSettings) {
 
   row("Subtotal", formatMoney(sale.subtotal));
   if (sale.discount > 0) row("Discount", `−${formatMoney(sale.discount)}`);
-  row("Tax", formatMoney(sale.taxAmount));
   row("Total", formatMoney(sale.grandTotal), true);
   y += 8;
 
@@ -283,9 +282,6 @@ export default function SaleReceiptPage({
           {settings.storePhone && (
             <p className="text-xs text-muted">Tel: {settings.storePhone}</p>
           )}
-          {settings.taxNumber && (
-            <p className="text-xs text-muted">TIN: {settings.taxNumber}</p>
-          )}
           <div className="mt-3 space-y-0.5 text-xs text-muted">
             <p>{formatBusinessDateTime(sale.createdAt)}</p>
             <p className="font-mono text-foreground">
@@ -336,10 +332,6 @@ export default function SaleReceiptPage({
               <span className="tabular-nums">−{formatMoney(sale.discount)}</span>
             </div>
           )}
-          <div className="flex justify-between">
-            <span className="text-muted">Tax</span>
-            <span className="tabular-nums">{formatMoney(sale.taxAmount)}</span>
-          </div>
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold text-foreground">
             <span>Grand Total</span>
             <span className="tabular-nums">{formatMoney(sale.grandTotal)}</span>

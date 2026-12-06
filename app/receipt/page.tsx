@@ -119,12 +119,6 @@ export default function ReceiptPage() {
             <span className="text-muted">Subtotal</span>
             <span>{formatMoney(receipt.subtotal)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted">
-              Tax ({receipt.taxRatePercent ?? settings.taxRatePercent}%)
-            </span>
-            <span>{formatMoney(receipt.taxAmount)}</span>
-          </div>
           <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
             <span>Total</span>
             <span>{formatMoney(receipt.grandTotal)}</span>

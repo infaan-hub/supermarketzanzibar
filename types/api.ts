@@ -436,7 +436,6 @@ export interface Sale {
   customerPhone?: string;
   itemsCount?: number;
   totalAmount: number | string;
-  taxAmount: number | string;
   discount: number | string;
   grandTotal: number | string;
   status: string;
@@ -453,7 +452,6 @@ export interface SaleDetail {
   paymentMethod: string;
   paymentConfirmed: boolean;
   subtotal: number;
-  taxAmount: number;
   discount: number;
   grandTotal: number;
   customerId: string | null;
@@ -516,7 +514,6 @@ export interface PosPreorderPaymentResponse {
     status: string;
     subtotal: number;
     discount: number;
-    taxAmount: number;
     grandTotal: number;
     paymentStatus: string;
     controlNumber: string;
@@ -672,7 +669,6 @@ export interface ReportsResponse {
   financials: {
     grossRevenue: number;
     subtotalRevenue: number;
-    taxCollected: number;
     discountsGiven: number;
     costOfGoodsSold: number;
     grossProfit: number;
@@ -716,7 +712,6 @@ export interface SystemInfoResponse {
   timeZone: string;
   smtpConfigured: boolean;
   nodeEnv: string;
-  defaultTaxRatePercent: number;
   defaultLowStockThreshold: number;
   defaultReorderLevel: number;
   databaseConnected: boolean;
@@ -1062,7 +1057,6 @@ export interface CustomerOrderRecord {
   controlNumber: string | null;
   deliveryLocation: string;
   subtotal: number;
-  taxAmount: number;
   discount: number;
   grandTotal: number;
   itemsCount: number;

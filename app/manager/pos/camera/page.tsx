@@ -41,8 +41,6 @@ export default function ManagerPosCameraPage() {
     itemCount,
     baseUnitCount,
     subtotal,
-    taxRatePercent,
-    taxAmount,
     grandTotal,
     hasBarcode,
     addScan,
@@ -341,12 +339,6 @@ export default function ManagerPosCameraPage() {
                 <span>Subtotal</span>
                 <span className="tabular-nums text-foreground">
                   {formatMoney(subtotal)}
-                </span>
-              </div>
-              <div className="flex justify-between text-muted">
-                <span>Tax ({taxRatePercent}%)</span>
-                <span className="tabular-nums text-foreground">
-                  {formatMoney(taxAmount)}
                 </span>
               </div>
               <div className="flex items-end justify-between pt-1">

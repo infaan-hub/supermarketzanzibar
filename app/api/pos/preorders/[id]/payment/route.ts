@@ -126,12 +126,7 @@ export async function POST(
 
     const subtotal = Number(existing.totalAmount);
     const discount = Number(existing.discount);
-    const taxAmount = Number(existing.tax);
     const grandTotal = Number(existing.finalAmount);
-    const taxRatePercent =
-      subtotal - discount > 0
-        ? Number(((taxAmount / (subtotal - discount)) * 100).toFixed(2))
-        : 0;
 
     const receipt = generateReceipt({
       saleId: saleId.toString(),
@@ -147,8 +142,6 @@ export async function POST(
       })),
       subtotal,
       discount,
-      taxAmount,
-      taxRatePercent,
       grandTotal,
       paymentMethod,
       paymentStatus: "confirmed",
@@ -173,7 +166,6 @@ export async function POST(
         status: "completed",
         subtotal,
         discount,
-        taxAmount,
         grandTotal,
         paymentStatus: "confirmed",
         controlNumber,
