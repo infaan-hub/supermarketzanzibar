@@ -2,7 +2,7 @@
 // Used by the auth guard while the session resolves and by the route-level
 // `app/loading.tsx` during segment transitions.
 
-import { SupermarketLogoIcon } from "@/components/ui/icons";
+import { MarketplaceLogo } from "@/components/ui/icons";
 
 export function AppLoading() {
   return (
@@ -12,15 +12,10 @@ export function AppLoading() {
       aria-live="polite"
     >
       <div className="flex flex-col items-center gap-4 text-center">
-        <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-primary text-white shadow-card">
-          <SupermarketLogoIcon className="h-7 w-7" />
+        <div className="animate-pulse rounded-2xl bg-[#FCFAEE] p-4 shadow-card">
+          <MarketplaceLogo className="h-auto w-52 max-w-full" />
         </div>
-        <div>
-          <p className="font-display text-base font-semibold text-foreground">
-            Marketplace
-          </p>
-          <p className="mt-1 text-xs font-medium text-muted">Loading..</p>
-        </div>
+        <p className="text-xs font-medium text-muted">Loading..</p>
       </div>
     </div>
   );

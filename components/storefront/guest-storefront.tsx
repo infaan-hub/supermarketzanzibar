@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CloseIcon, QrCodeIcon, StarIcon, ArrowRightIcon, SupermarketLogoIcon } from "@/components/ui/icons";
+import { CloseIcon, QrCodeIcon, StarIcon, ArrowRightIcon, MarketplaceMark } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useGuestBasket, type GuestCartItem } from "@/hooks/useGuestBasket";
 import {
@@ -38,8 +38,8 @@ export function StorefrontHeader({
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#4CAF50] text-white shadow-[0_6px_16px_rgba(76,175,80,0.4)]">
-              <SupermarketLogoIcon className="h-5 w-5" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+              <MarketplaceMark className="h-5 w-auto max-w-[80%]" />
             </span>
             <div>
               <span className="block font-display text-base font-extrabold tracking-tight text-white">
@@ -212,8 +212,8 @@ export function GuestPublicSidebar({
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#252528] lg:flex">
       {/* Supermarket Emblem Header */}
       <Link href="/" className="flex h-24 items-center gap-3 px-6">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#4CAF50] text-white shadow-[0_8px_20px_rgba(76,175,80,0.4)]">
-          <SupermarketLogoIcon className="h-6 w-6" />
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+          <MarketplaceMark className="h-6 w-auto max-w-[80%]" />
         </div>
         <div>
           <span className="block font-display text-lg font-extrabold tracking-tight text-white">

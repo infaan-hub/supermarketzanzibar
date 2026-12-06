@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { MarketplaceMark } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { fetchBootstrap } from "@/lib/api";
 
@@ -142,12 +143,8 @@ export default function RegisterPage() {
             href="/"
             className="inline-flex items-center gap-3 text-foreground"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#4CAF50] text-xs font-extrabold text-white shadow-[0_6px_16px_rgba(76,175,80,0.4)]">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="20" cy="21" r="1" />
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-              </svg>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+              <MarketplaceMark className="h-5 w-auto max-w-[80%]" />
             </span>
             <span className="font-display text-lg font-extrabold tracking-tight text-white">
               Marketplace

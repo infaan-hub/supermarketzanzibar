@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { SupermarketLogoIcon } from "@/components/ui/icons";
+import { MarketplaceMark } from "@/components/ui/icons";
 
 export default function NotFound() {
   return (
     <div className="flex min-h-[70dvh] items-center justify-center px-4 py-16">
       <div className="flex max-w-md flex-col items-center text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white shadow-card">
-          <SupermarketLogoIcon className="h-7 w-7" />
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FCFAEE] shadow-card">
+          <MarketplaceMark className="h-7 w-auto max-w-[80%]" />
         </div>
 
         <p className="mt-6 font-display text-5xl font-semibold tracking-tight text-foreground">
