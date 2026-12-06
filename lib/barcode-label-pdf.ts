@@ -1,9 +1,10 @@
 // Server-side Code 128 label PDF rendering.
 //
-// Each label is a 100mm x 62mm premium card (white stock, brand-green accent)
-// carrying the product name, category, price, barcode image and mono caption.
-// Single-label downloads stay one label per 100x62mm page for label printers;
-// product-wide downloads tile 8 labels onto each A4 sheet (2 columns x 4 rows).
+// Each label is a premium card (white stock, brand-green accent) carrying the
+// product name, category, price, barcode image and mono caption.
+// Single-label downloads stay one 100x62mm page per label for label printers;
+// product-wide downloads use the standard 16-up A4 sheet: 2 columns x 8 rows
+// of 99.1 x 33.9mm compact labels.
 
 import {
   PDFDocument,
@@ -18,18 +19,22 @@ import bwipjs from "bwip-js/node";
 const MM = 2.834645669291339;
 const mm = (value: number) => value * MM;
 
-// Label geometry (kept in millimetres so the sheet grid stays exact).
+// Single-label page geometry (label-printer format).
 const LABEL_WIDTH = mm(100);
 const LABEL_HEIGHT = mm(62);
+
+// A4 sheet geometry: standard 16-up label stock (e.g. Avery L7162).
 const A4_WIDTH = mm(210);
 const A4_HEIGHT = mm(297);
+const SHEET_LABEL_WIDTH = mm(99.1);
+const SHEET_LABEL_HEIGHT = mm(33.9);
 const SHEET_COLUMNS = 2;
-const SHEET_ROWS = 4;
+const SHEET_ROWS = 8;
 const SHEET_PER_PAGE = SHEET_COLUMNS * SHEET_ROWS;
-const SHEET_MARGIN_X = mm(5);
-// 4 x 62mm rows + 3 x 4mm gaps = 260mm, centred in the 297mm sheet height.
-const SHEET_MARGIN_Y = mm(18.5);
-const SHEET_GAP_Y = mm(4);
+const SHEET_MARGIN_X = mm(4.65);
+const SHEET_MARGIN_Y = mm(12.9);
+const SHEET_COLUMN_PITCH = mm(101.6); // 99.1mm label + 2.5mm gap
+const SHEET_ROW_PITCH = mm(33.9); // rows touch on L7162 stock
 
 const BRAND_GREEN = rgb(0.298, 0.686, 0.314); // #4CAF50
 const INK = rgb(0.11, 0.11, 0.12); // #1c1c1e
@@ -214,6 +219,154 @@ function drawLabel(
   });
 }
 
+/**
+ * Compact 99.1 x 33.9mm label used on the 16-up A4 sheet. Keeps the same
+ * information hierarchy (supermarket, product, price, barcode, caption) at
+ * smaller type sizes.
+ */
+function drawCompactLabel(
+  page: PDFPage,
+  label: BarcodeLabelData,
+  image: PDFImage,
+  fonts: LabelFonts,
+  originX: number,
+  originY: number,
+  width: number,
+  height: number,
+  logoImage?: PDFImage,
+) {
+  const { regular, bold, mono } = fonts;
+  const top = originY + height;
+
+  // White card with a hairline cut line and a slim brand-green accent.
+  page.drawRectangle({
+    x: originX + mm(1),
+    y: originY + mm(1),
+    width: width - mm(2),
+    height: height - mm(2),
+    color: rgb(1, 1, 1),
+    borderColor: HAIRLINE,
+    borderWidth: 0.6,
+  });
+  page.drawRectangle({
+    x: originX + mm(1),
+    y: top - mm(1.8),
+    width: width - mm(2),
+    height: mm(0.7),
+    color: BRAND_GREEN,
+  });
+
+  const innerLeft = originX + mm(3);
+  const innerRight = originX + width - mm(3);
+  const innerWidth = innerRight - innerLeft;
+
+  const supermarket = label.supermarket ?? null;
+  const hasSupermarket = Boolean(supermarket?.name);
+
+  if (hasSupermarket && supermarket) {
+    let textX = innerLeft;
+    if (logoImage) {
+      const logoSize = mm(3.4);
+      page.drawImage(logoImage, {
+        x: innerLeft,
+        y: top - mm(5.4),
+        width: logoSize,
+        height: logoSize,
+      });
+      textX += logoSize + mm(1.2);
+    }
+    page.drawText(
+      fitText(supermarket.name, bold, 6, innerRight - textX),
+      {
+        x: textX,
+        y: top - mm(4.6),
+        size: 6,
+        font: bold,
+        color: INK,
+      },
+    );
+    const sub = [supermarket.location, supermarket.phone]
+      .filter(Boolean)
+      .join(" · ");
+    if (sub) {
+      page.drawText(fitText(sub, regular, 4.8, innerRight - textX), {
+        x: textX,
+        y: top - mm(7.5),
+        size: 4.8,
+        font: regular,
+        color: MUTED,
+      });
+    }
+  }
+
+  const priceLabel = label.priceLabel ?? null;
+  const priceWidth = priceLabel
+    ? bold.widthOfTextAtSize(priceLabel, 7.5)
+    : 0;
+  const titleMaxWidth =
+    innerWidth - (priceWidth > 0 ? priceWidth + mm(3) : 0);
+  const titleY = top - mm(hasSupermarket ? 11.4 : 6.8);
+  const categoryY = top - mm(hasSupermarket ? 14.4 : 10);
+
+  page.drawText(
+    fitText(label.productName ?? "Product barcode", bold, 7.5, titleMaxWidth),
+    {
+      x: innerLeft,
+      y: titleY,
+      size: 7.5,
+      font: bold,
+      color: INK,
+    },
+  );
+
+  if (label.categoryName) {
+    page.drawText(
+      fitText(label.categoryName, regular, 5.5, titleMaxWidth),
+      {
+        x: innerLeft,
+        y: categoryY,
+        size: 5.5,
+        font: regular,
+        color: MUTED,
+      },
+    );
+  }
+
+  if (priceLabel) {
+    page.drawText(priceLabel, {
+      x: innerRight - priceWidth,
+      y: titleY,
+      size: 7.5,
+      font: bold,
+      color: INK,
+    });
+  }
+
+  const maxHeight = mm(hasSupermarket ? 12 : 16);
+  const imageScale = Math.min(
+    innerWidth / image.width,
+    maxHeight / image.height,
+  );
+  const imageWidth = image.width * imageScale;
+  const imageHeight = image.height * imageScale;
+  page.drawImage(image, {
+    x: originX + (width - imageWidth) / 2,
+    y: originY + mm(5),
+    width: imageWidth,
+    height: imageHeight,
+  });
+
+  const caption = fitText(label.value, mono, 5.5, innerWidth);
+  const captionWidth = mono.widthOfTextAtSize(caption, 5.5);
+  page.drawText(caption, {
+    x: originX + (width - captionWidth) / 2,
+    y: originY + mm(2.6),
+    size: 5.5,
+    font: mono,
+    color: MUTED,
+  });
+}
+
 async function embedBarcodeImage(
   pdf: PDFDocument,
   value: string,
@@ -296,8 +449,9 @@ export async function renderBarcodeLabelsPdf(
 }
 
 /**
- * Render A4 sheets with 8 labels per page (2 columns x 4 rows), for printing
- * a product's whole label run on plain A4 paper and cutting the cards out.
+ * Render standard 16-up A4 label sheets: 2 columns x 8 rows of 99.1 x 33.9mm
+ * compact labels, for printing a product's whole label run on A4 stock and
+ * cutting the cards out.
  */
 export async function renderBarcodeLabelSheetPdf(
   labels: BarcodeLabelData[],
@@ -312,23 +466,20 @@ export async function renderBarcodeLabelSheetPdf(
       const label = chunk[slot];
       const column = slot % SHEET_COLUMNS;
       const row = Math.floor(slot / SHEET_COLUMNS);
-      const x = SHEET_MARGIN_X + column * LABEL_WIDTH;
+      const x = SHEET_MARGIN_X + column * SHEET_COLUMN_PITCH;
       const y =
-        A4_HEIGHT -
-        SHEET_MARGIN_Y -
-        (row + 1) * LABEL_HEIGHT -
-        row * SHEET_GAP_Y;
+        A4_HEIGHT - SHEET_MARGIN_Y - (row + 1) * SHEET_ROW_PITCH;
       const image = await embedBarcodeImage(pdf, label.value);
       const logoImage = await embedSupermarketLogo(pdf, label);
-      drawLabel(
+      drawCompactLabel(
         page,
         label,
         image,
         fonts,
         x,
         y,
-        LABEL_WIDTH,
-        LABEL_HEIGHT,
+        SHEET_LABEL_WIDTH,
+        SHEET_LABEL_HEIGHT,
         logoImage,
       );
     }

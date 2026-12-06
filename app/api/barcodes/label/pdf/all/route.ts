@@ -1,9 +1,9 @@
 // GET /api/barcodes/label/pdf/all?productId=... - download every barcode
 // registered for one product as a single A4 PDF.
 //
-// The labels are tiled 8 per A4 sheet (2 columns x 4 rows), so a product's
-// whole label run can be printed on plain paper and cut up. The per-label
-// route keeps the 100mm x 62mm label-printer page size.
+// The labels are tiled 16 per A4 sheet (2 columns x 8 rows, 99.1 x 33.9mm),
+// so a product's whole label run can be printed on A4 label stock and cut up.
+// The per-label route keeps the 100mm x 62mm label-printer page size.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
