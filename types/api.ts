@@ -831,15 +831,33 @@ export interface DashboardDepartmentSummary {
   outOfStockCount: number;
 }
 
+export interface DashboardMetrics {
+  revenue: DashboardMetricDelta;
+  orders: DashboardMetricDelta;
+  averageOrderValue: DashboardMetricDelta;
+}
+
+/**
+ * One registered supermarket's slice of the dashboard. Returned only for the
+ * all-supermarkets admin scope so each store can be rendered with its own
+ * metrics, trend, inventory, sellers, and movements.
+ */
+export interface DashboardSupermarketBreakdown {
+  id: string;
+  name: string;
+  location: string;
+  metrics: DashboardMetrics;
+  trend: DashboardTrend;
+  inventory: DashboardInventory;
+  topSellers: DashboardTopSeller[];
+  stockMovements: DashboardStockMovement[];
+}
+
 export interface DashboardOverview {
   generatedAt: string;
   timeZone: string;
   range: DashboardRangeSummary;
-  metrics: {
-    revenue: DashboardMetricDelta;
-    orders: DashboardMetricDelta;
-    averageOrderValue: DashboardMetricDelta;
-  };
+  metrics: DashboardMetrics;
   trend: DashboardTrend;
   paymentMethods: DashboardPaymentMethod[];
   inventory: DashboardInventory;
@@ -851,6 +869,8 @@ export interface DashboardOverview {
   recentSales: DashboardRecentSale[];
   topSellers: DashboardTopSeller[];
   stockMovements: DashboardStockMovement[];
+  /** Per-supermarket breakdown for the all-supermarkets admin view. */
+  supermarkets?: DashboardSupermarketBreakdown[];
   /** Optional Phase 11 Digital Twin operational rollups (real DB queries). */
   operations?: {
     expiringSoonCount: number;

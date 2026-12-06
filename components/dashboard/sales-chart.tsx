@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import type {
   DashboardRangeSummary,
+  DashboardSupermarketBreakdown,
   DashboardTrend,
   DashboardTrendPoint,
 } from "@/types/api";
@@ -11,11 +12,19 @@ import {
   formatCount,
   formatMoney,
 } from "@/lib/format";
+import { dashboardStoreColor } from "@/lib/dashboard-colors";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { Panel, PanelEmpty, PanelHeader, PanelLink } from "./panel";
 
 const CHART_HEIGHT = 244;
 const SERIES_COLOR = "#4CAF50";
+
+interface ChartSeries {
+  id: string;
+  name: string;
+  color: string;
+  points: DashboardTrendPoint[];
+}
 
 function niceTicks(max: number): number[] {
   if (!(max > 0)) return [0];
@@ -63,12 +72,49 @@ function granularityLabel(granularity: DashboardTrend["granularity"]): string {
   return "daily";
 }
 
+function alignPoints(
+  base: DashboardTrendPoint[],
+  points: DashboardTrendPoint[],
+): DashboardTrendPoint[] {
+  if (base.length === 0) return points;
+  const byBucket = new Map(points.map((point) => [point.bucket, point]));
+  return base.map((point) => {
+    const found = byBucket.get(point.bucket);
+    return found
+      ? { ...point, revenue: found.revenue, orders: found.orders }
+      : { ...point, revenue: 0, orders: 0 };
+  });
+}
+
+function buildSeries(
+  trend: DashboardTrend,
+  stores?: DashboardSupermarketBreakdown[],
+): ChartSeries[] {
+  if (stores && stores.length > 0) {
+    return stores.map((store, index) => ({
+      id: store.id,
+      name: store.name,
+      color: dashboardStoreColor(index),
+      points: alignPoints(trend.points, store.trend.points),
+    }));
+  }
+
+  return [
+    {
+      id: "all",
+      name: "All sales",
+      color: SERIES_COLOR,
+      points: trend.points,
+    },
+  ];
+}
+
 function ChartPlot({
-  points,
+  series,
   range,
   granularity,
 }: {
-  points: DashboardTrendPoint[];
+  series: ChartSeries[];
   range: DashboardRangeSummary;
   granularity: DashboardTrend["granularity"];
 }) {
@@ -78,8 +124,9 @@ function ChartPlot({
 
   useEffect(() => {
     setActiveIndex(null);
-  }, [points]);
+  }, [series]);
 
+  const basePoints = series[0]?.points ?? [];
   const height = CHART_HEIGHT;
   const compact = width > 0 && width < 420;
   const margin = {
@@ -90,47 +137,71 @@ function ChartPlot({
   };
   const innerWidth = Math.max(0, width - margin.left - margin.right);
   const innerHeight = height - margin.top - margin.bottom;
-  const ticks = niceTicks(Math.max(0, ...points.map((point) => point.revenue)));
+  const ticks = niceTicks(
+    Math.max(0, ...series.flatMap((item) => item.points.map((point) => point.revenue))),
+  );
   const topTick = ticks[ticks.length - 1] ?? 0;
 
   const xFor = (index: number) =>
-    points.length <= 1
+    basePoints.length <= 1
       ? margin.left + innerWidth / 2
-      : margin.left + (innerWidth * index) / (points.length - 1);
+      : margin.left + (innerWidth * index) / (basePoints.length - 1);
   const yFor = (value: number) =>
     topTick === 0
       ? margin.top + innerHeight
       : margin.top + innerHeight - (value / topTick) * innerHeight;
 
-  const linePath = points
-    .map(
-      (point, index) =>
-        `${index === 0 ? "M" : "L"} ${xFor(index).toFixed(2)} ${yFor(
-          point.revenue,
-        ).toFixed(2)}`,
-    )
-    .join(" ");
   const baseline = margin.top + innerHeight;
-  const areaPath =
-    points.length > 1
-      ? `${linePath} L ${xFor(points.length - 1).toFixed(2)} ${baseline.toFixed(
-          2,
-        )} L ${xFor(0).toFixed(2)} ${baseline.toFixed(2)} Z`
-      : "";
+  const paths = series.map((item) => {
+    const linePath = item.points
+      .map(
+        (point, index) =>
+          `${index === 0 ? "M" : "L"} ${xFor(index).toFixed(2)} ${yFor(
+            point.revenue,
+          ).toFixed(2)}`,
+      )
+      .join(" ");
+    const areaPath =
+      series.length === 1 && item.points.length > 1
+        ? `${linePath} L ${xFor(item.points.length - 1).toFixed(2)} ${baseline.toFixed(
+            2,
+          )} L ${xFor(0).toFixed(2)} ${baseline.toFixed(2)} Z`
+        : "";
+    return { ...item, linePath, areaPath };
+  });
 
-  const totalOrders = points.reduce((sum, point) => sum + point.orders, 0);
-  const totalRevenue = points.reduce((sum, point) => sum + point.revenue, 0);
+  const totalOrders = series.reduce(
+    (sum, item) =>
+      sum + item.points.reduce((pointSum, point) => pointSum + point.orders, 0),
+    0,
+  );
+  const totalRevenue = series.reduce(
+    (sum, item) =>
+      sum + item.points.reduce((pointSum, point) => pointSum + point.revenue, 0),
+    0,
+  );
   const active =
-    activeIndex !== null && activeIndex < points.length
-      ? points[activeIndex]
+    activeIndex !== null && activeIndex < basePoints.length
+      ? basePoints[activeIndex]
       : null;
   const activeX = activeIndex !== null ? xFor(activeIndex) : 0;
-  const tooltipHalf = Math.min(96, Math.max(0, width / 2 - 8));
+  const tooltipWidth = Math.max(0, Math.min(230, width - 16));
+  const tooltipHalf = tooltipWidth / 2;
   const tooltipLeft = Math.min(
     Math.max(activeX, tooltipHalf),
     Math.max(tooltipHalf, width - tooltipHalf),
   );
   const labelWidth = compact ? 10 : 11;
+  const activeSeries = active
+    ? series.map((item) => ({
+        ...item,
+        point: item.points[activeIndex ?? 0],
+      }))
+    : [];
+  const activeOrders = activeSeries.reduce(
+    (sum, item) => sum + (item.point?.orders ?? 0),
+    0,
+  );
 
   return (
     <div ref={ref} className="relative">
@@ -142,205 +213,285 @@ function ChartPlot({
       ) : (
         <figure className="relative m-0" aria-labelledby={summaryId}>
           <figcaption id={summaryId} className="sr-only">
-        {`Revenue trend for ${range.label}: ${formatMoney(totalRevenue)} in ${formatCount(
-          totalOrders,
-        )} confirmed ${totalOrders === 1 ? "order" : "orders"}.`}
-      </figcaption>
+            {series.length > 1
+              ? `Revenue trend for ${range.label} by supermarket: ${series
+                  .map(
+                    (item) =>
+                      `${item.name} ${formatMoney(
+                        item.points.reduce(
+                          (sum, point) => sum + point.revenue,
+                          0,
+                        ),
+                      )}`,
+                  )
+                  .join("; ")}. ${formatCount(totalOrders)} confirmed ${
+                  totalOrders === 1 ? "order" : "orders"
+                } in total.`
+              : `Revenue trend for ${range.label}: ${formatMoney(
+                  totalRevenue,
+                )} in ${formatCount(totalOrders)} confirmed ${
+                  totalOrders === 1 ? "order" : "orders"
+                }.`}
+          </figcaption>
 
-      <svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        className="block max-w-full"
-        aria-hidden="true"
-        onPointerMove={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          if (rect.width === 0 || innerWidth === 0) return;
-          const pointerX =
-            ((event.clientX - rect.left) / rect.width) * width;
-          const ratio = (pointerX - margin.left) / innerWidth;
-          const index = Math.round(ratio * (points.length - 1));
-          if (index >= 0 && index < points.length) {
-            setActiveIndex(index);
-          }
-        }}
-        onPointerLeave={() => setActiveIndex(null)}
-      >
-        <text
-          x={0}
-          y={11}
-          fontSize={10}
-          fill="var(--color-muted)"
-          aria-hidden="true"
-        >
-          TSh
-        </text>
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            className="block max-w-full"
+            aria-hidden="true"
+            onPointerMove={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              if (rect.width === 0 || innerWidth === 0) return;
+              const pointerX =
+                ((event.clientX - rect.left) / rect.width) * width;
+              const ratio = (pointerX - margin.left) / innerWidth;
+              const index = Math.round(ratio * (basePoints.length - 1));
+              if (index >= 0 && index < basePoints.length) {
+                setActiveIndex(index);
+              }
+            }}
+            onPointerLeave={() => setActiveIndex(null)}
+          >
+            <text
+              x={0}
+              y={11}
+              fontSize={10}
+              fill="var(--color-muted)"
+              aria-hidden="true"
+            >
+              TSh
+            </text>
 
-        {ticks.map((tick) => {
-          const y = yFor(tick);
-          return (
-            <g key={tick}>
-              <line
-                x1={margin.left}
-                x2={width - margin.right}
-                y1={y}
-                y2={y}
-                stroke="var(--color-chart-grid)"
-                strokeWidth={1}
-              />
+            {ticks.map((tick) => {
+              const y = yFor(tick);
+              return (
+                <g key={tick}>
+                  <line
+                    x1={margin.left}
+                    x2={width - margin.right}
+                    y1={y}
+                    y2={y}
+                    stroke="var(--color-chart-grid)"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={margin.left - 8}
+                    y={y + 3}
+                    textAnchor="end"
+                    fontSize={labelWidth}
+                    fill="var(--color-muted)"
+                    className="tabular-nums"
+                  >
+                    {formatCompactNumber(tick)}
+                  </text>
+                </g>
+              );
+            })}
+
+            <line
+              x1={margin.left}
+              x2={width - margin.right}
+              y1={baseline}
+              y2={baseline}
+              stroke="var(--color-border-hover)"
+              strokeWidth={1.25}
+            />
+
+            {paths.map((item) => (
+              <g key={item.id}>
+                {item.areaPath ? (
+                  <path d={item.areaPath} fill={item.color} fillOpacity={0.1} />
+                ) : null}
+                {item.points.length > 1 ? (
+                  <path
+                    d={item.linePath}
+                    fill="none"
+                    stroke={item.color}
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                ) : null}
+                {item.points.length === 1 ? (
+                  <circle
+                    cx={xFor(0)}
+                    cy={yFor(item.points[0].revenue)}
+                    r={4}
+                    fill={item.color}
+                    stroke="#2a2a2e"
+                    strokeWidth={2}
+                  />
+                ) : null}
+              </g>
+            ))}
+
+            {labelIndexes(basePoints.length, width).map((index) => (
               <text
-                x={margin.left - 8}
-                y={y + 3}
-                textAnchor="end"
+                key={basePoints[index].bucket}
+                x={xFor(index)}
+                y={height - 8}
+                textAnchor={
+                  index === 0
+                    ? "start"
+                    : index === basePoints.length - 1
+                      ? "end"
+                      : "middle"
+                }
                 fontSize={labelWidth}
                 fill="var(--color-muted)"
                 className="tabular-nums"
               >
-                {formatCompactNumber(tick)}
+                {basePoints[index].label}
               </text>
-            </g>
-          );
-        })}
+            ))}
 
-        <line
-          x1={margin.left}
-          x2={width - margin.right}
-          y1={baseline}
-          y2={baseline}
-          stroke="var(--color-border-hover)"
-          strokeWidth={1.25}
-        />
+            {active ? (
+              <>
+                <line
+                  x1={activeX}
+                  x2={activeX}
+                  y1={margin.top}
+                  y2={baseline}
+                  stroke="var(--color-border-hover)"
+                  strokeWidth={1}
+                />
+                {activeSeries.map((item) =>
+                  item.point ? (
+                    <circle
+                      key={item.id}
+                      cx={activeX}
+                      cy={yFor(item.point.revenue)}
+                      r={3.5}
+                      fill={item.color}
+                      stroke="#2a2a2e"
+                      strokeWidth={2}
+                    />
+                  ) : null,
+                )}
+              </>
+            ) : null}
+          </svg>
 
-        {points.length > 1 ? (
-          <>
-            <path d={areaPath} fill={SERIES_COLOR} fillOpacity={0.1} />
-            <path
-              d={linePath}
-              fill="none"
-              stroke={SERIES_COLOR}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          </>
-        ) : null}
+          {active ? (
+            <div
+              className="pointer-events-none absolute top-0 z-10 max-h-[190px] overflow-y-auto rounded-md border border-white/10 bg-[#232327] px-3 py-2 shadow-card"
+              style={{ left: tooltipLeft, width: tooltipWidth }}
+              aria-hidden="true"
+            >
+              <p className="text-[11px] text-muted">{active.fullLabel}</p>
+              <ul className="mt-1.5 space-y-1">
+                {activeSeries.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-baseline justify-between gap-3"
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="truncate text-[11px] text-muted">
+                        {item.name}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] font-semibold tabular-nums text-foreground">
+                      {formatMoney(item.point?.revenue ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 border-t border-white/10 pt-1.5 text-[10px] text-muted">
+                {formatCount(activeOrders)}{" "}
+                {activeOrders === 1 ? "order" : "orders"} in this period
+              </p>
+            </div>
+          ) : null}
 
-        {points.length === 1 ? (
-          <circle
-            cx={xFor(0)}
-            cy={yFor(points[0].revenue)}
-            r={4}
-            fill={SERIES_COLOR}
-            stroke="#2a2a2e"
-            strokeWidth={2}
-          />
-        ) : null}
-
-        {labelIndexes(points.length, width).map((index) => (
-          <text
-            key={points[index].bucket}
-            x={xFor(index)}
-            y={height - 8}
-            textAnchor={
-              index === 0
-                ? "start"
-                : index === points.length - 1
-                  ? "end"
-                  : "middle"
-            }
-            fontSize={labelWidth}
-            fill="var(--color-muted)"
-            className="tabular-nums"
-          >
-            {points[index].label}
-          </text>
-        ))}
-
-        {active ? (
-          <>
-            <line
-              x1={activeX}
-              x2={activeX}
-              y1={margin.top}
-              y2={baseline}
-              stroke="var(--color-border-hover)"
-              strokeWidth={1}
-            />
-            <circle
-              cx={activeX}
-              cy={yFor(active.revenue)}
-              r={4}
-              fill={SERIES_COLOR}
-              stroke="#2a2a2e"
-              strokeWidth={2}
-            />
-          </>
-        ) : null}
-      </svg>
-
-      {active ? (
-        <div
-          className="pointer-events-none absolute top-0 z-10 w-[190px] -translate-x-1/2 rounded-md border border-white/10 bg-[#232327] px-3 py-2 shadow-card"
-          style={{ left: tooltipLeft }}
-          aria-hidden="true"
-        >
-          <p className="text-[11px] text-muted">{active.fullLabel}</p>
-          <p className="mt-1 flex items-baseline justify-between gap-3">
-            <span className="text-sm font-semibold tabular-nums text-foreground">
-              {formatMoney(active.revenue)}
-            </span>
-            <span className="text-[11px] text-muted">
-              {formatCount(active.orders)}{" "}
-              {active.orders === 1 ? "order" : "orders"}
-            </span>
-          </p>
-        </div>
-      ) : null}
-
-      <table className="sr-only">
-        <caption>
-          Revenue by {granularityLabel(granularity)} for {range.label}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Period</th>
-            <th scope="col">Revenue</th>
-            <th scope="col">Orders</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.bucket}>
-              <th scope="row">{point.fullLabel}</th>
-              <td>{formatMoney(point.revenue)}</td>
-              <td>{formatCount(point.orders)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          <table className="sr-only">
+            <caption>
+              Revenue by {granularityLabel(granularity)} for {range.label}
+              {series.length > 1 ? ", by supermarket" : ""}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Period</th>
+                {series.map((item) => (
+                  <th key={item.id} scope="col">
+                    {item.name}
+                  </th>
+                ))}
+                <th scope="col">Orders</th>
+              </tr>
+            </thead>
+            <tbody>
+              {basePoints.map((point, index) => (
+                <tr key={point.bucket}>
+                  <th scope="row">{point.fullLabel}</th>
+                  {series.map((item) => (
+                    <td key={item.id}>
+                      {formatMoney(item.points[index]?.revenue ?? 0)}
+                    </td>
+                  ))}
+                  <td>
+                    {formatCount(
+                      series.reduce(
+                        (sum, item) =>
+                          sum + (item.points[index]?.orders ?? 0),
+                        0,
+                      ),
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </figure>
       )}
     </div>
   );
 }
 
+function SeriesLegend({ series }: { series: ChartSeries[] }) {
+  if (series.length < 2) return null;
+
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-2 px-4 pb-1 pt-3 text-[11px] text-muted sm:px-5">
+      {series.map((item) => (
+        <li key={item.id} className="inline-flex min-w-0 items-center gap-1.5">
+          <span
+            className="h-1.5 w-3 shrink-0 rounded-full"
+            style={{ backgroundColor: item.color }}
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function SalesChart({
   trend,
   range,
+  stores,
 }: {
   trend: DashboardTrend;
   range: DashboardRangeSummary;
+  stores?: DashboardSupermarketBreakdown[];
 }) {
   const titleId = useId();
+  const bySupermarket = Boolean(stores && stores.length > 0);
+  const series = buildSeries(trend, stores);
 
   return (
     <Panel aria-labelledby={titleId}>
       <PanelHeader
         titleId={titleId}
         title="Sales trend"
-        description={`Confirmed revenue · ${granularityLabel(
-          trend.granularity,
-        )} · ${range.label}`}
+        description={`Confirmed revenue${
+          bySupermarket ? " by supermarket" : ""
+        } · ${granularityLabel(trend.granularity)} · ${range.label}`}
         action={<PanelLink href="/sales">View sales</PanelLink>}
       />
 
@@ -353,14 +504,16 @@ export function SalesChart({
         <>
           <div className="relative px-4 pt-4 sm:px-5">
             <ChartPlot
-              points={trend.points}
+              series={series}
               range={range}
               granularity={trend.granularity}
             />
           </div>
+          <SeriesLegend series={series} />
           <p className="border-t border-border/70 px-4 py-2.5 text-[11px] text-muted sm:px-5">
-            Confirmed revenue only — cancelled sales and unconfirmed payments
-            are excluded.
+            {bySupermarket
+              ? "One line per registered supermarket. Sales are attributed to the supermarket of the staff member who confirmed the order."
+              : "Confirmed revenue only — cancelled sales and unconfirmed payments are excluded."}
           </p>
         </>
       )}

@@ -1,6 +1,9 @@
 import type {
+  DashboardInventory,
   DashboardMetricDelta,
+  DashboardMetrics,
   DashboardOverview,
+  DashboardRangeSummary,
   DashboardTrend,
 } from "@/types/api";
 import {
@@ -9,11 +12,12 @@ import {
   formatMoneyAdaptive,
   formatPercent,
 } from "@/lib/format";
+import { dashboardStoreColor } from "@/lib/dashboard-colors";
 import { cn } from "@/lib/utils";
+import { SupermarketLogoIcon } from "@/components/ui/icons";
 import { MinusIcon, TrendDownIcon, TrendUpIcon } from "./icons";
 import {
   ChartLegend,
-  DonutChart,
   MiniBars,
   Sparkline,
   StackedBar,
@@ -27,13 +31,7 @@ const COLORS = {
   healthy: "#4CAF50",
   low: "#F59E0B",
   out: "#EF4444",
-  pending: "#F59E0B",
-  settled: "#4CAF50",
 };
-
-function percentOf(part: number, total: number): number {
-  return total > 0 ? Math.max(0, Math.min(1, part / total)) : 0;
-}
 
 function changeLabel(delta: DashboardMetricDelta): string {
   if (delta.direction === "new") {
@@ -112,9 +110,7 @@ function KpiCard({
           >
             {value}
           </span>
-          {delta ? (
-            <DeltaPill delta={delta} />
-          ) : null}
+          {delta ? <DeltaPill delta={delta} /> : null}
         </div>
 
         <div className="mt-3 flex-1">{chart}</div>
@@ -125,52 +121,19 @@ function KpiCard({
   );
 }
 
-function DonutBody({
-  segments,
-  total,
-  centerValue,
-  centerLabel,
-  ariaLabel,
-  legend = true,
+function MetricCards({
+  metrics,
+  inventory,
+  trend,
+  range,
+  scopeLabel,
 }: {
-  segments: MiniChartSegment[];
-  total?: number;
-  centerValue: React.ReactNode;
-  centerLabel: string;
-  ariaLabel: string;
-  legend?: boolean;
+  metrics: DashboardMetrics;
+  inventory: DashboardInventory;
+  trend: DashboardTrend;
+  range: DashboardRangeSummary;
+  scopeLabel?: string;
 }) {
-  return (
-    <div className="flex items-center gap-3">
-      <DonutChart
-        segments={segments}
-        total={total}
-        size={78}
-        thickness={8}
-        label={ariaLabel}
-      >
-        <span className="font-display text-sm font-semibold leading-none text-white tabular-nums">
-          {centerValue}
-        </span>
-        <span className="mt-1 text-[8px] font-semibold uppercase tracking-wider text-muted">
-          {centerLabel}
-        </span>
-      </DonutChart>
-      {legend ? (
-        <ChartLegend
-          segments={segments}
-          total={total}
-          className="min-w-0 flex-1"
-        />
-      ) : null}
-    </div>
-  );
-}
-
-export function MetricStrip({ data }: { data: DashboardOverview }) {
-  const { metrics, inventory, pendingPayments, range, trend, paymentMethods } =
-    data;
-
   const points = trend.points;
   const revenueSeries = points.map((point) => point.revenue);
   const orderSeries = points.map((point) => point.orders);
@@ -196,156 +159,190 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
     healthyProducts + lowOnly + inventory.outOfStockCount,
   );
 
-  const confirmedOrders = paymentMethods.reduce(
-    (sum, method) => sum + method.orders,
-    0,
-  );
-  const paymentSegments: MiniChartSegment[] = [
-    { label: "Confirmed", value: confirmedOrders, color: COLORS.settled },
-    { label: "Pending", value: pendingPayments.count, color: COLORS.pending },
-  ];
-
   const trendLabel = `${range.label} · ${granularityLabel(trend.granularity)}`;
+  const scopedPrefix = scopeLabel ? `${scopeLabel}: ` : "";
 
   return (
-    <section aria-label="Key metrics">
-      <dl className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard
-          label="Net sales"
-                    value={formatMoneyAdaptive(metrics.revenue.current)}
-          title={formatMoney(metrics.revenue.current)}
-          delta={metrics.revenue}
-          chart={
-            <Sparkline
-              values={revenueSeries}
-              color={COLORS.sales}
-              label={`Revenue trend for ${trendLabel}: ${formatMoney(
-                metrics.revenue.current,
-              )} in ${formatCount(metrics.orders.current)} confirmed orders.`}
-            />
-          }
-          footer={range.comparisonLabel}
-        />
+    <dl className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiCard
+        label="Net sales"
+        value={formatMoneyAdaptive(metrics.revenue.current)}
+        title={formatMoney(metrics.revenue.current)}
+        delta={metrics.revenue}
+        chart={
+          <Sparkline
+            values={revenueSeries}
+            color={COLORS.sales}
+            label={`${scopedPrefix}revenue trend for ${trendLabel}: ${formatMoney(
+              metrics.revenue.current,
+            )} in ${formatCount(metrics.orders.current)} confirmed orders.`}
+          />
+        }
+        footer={range.comparisonLabel}
+      />
 
-        <KpiCard
-          label="Orders"
-                    value={formatCount(metrics.orders.current)}
-          delta={metrics.orders}
-          chart={
-            <MiniBars
-              values={orderSeries}
-              color={COLORS.orders}
-              label={`Orders by ${granularityLabel(
-                trend.granularity,
-              )} for ${range.label}.`}
-            />
-          }
-          footer={range.comparisonLabel}
-        />
+      <KpiCard
+        label="Orders"
+        value={formatCount(metrics.orders.current)}
+        delta={metrics.orders}
+        chart={
+          <MiniBars
+            values={orderSeries}
+            color={COLORS.orders}
+            label={`${scopedPrefix}orders by ${granularityLabel(
+              trend.granularity,
+            )} for ${range.label}.`}
+          />
+        }
+        footer={range.comparisonLabel}
+      />
 
-        <KpiCard
-          label="Average order"
-                    value={formatMoneyAdaptive(metrics.averageOrderValue.current)}
-          title={formatMoney(metrics.averageOrderValue.current)}
-          delta={metrics.averageOrderValue}
-          chart={
-            <Sparkline
-              values={averageOrderSeries}
-              color={COLORS.average}
-              variant="line"
-              label={`Average order value by ${granularityLabel(
-                trend.granularity,
-              )} for ${range.label}.`}
-            />
-          }
-          footer={range.comparisonLabel}
-        />
+      <KpiCard
+        label="Average order"
+        value={formatMoneyAdaptive(metrics.averageOrderValue.current)}
+        title={formatMoney(metrics.averageOrderValue.current)}
+        delta={metrics.averageOrderValue}
+        chart={
+          <Sparkline
+            values={averageOrderSeries}
+            color={COLORS.average}
+            variant="line"
+            label={`${scopedPrefix}average order value by ${granularityLabel(
+              trend.granularity,
+            )} for ${range.label}.`}
+          />
+        }
+        footer={range.comparisonLabel}
+      />
 
-        <KpiCard
-          label="Low stock"
-                    value={formatCount(inventory.lowStockCount)}
-          chart={
-            <DonutBody
+      <KpiCard
+        label="Active products"
+        value={formatCount(inventory.activeProducts)}
+        chart={
+          <div className="space-y-2.5">
+            <StackedBar
               segments={stockSegments}
               total={stockTotal}
-              centerValue={formatPercent(
-                percentOf(inventory.lowStockCount, inventory.activeProducts),
-                0,
-              )}
-              centerLabel="low stock"
-              ariaLabel={`Stock health: ${formatCount(
+              label={`${scopedPrefix}active product health: ${formatCount(
                 healthyProducts,
               )} healthy, ${formatCount(lowOnly)} low stock, ${formatCount(
                 inventory.outOfStockCount,
               )} out of stock.`}
             />
-          }
-          footer={
-            inventory.outOfStockCount > 0 ? (
-              <span className="font-medium text-[#F59E0B]">
-                {formatCount(inventory.outOfStockCount)} out of stock
-              </span>
-            ) : (
-              <span>All items stocked</span>
-            )
-          }
-        />
+            <ChartLegend segments={stockSegments} total={stockTotal} />
+          </div>
+        }
+        footer={
+          <span>{formatCount(inventory.totalUnits)} units on hand</span>
+        }
+      />
+    </dl>
+  );
+}
 
-        <KpiCard
-          label="Pending payments"
-                    value={formatCount(pendingPayments.count)}
-          chart={
-            <DonutBody
-              segments={paymentSegments}
-              centerValue={formatPercent(
-                percentOf(
-                  pendingPayments.count,
-                  pendingPayments.count + confirmedOrders,
-                ),
-                0,
-              )}
-              centerLabel="pending"
-              ariaLabel={`Pending payments: ${formatCount(
-                pendingPayments.count,
-              )} pending and ${formatCount(confirmedOrders)} confirmed orders.`}
-            />
-          }
-          footer={
-            pendingPayments.count > 0 ? (
+export function MetricStrip({ data }: { data: DashboardOverview }) {
+  const stores = data.supermarkets ?? [];
+
+  if (stores.length > 0) {
+    return (
+      <section
+        aria-label="Key metrics by supermarket"
+        className="space-y-4 sm:space-y-5"
+      >
+        <div className="flex flex-col gap-2 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+              All supermarkets
+            </p>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm text-muted">
               <span
-                className="font-medium text-[#F59E0B]"
-                title={formatMoney(pendingPayments.amount)}
+                className="font-display text-lg font-semibold tabular-nums text-white"
+                title={formatMoney(data.metrics.revenue.current)}
               >
-                {formatMoneyAdaptive(pendingPayments.amount)} awaiting
+                {formatMoneyAdaptive(data.metrics.revenue.current)}
               </span>
-            ) : (
-              <span>None outstanding</span>
-            )
-          }
-        />
+              <span>net sales</span>
+              <DeltaPill delta={data.metrics.revenue} />
+              <span aria-hidden="true" className="px-1 text-white/30">
+                ·
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatCount(data.metrics.orders.current)}
+              </span>
+              <span>orders</span>
+              <span aria-hidden="true" className="px-1 text-white/30">
+                ·
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatMoneyAdaptive(data.metrics.averageOrderValue.current)}
+              </span>
+              <span>average order</span>
+              <span aria-hidden="true" className="px-1 text-white/30">
+                ·
+              </span>
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatCount(data.inventory.activeProducts)}
+              </span>
+              <span>active products</span>
+            </p>
+          </div>
+          <p className="shrink-0 text-[11px] text-muted">
+            {data.range.label} · per supermarket below
+          </p>
+        </div>
 
-        <KpiCard
-          label="Active products"
-                    value={formatCount(inventory.activeProducts)}
-          chart={
-            <div className="space-y-2.5">
-              <StackedBar
-                segments={stockSegments}
-                total={stockTotal}
-                label={`Active product health: ${formatCount(
-                  healthyProducts,
-                )} healthy, ${formatCount(lowOnly)} low stock, ${formatCount(
-                  inventory.outOfStockCount,
-                )} out of stock.`}
-              />
-              <ChartLegend segments={stockSegments} total={stockTotal} />
+        {stores.map((store, index) => (
+          <div key={store.id} className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-muted">
+                  <SupermarketLogoIcon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold text-white">
+                    {store.name}
+                  </h2>
+                  <p className="truncate text-[11px] text-muted">
+                    {store.location || "Registered supermarket"}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-white/[0.06] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: dashboardStoreColor(index) }}
+                  aria-hidden="true"
+                />
+                Supermarket
+              </span>
             </div>
-          }
-          footer={
-            <span>{formatCount(inventory.totalUnits)} units on hand</span>
-          }
-        />
-      </dl>
+
+            <MetricCards
+              metrics={store.metrics}
+              inventory={store.inventory}
+              trend={store.trend}
+              range={data.range}
+              scopeLabel={store.name}
+            />
+          </div>
+        ))}
+        <p className="text-[11px] leading-relaxed text-muted">
+          Store figures use the supermarket assigned to the cashier who
+          confirmed the order. Online orders without a cashier supermarket
+          appear only in the all-supermarkets total.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Key metrics">
+      <MetricCards
+        metrics={data.metrics}
+        inventory={data.inventory}
+        trend={data.trend}
+        range={data.range}
+      />
     </section>
   );
 }

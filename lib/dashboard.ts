@@ -7,6 +7,7 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { getDashboardSupermarketBreakdown } from "@/lib/dashboard-breakdown";
 import {
   buildDashboardBuckets,
   buildDashboardPeriod,
@@ -132,6 +133,7 @@ async function inventoryTotals(
 export async function getDashboardOverview(
   rangeKey: DashboardRange,
   supermarketId?: bigint,
+  options: { includeSupermarketBreakdown?: boolean } = {},
 ): Promise<DashboardOverview> {
   const now = new Date();
   const period = buildDashboardPeriod(rangeKey, now);
@@ -154,6 +156,7 @@ export async function getDashboardOverview(
     recentSalesRows,
     topSellerRows,
     stockMovementRows,
+    supermarketBreakdown,
   ] = await Promise.all([
     prisma.$queryRaw<TrendRow[]>`
       SELECT
@@ -283,6 +286,11 @@ export async function getDashboardOverview(
         product: { select: { name: true } },
       },
     }),
+    supermarketId
+      ? Promise.resolve([])
+      : options.includeSupermarketBreakdown
+        ? getDashboardSupermarketBreakdown(period, buckets)
+        : Promise.resolve([]),
   ]);
 
   const revenueByBucket = new Map<
@@ -518,6 +526,7 @@ export async function getDashboardOverview(
     recentSales,
     topSellers,
     stockMovements,
+    supermarkets: supermarketBreakdown,
     operations,
   };
 }

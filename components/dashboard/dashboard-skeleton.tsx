@@ -44,8 +44,8 @@ export function DashboardSkeleton() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-card md:grid-cols-3 xl:grid-cols-6">
-        {[1, 2, 3, 4, 5, 6].map((cell) => (
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-card xl:grid-cols-4">
+        {[1, 2, 3, 4].map((cell) => (
           <div key={cell} className="bg-white p-4">
             <Skeleton className="h-3 w-20" />
             <Skeleton className="mt-2.5 h-6 w-24" />
@@ -59,17 +59,11 @@ export function DashboardSkeleton() {
         <PanelSkeleton className="h-[380px]" />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <PanelSkeleton className="h-[330px]" />
-        <PanelSkeleton className="h-[330px]" />
-      </div>
+      <PanelSkeleton className="h-[330px]" />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 xl:grid-cols-2">
         <PanelSkeleton className="h-[360px]" />
-        <div className="space-y-5">
-          <PanelSkeleton className="h-[260px]" />
-          <PanelSkeleton className="h-[240px]" />
-        </div>
+        <PanelSkeleton className="h-[360px]" />
       </div>
     </div>
   );

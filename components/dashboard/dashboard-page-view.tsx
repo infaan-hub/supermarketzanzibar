@@ -16,7 +16,6 @@ import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { PaymentMethods } from "@/components/dashboard/payment-methods";
-import { LowStockTable } from "@/components/dashboard/low-stock";
 import { InventorySummary } from "@/components/dashboard/inventory-summary";
 import { RecentSales } from "@/components/dashboard/recent-sales";
 import { TopSellers } from "@/components/dashboard/top-sellers";
@@ -90,7 +89,6 @@ export function DashboardPageView({
         {variant === "admin" && <SupermarketSummary />}
 
         <MetricStrip data={data} />
-
         {!hideOpsSections && (
           <DigitalTwinOperations
             operations={data.operations}
@@ -99,22 +97,30 @@ export function DashboardPageView({
         )}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <SalesChart trend={data.trend} range={data.range} />
+          <SalesChart
+            trend={data.trend}
+            range={data.range}
+            stores={data.supermarkets}
+          />
           <PaymentMethods methods={data.paymentMethods} />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-          <LowStockTable
-            lowStock={data.lowStock}
-            inventory={data.inventory}
-          />
-          <InventorySummary inventory={data.inventory} />
-        </div>
+        <InventorySummary
+          inventory={data.inventory}
+          stores={data.supermarkets}
+        />
 
         {hideOpsSections ? (
           <div className="grid gap-5 xl:grid-cols-2">
-            <TopSellers sellers={data.topSellers} rangeLabel={data.range.label} />
-            <StockActivity movements={data.stockMovements} />
+            <TopSellers
+              sellers={data.topSellers}
+              rangeLabel={data.range.label}
+              stores={data.supermarkets}
+            />
+            <StockActivity
+              movements={data.stockMovements}
+              stores={data.supermarkets}
+            />
           </div>
         ) : (
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
@@ -123,8 +129,12 @@ export function DashboardPageView({
               <TopSellers
                 sellers={data.topSellers}
                 rangeLabel={data.range.label}
+                stores={data.supermarkets}
               />
-              <StockActivity movements={data.stockMovements} />
+              <StockActivity
+                movements={data.stockMovements}
+                stores={data.supermarkets}
+              />
             </div>
           </div>
         )}
