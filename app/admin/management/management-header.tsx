@@ -5,7 +5,11 @@ import { ArrowLeftIcon, SupermarketLogoIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Supermarket } from "@/types/api";
 
-export type ManagementSection = "overview" | "products" | "categories";
+export type ManagementSection =
+  | "overview"
+  | "products"
+  | "categories"
+  | "stock";
 
 /**
  * Shared header for the per-supermarket management area: brand row plus
@@ -34,6 +38,11 @@ export function ManagementStoreHeader({
         key: "categories",
         label: "Categories",
         href: `/admin/management/${supermarket.id}/category`,
+      },
+      {
+        key: "stock",
+        label: "Stock movements",
+        href: `/admin/management/${supermarket.id}/stock`,
       },
     ];
 

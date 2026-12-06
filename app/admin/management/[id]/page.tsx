@@ -198,8 +198,8 @@ export default function AdminManagementStorePage({
         />
         <SectionCard
           title="Stock movements"
-          description="Full stock movement ledger for this supermarket."
-          href="/admin/stock/movements"
+          description="Full stock movement ledger for this supermarket only."
+          href={`/admin/management/${id}/stock`}
           actionLabel="View movements"
           icon={<BarcodeIcon className="h-4 w-4" />}
         />
