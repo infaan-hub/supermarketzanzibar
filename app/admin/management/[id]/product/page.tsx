@@ -6,7 +6,7 @@
 
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,6 +28,7 @@ import {
   createProduct,
   fetchCategories,
   fetchSupermarket,
+  uploadProductImage,
 } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
 import type { Category, Supermarket } from "@/types/api";
@@ -57,6 +58,8 @@ export default function AdminManagementProductsPage({
   const [quantity, setQuantity] = useState("0");
   const [categoryId, setCategoryId] = useState("");
   const [description, setDescription] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -66,6 +69,11 @@ export default function AdminManagementProductsPage({
     Record<string, string>
   >({});
   const [stockBusyId, setStockBusyId] = useState<string | null>(null);
+
+  // Per-row photo upload state
+  const rowPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
+  const [photoBusyId, setPhotoBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +106,12 @@ export default function AdminManagementProductsPage({
     };
   }, [id]);
 
+  function handleSelectCreateImage(file: File | null) {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImageFile(file);
+    setImagePreview(file ? URL.createObjectURL(file) : null);
+  }
+
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
     if (creating) return;
@@ -114,14 +128,28 @@ export default function AdminManagementProductsPage({
         supermarketId: id,
         description: description.trim() || undefined,
       });
+
+      let photoNote = "";
+      if (imageFile) {
+        try {
+          await uploadProductImage(created.id, imageFile);
+          photoNote = " with photo";
+        } catch (imgErr) {
+          photoNote = `, but image upload failed: ${
+            imgErr instanceof Error ? imgErr.message : "upload error"
+          }`;
+        }
+      }
+
       setName("");
       setPrice("");
       setCostPrice("");
       setQuantity("0");
       setCategoryId("");
       setDescription("");
+      handleSelectCreateImage(null);
       setNotice(
-        `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"} (barcode ${created.barcode ?? "assigned"}).`,
+        `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
       );
       refresh();
     } catch (err) {
@@ -156,6 +184,26 @@ export default function AdminManagementProductsPage({
       );
     } finally {
       setStockBusyId(null);
+    }
+  }
+
+  async function handleRowPhoto(file: File | null) {
+    const productId = photoTargetId;
+    setPhotoTargetId(null);
+    if (!file || !productId || photoBusyId) return;
+    setPhotoBusyId(productId);
+    setFormError(null);
+    setNotice(null);
+    try {
+      await uploadProductImage(productId, file);
+      setNotice("Product photo updated.");
+      refresh();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Unable to upload photo.",
+      );
+    } finally {
+      setPhotoBusyId(null);
     }
   }
 
@@ -260,6 +308,44 @@ export default function AdminManagementProductsPage({
                 aria-label="Description"
               />
             </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
+                {imagePreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={imagePreview}
+                    alt="New product preview"
+                    className="h-full w-full object-contain p-1"
+                  />
+                ) : (
+                  <span className="text-[10px] font-semibold text-muted">
+                    No image
+                  </span>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="mgmt-product-image"
+                  className="cursor-pointer text-sm font-medium text-primary hover:underline"
+                >
+                  {imageFile ? "Change product image" : "Add product image"}
+                </label>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {imageFile
+                    ? `${imageFile.name} (${Math.round(imageFile.size / 1024)} KB)`
+                    : "JPG, PNG, WebP, or GIF up to 5 MB — uploaded right after the product is created."}
+                </p>
+                <Input
+                  id="mgmt-product-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  className="mt-2 max-w-xs"
+                  onChange={(event) =>
+                    handleSelectCreateImage(event.target.files?.[0] ?? null)
+                  }
+                />
+              </div>
+            </div>
             <Button type="submit" isLoading={creating}>
               Add product to {supermarket?.name ?? "this supermarket"}
             </Button>
@@ -295,6 +381,17 @@ export default function AdminManagementProductsPage({
         ) : (
           <Card>
             <CardContent className="p-0">
+              <input
+                ref={rowPhotoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="sr-only"
+                aria-label="Upload product photo"
+                onChange={(event) => {
+                  void handleRowPhoto(event.target.files?.[0] ?? null);
+                  event.target.value = "";
+                }}
+              />
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -309,15 +406,31 @@ export default function AdminManagementProductsPage({
                   {products.map((product) => (
                     <TableRow key={product.id}>
                       <TableCell>
-                        <Link
-                          href={`/admin/products/${product.id}`}
-                          className="font-medium text-foreground hover:text-primary"
-                        >
-                          {product.name}
-                        </Link>
-                        <p className="text-[11px] tabular-nums text-muted">
-                          {product.barcode}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          {product.image_available ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`/api/products/${product.id}/image?v=${encodeURIComponent(String(product.updatedAt ?? ""))}`}
+                              alt=""
+                              className="h-9 w-9 shrink-0 rounded-md object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-surface-subtle text-[9px] font-semibold text-muted">
+                              {product.name.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
+                          <div>
+                            <Link
+                              href={`/admin/products/${product.id}`}
+                              className="font-medium text-foreground hover:text-primary"
+                            >
+                              {product.name}
+                            </Link>
+                            <p className="text-[11px] tabular-nums text-muted">
+                              {product.barcode}
+                            </p>
+                          </div>
+                        </div>
                       </TableCell>
                       <TableCell className="text-muted">
                         {product.category?.name ?? "—"}
@@ -330,6 +443,21 @@ export default function AdminManagementProductsPage({
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={photoBusyId === product.id}
+                            onClick={() => {
+                              setPhotoTargetId(product.id);
+                              rowPhotoInputRef.current?.click();
+                            }}
+                          >
+                            {photoBusyId === product.id
+                              ? "…"
+                              : product.image_available
+                                ? "Photo"
+                                : "+ Photo"}
+                          </Button>
                           <Input
                             type="number"
                             min="1"
