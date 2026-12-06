@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
-  isCustomerRole,
   isPosRole,
   isSupplierRole,
   portalHref,
@@ -59,11 +58,7 @@ export function Header({
 
           {/* Pill Search / Workspace Bar matching the top of the reference design */}
           <Link
-            href={
-              isCustomerRole(user?.role)
-                ? "/dashboard"
-                : portalHref(user?.role, "/products")
-            }
+            href={portalHref(user?.role, "/products")}
             className="flex h-10 max-w-md flex-1 items-center justify-between gap-2 rounded-full border border-white/10 bg-[#141416] pl-4 pr-1.5 text-xs text-muted transition-colors hover:border-white/20"
           >
             <span className="truncate">

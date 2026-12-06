@@ -1,6 +1,6 @@
 // Shared premium receipt view for the Market POS.
 //
-// Used by both the in-store barcode checkout and the customer preorder flow.
+// Used by the in-store barcode checkout flows.
 // The card is intentionally ticket-like: a paid seal, dashed dividers, compact
 // line items, and clear totals. Printing hides the navigation actions.
 

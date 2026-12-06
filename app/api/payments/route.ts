@@ -64,7 +64,6 @@ export async function GET(request: NextRequest) {
               finalAmount: true,
               status: true,
               customerFullName: true,
-              customer: { select: { user: { select: { fullName: true } } } },
             },
           },
           confirmedBy: { select: { fullName: true, username: true } },
@@ -101,10 +100,7 @@ export async function GET(request: NextRequest) {
         amount: Number(p.sale.finalAmount),
         paymentMethod: p.paymentMethod,
         status: p.status,
-        customerName:
-          p.sale.customerFullName.trim() ||
-          p.sale.customer?.user.fullName.trim() ||
-          "Walk-in Customer",
+        customerName: p.sale.customerFullName.trim() || "Walk-in Customer",
         saleStatus: p.sale.status,
         confirmedBy:
           p.confirmedBy?.fullName || p.confirmedBy?.username || null,

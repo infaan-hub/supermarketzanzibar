@@ -145,7 +145,7 @@ export default function CategoriesPage() {
 
       <PageHeader
         title="Categories"
-        description="Organize products for POS filtering, storefront browsing, and reporting."
+        description="Organize products for POS filtering and reporting."
         actions={
           <Input
             placeholder="Search categories…"

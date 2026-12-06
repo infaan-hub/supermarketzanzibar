@@ -39,11 +39,13 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [successRole, setSuccessRole] = useState<string | null>(null);
   const [isBootstrapAdmin, setIsBootstrapAdmin] = useState(false);
+  const [bootstrapChecked, setBootstrapChecked] = useState(false);
 
   useEffect(() => {
     fetchBootstrap()
       .then((res) => setIsBootstrapAdmin(!res.hasAdmin))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setBootstrapChecked(true));
   }, []);
 
   function update<K extends keyof FormState>(key: K, value: string) {
@@ -111,7 +113,7 @@ export default function RegisterPage() {
         }
         return;
       }
-      setSuccessRole(typeof data.role === "string" ? data.role : "customer");
+      setSuccessRole(typeof data.role === "string" ? data.role : "admin");
       setTimeout(() => router.push("/login"), 1400);
     } catch {
       setError("Network error. Please try again.");
@@ -130,6 +132,54 @@ export default function RegisterPage() {
               : "Account created"}
           </p>
           <p className="mt-1 text-sm text-muted">Redirecting to sign in…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!bootstrapChecked) {
+    return (
+      <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
+        <p className="text-sm text-muted">Loading…</p>
+      </div>
+    );
+  }
+
+  // Public registration is first-admin bootstrap only. Once an administrator
+  // exists the form is closed; accounts are created by an admin instead.
+  if (!isBootstrapAdmin) {
+    return (
+      <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
+        <div className="w-full max-w-lg space-y-5">
+          <div className="space-y-2 text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-3 text-foreground"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+                <MarketplaceMark className="h-5 w-auto max-w-[80%]" />
+              </span>
+              <span className="font-display text-lg font-extrabold tracking-tight text-white">
+                Marketplace
+              </span>
+            </Link>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Registration closed
+            </h1>
+            <p className="text-sm text-muted">
+              New accounts are created by an administrator. Ask an admin for
+              access, then sign in below.
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-border bg-white p-6 shadow-card">
+            <Link
+              href="/login"
+              className="block rounded-md bg-[#171717] px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-[#262626]"
+            >
+              Sign in
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -290,10 +340,6 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link href="/login" className="font-medium text-foreground hover:text-primary hover:underline">
             Sign in
-          </Link>
-          <span className="mx-2 text-border-hover">·</span>
-          <Link href="/" className="font-medium text-foreground hover:text-primary hover:underline">
-            Back to store
           </Link>
         </p>
       </div>

@@ -3,9 +3,9 @@
 // The market POS scans one label per physical unit. Checkout uses these
 // helpers to resolve every scanned code, build authoritative sale lines from
 // PostgreSQL prices, and stamp the exact labels as sold inside the same
-// transaction as the stock deduction. Older product-quantity checkouts and
-// customer preorders consume unsold unit labels FIFO so the barcode viewer
-// stays in sync with stock.
+// transaction as the stock deduction. Older product-quantity checkouts
+// consume unsold unit labels FIFO so the barcode viewer stays in sync
+// with stock.
 
 import { Prisma } from "@prisma/client";
 import { normalizeBarcode } from "@/lib/barcodes";
@@ -290,9 +290,8 @@ export async function markScannedBarcodesSold(
 /**
  * Consume unsold unit labels for a product-quantity sale (old POS flow).
  *
- * Customer preorders reserve labels when the order is placed and call this
- * again when payment is confirmed. Labels already linked to this sale are
- * counted first so the second call cannot consume a second set of labels.
+ * Labels already linked to this sale are counted first so a repeat call
+ * cannot consume a second set of labels.
  */
 export async function markSaleBarcodesSold(
   tx: Prisma.TransactionClient,

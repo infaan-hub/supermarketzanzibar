@@ -282,16 +282,7 @@ export default function SaleDetailPage({
             <CardContent className="space-y-2 text-sm">
               <div className="flex justify-between gap-2">
                 <span className="text-muted">Name</span>
-                {sale.customerId ? (
-                  <Link
-                    href={`/customers/${sale.customerId}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {sale.customerFullName}
-                  </Link>
-                ) : (
-                  <span className="font-medium">{sale.customerFullName}</span>
-                )}
+                <span className="font-medium">{sale.customerFullName}</span>
               </div>
               {sale.customerPhone && (
                 <div className="flex justify-between gap-2">

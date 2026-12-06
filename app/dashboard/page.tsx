@@ -2,8 +2,6 @@
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardPageView } from "@/components/dashboard/dashboard-page-view";
-import { MarketplaceStorefrontContent } from "@/components/storefront/guest-storefront";
-import { isCustomerRole } from "@/lib/auth/roles";
 
 export default function DashboardPage() {
   const { user, loading } = useAuth();
@@ -20,14 +18,6 @@ export default function DashboardPage() {
             />
           ))}
         </div>
-      </div>
-    );
-  }
-
-  if (isCustomerRole(user?.role)) {
-    return (
-      <div className="mx-auto max-w-[1440px]">
-        <MarketplaceStorefrontContent showCustomerSummary showFloatingCart />
       </div>
     );
   }

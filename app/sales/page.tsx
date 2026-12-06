@@ -184,7 +184,7 @@ export default function SalesPage() {
                     </Link>
                   </TableCell>
                   <TableCell className="text-sm">
-                    {s.customerFullName || s.customer?.name || "Walk-in Customer"}
+                    {s.customerFullName || "Walk-in Customer"}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted">
                     {s.controlNumber ?? "—"}

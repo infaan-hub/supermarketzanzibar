@@ -12,9 +12,6 @@ import type {
   CategoriesResponse,
   Category,
   CreateProductRequest,
-  Customer,
-  CustomerDetail,
-  CustomersResponse,
   DashboardOverview,
   DashboardRange,
   ListOptions,
@@ -479,50 +476,6 @@ export async function seedCategoryRoutes(): Promise<SeedCategoryRoutesResponse> 
 }
 
 /* ------------------------------------------------------------------ */
-/* Customers                                                          */
-/* ------------------------------------------------------------------ */
-
-export async function fetchCustomers(
-  options?: ListOptions,
-): Promise<CustomersResponse> {
-  return request<CustomersResponse>(`/api/customers${queryString(options)}`);
-}
-
-export async function fetchCustomerDetail(id: string): Promise<CustomerDetail> {
-  return request<CustomerDetail>(`/api/customers/${encodeURIComponent(id)}`);
-}
-
-export async function createCustomer(input: {
-  name: string;
-  phone: string;
-  email?: string;
-  address?: string;
-}): Promise<Customer> {
-  return request<Customer>("/api/customers", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export async function updateCustomer(
-  id: string,
-  input: {
-    name?: string;
-    email?: string;
-    phone?: string;
-    address?: string;
-    loyaltyPoints?: number;
-  },
-): Promise<CustomerDetail> {
-  return request<CustomerDetail>(`/api/customers/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-/* ------------------------------------------------------------------ */
 /* Suppliers                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -739,7 +692,6 @@ export interface CheckoutPayload {
   items?: Array<{ productId: string; quantity: number; price?: number }>;
   /** Exact stock-unit barcodes scanned by the market POS camera. */
   barcodes?: string[];
-  customerId?: string | null;
   customerFullName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -775,52 +727,6 @@ export async function submitCheckout(
     body: JSON.stringify(payload),
   });
 }
-
-export async function fetchPosPreorders(options?: {
-  search?: string;
-  status?: string;
-}): Promise<import("@/types/api").PosPreordersResponse> {
-  const params = new URLSearchParams();
-  if (options?.search?.trim()) params.set("search", options.search.trim());
-  if (options?.status && options.status !== "all") {
-    params.set("status", options.status);
-  }
-  const query = params.toString();
-  return request<import("@/types/api").PosPreordersResponse>(
-    `/api/pos/preorders${query ? `?${query}` : ""}`,
-  );
-}
-
-export async function confirmPosPreorder(id: string): Promise<{
-  id: string;
-  orderNumber: string;
-  status: string;
-  paymentStatus: string;
-}> {
-  return request(`/api/pos/preorders/${encodeURIComponent(id)}/confirm`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
-  });
-}
-
-export async function confirmPosPreorderPayment(
-  id: string,
-  paymentMethod: "cash" | "mobile_money" | "card" | "bank_transfer",
-): Promise<import("@/types/api").PosPreorderPaymentResponse> {
-  return request<import("@/types/api").PosPreorderPaymentResponse>(
-    `/api/pos/preorders/${encodeURIComponent(id)}/payment`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentMethod }),
-    },
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Stock & Movements                                                  */
-/* ------------------------------------------------------------------ */
 
 export async function fetchStock(
   supermarketId?: string,
@@ -980,54 +886,8 @@ export async function submitStockAdjustment(input: {
 }
 
 /* ------------------------------------------------------------------ */
-/* Public Guest Storefront & Supplier Portal                          */
+/* Supplier Portal                                                      */
 /* ------------------------------------------------------------------ */
-
-export async function fetchPublicCatalog(options?: {
-  search?: string;
-  categoryId?: string;
-  take?: number;
-}): Promise<import("@/types/api").PublicCatalogResponse> {
-  const qs = new URLSearchParams();
-  if (options?.search) qs.set("search", options.search);
-  if (options?.categoryId) qs.set("categoryId", options.categoryId);
-  if (options?.take) qs.set("take", String(options.take));
-  const tail = qs.toString() ? `?${qs.toString()}` : "";
-  return request<import("@/types/api").PublicCatalogResponse>(
-    `/api/public/catalog${tail}`,
-    { skipAuth: true },
-  );
-}
-
-export async function fetchCustomerOrders(): Promise<
-  import("@/types/api").CustomerOrdersResponse
-> {
-  return request<import("@/types/api").CustomerOrdersResponse>(
-    "/api/customer/orders",
-  );
-}
-
-export async function createCustomerOrder(input: {
-  items: Array<{ productId: string; quantity: number }>;
-  fulfillmentMode?: "delivery" | "dine_in" | "takeaway";
-  paymentMethod?: "cash" | "mobile_money" | "card" | "bank_transfer";
-  deliveryAddress?: string;
-}): Promise<{
-  order: {
-    id: string;
-    orderNumber: string;
-    controlNumber: string;
-    grandTotal: number;
-    itemsCount: number;
-    createdAt: string;
-  };
-}> {
-  return request("/api/customer/orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
 
 export async function fetchSupplierPortal(
   supplierId?: string,

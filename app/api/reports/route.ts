@@ -405,7 +405,6 @@ export async function GET(request: NextRequest) {
       "marketmaster",
       "supplier",
       "admin",
-      "customer",
       "viewer",
     ];
     const membersByRole = new Map<string, RoleMemberReportRow[]>();

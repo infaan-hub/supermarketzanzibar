@@ -9,7 +9,7 @@
 3. **Authoritative Server Pricing**: Line prices and discounts are calculated from PostgreSQL `Product.price` using `Prisma.Decimal`. Client-supplied totals are ignored.
    - Inside a single `prisma.$transaction`:
      - Conditional `product.updateMany({ where: { id, isActive: true, quantity: { gte: qty } }, data: { quantity: { decrement: qty } } })` prevents overselling under concurrent cashier traffic.
-     - Records `Sale`, `SaleItem[]`, `Payment`, `Customer.loyaltyPoints` (if linked), and `StockMovement` (`OUT`, `performedById`, `reference: SALE-<id>`).
+     - Records `Sale`, `SaleItem[]`, `Payment`, and `StockMovement` (`OUT`, `performedById`, `reference: SALE-<id>`).
 5. **Post-Commit Broadcast**:
 
 ## 2. Sale Cancellation & Restock (`PATCH /api/sales/[id]`)

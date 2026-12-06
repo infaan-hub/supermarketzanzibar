@@ -608,7 +608,7 @@ export default function ReportsPage() {
                 Role Supervision ·{" "}
               </span>
               View and download operational activity reports across Manager,
-              MarketMaster, Supplier, Admin, Customer, and Viewer accounts.
+              MarketMaster, Supplier, Admin, and Viewer accounts.
             </p>
           </div>
 

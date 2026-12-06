@@ -60,7 +60,7 @@ export async function PATCH(
 
   const existing = await prisma.user.findUnique({
     where: { id: targetId },
-    include: { supplierProfile: true, customerProfile: true },
+    include: { supplierProfile: true },
   });
   if (!existing) return notFound("User not found.");
 
@@ -259,21 +259,6 @@ export async function PATCH(
       const effectiveAddress = nextAddress ?? user.address ?? "";
       const effectiveFullName = nextFullName ?? user.fullName;
 
-      if (existing.customerProfile && nextPhone) {
-        await tx.customer.update({
-          where: { id: existing.customerProfile.id },
-          data: { phone: effectivePhone },
-        });
-      } else if (nextRole === "customer" && !existing.customerProfile) {
-        await tx.customer.create({
-          data: {
-            userId: targetId,
-            phone: effectivePhone,
-            loyaltyPoints: 0,
-          },
-        });
-      }
-
       if (existing.supplierProfile) {
         if (nextPhone || nextAddress !== undefined || companyName) {
           await tx.supplier.update({
@@ -363,7 +348,7 @@ export async function DELETE(
   try {
     const existing = await prisma.user.findUnique({
       where: { id: targetId },
-      include: { supplierProfile: true, customerProfile: true },
+      include: { supplierProfile: true },
     });
     if (!existing) return notFound("User not found.");
 
@@ -403,15 +388,6 @@ export async function DELETE(
         });
 
         await tx.supplier.delete({ where: { id: supplierId } });
-      }
-
-      if (existing.customerProfile) {
-        const customerId = existing.customerProfile.id;
-        await tx.sale.updateMany({
-          where: { customerId },
-          data: { customerId: null },
-        });
-        await tx.customer.delete({ where: { id: customerId } });
       }
 
       await tx.sale.updateMany({

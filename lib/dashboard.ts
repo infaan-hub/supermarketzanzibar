@@ -242,13 +242,6 @@ export async function getDashboardOverview(
         createdAt: true,
         customerFullName: true,
         payment: { select: { status: true, paymentMethod: true } },
-        customer: {
-          select: {
-            user: {
-              select: { fullName: true, firstName: true, lastName: true, username: true },
-            },
-          },
-        },
         items: { select: { quantity: true } },
       },
     }),
@@ -334,16 +327,7 @@ export async function getDashboardOverview(
   }));
 
   const recentSales: DashboardRecentSale[] = recentSalesRows.map((sale) => {
-    const profileName = sale.customer?.user;
-    const customer =
-      sale.customerFullName.trim() ||
-      profileName?.fullName.trim() ||
-      [profileName?.firstName, profileName?.lastName]
-        .filter(Boolean)
-        .join(" ")
-        .trim() ||
-      profileName?.username ||
-      "Walk-in customer";
+    const customer = sale.customerFullName.trim() || "Walk-in customer";
 
     return {
       id: sale.id.toString(),
@@ -443,7 +427,7 @@ export async function getDashboardStats(
   const week = buildDashboardPeriod("week", now);
   const month = buildDashboardPeriod("month", now);
 
-  const [todayTotals, weekTotals, monthTotals, pending, inventory, totalCustomers] =
+  const [todayTotals, weekTotals, monthTotals, pending, inventory] =
     await Promise.all([
       revenueTotals(revenueWhere(today.start, today.end, supermarketId)),
       revenueTotals(revenueWhere(week.start, week.end, supermarketId)),
@@ -459,11 +443,6 @@ export async function getDashboardStats(
         _count: { _all: true },
       }),
       inventoryTotals(supermarketId),
-      prisma.customer.count({
-        where: supermarketId
-          ? { sales: { some: { user: { supermarketId } } } }
-          : undefined,
-      }),
     ]);
 
   return {
@@ -472,7 +451,6 @@ export async function getDashboardStats(
     totalSalesMonth: monthTotals.revenue,
     lowStockCount: inventory.lowStockCount,
     pendingPayments: pending._count._all,
-    totalCustomers,
     totalProducts: inventory.activeProducts,
   };
 }

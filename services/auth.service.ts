@@ -324,14 +324,21 @@ async function ensureUniqueUserFields(
 }
 
 /**
- * Public registration.
- * If zero admin users exist in the database (initial bootstrap), creates the
- * first admin account. Otherwise always forces `role = "customer"`.
+ * Public registration is first-admin bootstrap only: while zero admin
+ * users exist it creates the initial administrator account; once an admin
+ * exists, public registration is closed (staff accounts are created by an
+ * admin from the Users page).
  */
 export async function registerPublicUser(input: RegisterInput) {
   await ensureUniqueUserFields(input.username, input.email, input.phone);
   const adminExists = await hasAnyAdmin();
-  const role = adminExists ? "customer" : "admin";
+  if (adminExists) {
+    throw new AuthError(
+      "Registration is closed. Ask an administrator for an account.",
+      403,
+      "forbidden",
+    );
+  }
 
   const user = await prisma.user.create({
     data: {
@@ -340,14 +347,11 @@ export async function registerPublicUser(input: RegisterInput) {
       fullName: input.fullName,
       phone: input.phone,
       address: input.address || "",
-      role,
+      role: "admin",
       isActive: true,
-      isStaff: role === "admin",
-      isSuperuser: role === "admin",
+      isStaff: true,
+      isSuperuser: true,
       password: hashPassword(input.password),
-      ...(role === "customer"
-        ? { customerProfile: { create: { phone: input.phone, loyaltyPoints: 0 } } }
-        : {}),
     },
   });
 
@@ -413,13 +417,6 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
                 phone: input.phone,
                 address: input.address || "",
               },
-            },
-          }
-        : {}),
-      ...(role === "customer"
-        ? {
-            customerProfile: {
-              create: { phone: input.phone, loyaltyPoints: 0 },
             },
           }
         : {}),

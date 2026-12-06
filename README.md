@@ -28,17 +28,16 @@ npm run dev
 - **JWT Access Tokens** (30m) sent via `Authorization: Bearer <token>`.
 - **Rotating Refresh Tokens** (7d) stored in an `HttpOnly`, `SameSite=Lax` cookie (`refresh_token`) with single-flight automatic refresh in `lib/api.ts`.
 - **Roles & Multi-Portal Routing:**
-  - **Guest (no login)** — Public Supermarket Storefront (`/`).
+  - **Guest (no login)** — `/` redirects to `/login`; signing in lands on the role's portal home.
   - `admin` — **All Admin pages start with `/admin/`** (`/admin`, `/admin/management`, `/admin/pos`, `/admin/products`, `/admin/users`, `/admin/settings`, etc.). Admins can enter and manage any supermarket.
-  - `marketmaster` — Market portal (`/market/*`): POS, sales, payments, customers, products, categories, barcodes — scoped to their assigned supermarket.
+  - `marketmaster` — Market portal (`/market/*`): POS, sales, payments, products, categories, barcodes — scoped to their assigned supermarket.
   - `manager` — Manager portal (`/manager/*`): inventory, stock, products, receiving goods, POS, reports — scoped to their assigned supermarket.
   - `supplier` — Dedicated **Supplier Portal (`/supplier/*`)**: `/supplier` (overview), `/supplier/products`, `/supplier/orders`, `/supplier/deliveries`, `/supplier/profile`.
   - `viewer` — read-only exploration of Dashboard, Products, and Categories.
-  - `customer` — Public storefront shopper (`/`, `/dashboard`, `/orders`, `/history`, `/cart`).
 
 ## Pages
 
-- `/` — Public Marketplace storefront with live catalog & basket
+- `/` — Root redirector: signed-in staff land on their portal home; guests go to `/login`
 - `/dashboard` (portal dashboards at `/admin`, `/manager`, `/market`) — Analytics dashboard in the `Africa/Dar_es_Salaam` timezone, per-supermarket for admins
 - `/admin/management` — Enter any supermarket to manage its products, categories, and stock (`/admin/management/:id/product`, `/admin/management/:id/category`)
 - `/purchase-orders` — Multi-line supplier Purchase Orders
@@ -53,7 +52,6 @@ npm run dev
 - `/stock` & `/stock/movements` — Visual item camera counter, barcode `IN`/`OUT`, Damaged/Lost/Count adjustments, and CSV-exportable movement ledger
 - `/barcodes` — Bulk Code 128 shelf & sticker print studio
 - `/reports` — End-of-Day Z-Report & Gross Profit Analytics
-- `/customers` & `/customers/[id]` — Customer directory & loyalty points
 - `/suppliers` & `/suppliers/[id]` — Vendor directory & low-stock reorder queues
 - `/users` — Admin user & RBAC management
 - `/profile` — User profile & password management

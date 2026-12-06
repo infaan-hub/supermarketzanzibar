@@ -1,8 +1,8 @@
 // POST /api/checkout - Create a POS sale, deduct stock, record payment & receipt.
 //
 // Always re-prices items from PostgreSQL so client totals can never tamper
-// with charges. Supports walk-in cash customers (email is optional) as well as
-// linked Customer accounts (awarding loyalty points automatically).
+// with charges. Walk-in customer name/contact details are free-text
+// snapshot fields on the sale (used on receipts).
 
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -152,11 +152,6 @@ export async function POST(request: NextRequest) {
     }
     const requestedDiscount = new Prisma.Decimal(rawDiscount.toFixed(2));
 
-    let customerId: bigint | null = null;
-    if (body.customerId && /^\d+$/.test(String(body.customerId))) {
-      customerId = BigInt(String(body.customerId));
-    }
-
     const sale = await prisma.$transaction(async (tx) => {
       const requestedQuantities = new Map<string, number>();
       const lines: Array<{
@@ -298,21 +293,8 @@ export async function POST(request: NextRequest) {
         : requestedDiscount;
       const finalAmount = totalAmount.minus(effectiveDiscount);
 
-      // Verify optional customer FK if passed.
-      let validCustomerId: bigint | null = null;
-      if (customerId !== null) {
-        const customerRow = await tx.customer.findUnique({
-          where: { id: customerId },
-          select: { id: true },
-        });
-        if (customerRow) {
-          validCustomerId = customerRow.id;
-        }
-      }
-
       const createdSale = await tx.sale.create({
         data: {
-          customerId: validCustomerId,
           userId: guard.user.id,
           idempotencyKey,
           totalAmount,
@@ -369,17 +351,6 @@ export async function POST(request: NextRequest) {
             ]),
           ),
         );
-      }
-
-      // Award loyalty points (1 pt per 1,000 TZS) for linked customer accounts.
-      if (validCustomerId !== null) {
-        const earnedPoints = Math.floor(Number(finalAmount) / 1000);
-        if (earnedPoints > 0) {
-          await tx.customer.update({
-            where: { id: validCustomerId },
-            data: { loyaltyPoints: { increment: earnedPoints } },
-          });
-        }
       }
 
       const now = new Date();

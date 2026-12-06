@@ -18,7 +18,6 @@ export type Role =
   | "marketmaster"
   | "viewer"
   | "supplier"
-  | "customer"
   | string;
 
 export interface AccessTokenClaims extends JWTPayload {

@@ -91,7 +91,7 @@ describe("supermarket isolation scope resolution", () => {
         itemSupermarketIds: [10n],
       }),
     ).toBe(true);
-    // Customer order containing store A's product (rung up by the customer).
+    // Sale rung up by someone outside store A but containing store A's product.
     expect(
       canAccessSale(managerA, {
         userSupermarketId: null,
@@ -119,9 +119,7 @@ describe("supermarket isolation scope resolution", () => {
     expect(storeAssignmentError("admin", null)).toBeNull();
     expect(storeAssignmentError("viewer", null)).toBeNull();
     expect(storeAssignmentError("supplier", null)).toBeNull();
-    expect(storeAssignmentError("customer", null)).toBeNull();
     expect(storeAssignmentError("admin", 10n)).toMatch(/Only manager/);
-    expect(storeAssignmentError("customer", 10n)).toMatch(/Only manager/);
   });
 
   it("limits category management to the owning supermarket's staff", () => {

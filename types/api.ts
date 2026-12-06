@@ -198,52 +198,6 @@ export interface SeedCategoryRoutesResponse {
   alreadyExisted: number;
 }
 
-// ---- Customers -------------------------------------------------------------
-
-export interface Customer {
-  id: string;
-  userId?: string;
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  loyaltyPoints: number;
-  ordersCount: number;
-  is_active: boolean;
-  createdAt: string;
-}
-
-export interface CustomersResponse {
-  customers: Customer[];
-  pagination: Pagination;
-}
-
-export interface CustomerSaleSummary {
-  id: string;
-  grandTotal: number;
-  paymentMethod: string;
-  paymentStatus: string;
-  status: string;
-  itemsCount: number;
-  createdAt: string;
-}
-
-export interface CustomerDetail {
-  id: string;
-  userId: string;
-  username: string;
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  loyaltyPoints: number;
-  isActive: boolean;
-  createdAt: string;
-  totalSpent: number;
-  ordersCount: number;
-  sales: CustomerSaleSummary[];
-}
-
 // ---- Suppliers -------------------------------------------------------------
 
 export interface Supplier {
@@ -386,7 +340,6 @@ export interface SaleItem {
 
 export interface Sale {
   id: string;
-  customer: { id: string; name: string } | null;
   customerFullName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -410,7 +363,6 @@ export interface SaleDetail {
   subtotal: number;
   discount: number;
   grandTotal: number;
-  customerId: string | null;
   customerFullName: string;
   customerEmail: string;
   customerPhone: string;
@@ -432,50 +384,6 @@ export interface SaleDetail {
 export interface SalesResponse {
   sales: Sale[];
   pagination: Pagination;
-}
-
-export interface PosPreorderRecord {
-  id: string;
-  orderNumber: string;
-  status: string;
-  paymentStatus: string;
-  paymentMethod: string;
-  controlNumber: string | null;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-  deliveryLocation: string;
-  itemsCount: number;
-  grandTotal: number;
-  createdAt: string;
-}
-
-export interface PosPreordersResponse {
-  orders: PosPreorderRecord[];
-  summary: {
-    total: number;
-    pending: number;
-    completed: number;
-    cancelled: number;
-  };
-}
-
-export interface PosPreorderPaymentResponse {
-  sale: {
-    id: string;
-    orderNumber: string;
-    customerFullName: string;
-    customerEmail: string;
-    paymentMethod: string;
-    status: string;
-    subtotal: number;
-    discount: number;
-    grandTotal: number;
-    paymentStatus: string;
-    controlNumber: string;
-    createdAt: string;
-  };
-  receipt: string;
 }
 
 // ---- Stock & Movements -----------------------------------------------------
@@ -681,7 +589,6 @@ export interface DashboardStats {
   totalSalesMonth: number;
   lowStockCount: number;
   pendingPayments: number;
-  totalCustomers: number;
   totalProducts: number;
 }
 
@@ -859,109 +766,7 @@ export interface GoodsReceiptRecord {
   receivedAt: string;
 }
 
-// ---- Public Guest Storefront & Supplier Portal ----------------------------
-
-export interface PublicCatalogProduct {
-  id: string;
-  name: string;
-  slug: string;
-  price: number;
-  inStock: boolean;
-  stockStatus: "in_stock" | "low_stock" | "out_of_stock";
-  availableQuantity: number;
-  description: string;
-  imageAvailable: boolean;
-  imageUrl: string | null;
-  category: { id: string; name: string } | null;
-}
-
-export interface PublicCatalogResponse {
-  store: {
-    name: string;
-    location: string;
-    currency: string;
-    totalProducts: number;
-  };
-  categories: Array<{
-    id: string;
-    name: string;
-    description: string;
-    productCount: number;
-  }>;
-  products: PublicCatalogProduct[];
-}
-
-export interface CustomerOrderItemRecord {
-  id: string;
-  productId: string;
-  productName: string;
-  barcode: string;
-  categoryName: string | null;
-  imageUrl: string | null;
-  quantity: number;
-  price: number;
-  lineTotal: number;
-}
-
-export interface CustomerOrderRecord {
-  id: string;
-  orderNumber: string;
-  status: string;
-  paymentMethod: string;
-  paymentStatus: string;
-  controlNumber: string | null;
-  deliveryLocation: string;
-  subtotal: number;
-  discount: number;
-  grandTotal: number;
-  itemsCount: number;
-  items: CustomerOrderItemRecord[];
-  createdAt: string;
-}
-
-export interface CustomerBoughtProductRecord {
-  productId: string;
-  productName: string;
-  barcode: string;
-  categoryName: string | null;
-  imageUrl: string | null;
-  currentPrice: number;
-  currentStock: number;
-  inStock: boolean;
-  totalQuantityBought: number;
-  totalSpent: number;
-  orderCount: number;
-  lastPurchasedAt: string;
-  latestOrderId: string;
-  purchases: Array<{
-    saleId: string;
-    quantity: number;
-    unitPrice: number;
-    lineTotal: number;
-    status: string;
-    purchasedAt: string;
-  }>;
-}
-
-export interface CustomerOrdersResponse {
-  customer: {
-    fullName: string;
-    email: string;
-    phone: string;
-    address: string;
-    loyaltyPoints: number;
-  };
-  summary: {
-    totalOrders: number;
-    completedOrders: number;
-    pendingOrders: number;
-    totalSpent: number;
-    totalItemsBought: number;
-    uniqueProductsBought: number;
-  };
-  orders: CustomerOrderRecord[];
-  boughtProducts: CustomerBoughtProductRecord[];
-}
+// ---- Supplier Portal -------------------------------------------------------
 
 export interface SupplierPortalResponse {
   supplier: {

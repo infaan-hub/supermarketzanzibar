@@ -6,7 +6,6 @@ All tables live in the existing Neon PostgreSQL `public` schema using the `super
 - `supermarketzanzibar_customuser` (`User`)
 - `supermarketzanzibar_category` (`Category`)
 - `supermarketzanzibar_supplier` (`Supplier`)
-- `supermarketzanzibar_customer` (`Customer`)
 - `supermarketzanzibar_product` (`Product`) — extended with nullable `sku`, `brand`, `unit_of_measure`, `supermarket_id`
 - `supermarketzanzibar_productbarcode` (`ProductBarcode`)
 - `supermarketzanzibar_sale` (`Sale`) — extended with nullable `idempotency_key` (unique partial index preventing duplicate checkouts)

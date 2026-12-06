@@ -8,7 +8,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import {
   canAccessPath,
   isAdminRole,
-  isCustomerRole,
   isManagerOnlyRole,
   isSupplierRole,
   portalHref,
@@ -59,7 +58,6 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "People",
     items: [
-      { href: "/customers", label: "Customers", icon: <UsersIcon /> },
       { href: "/supermarket", label: "Supermarkets", icon: <CubeIcon /> },
       { href: "/management", label: "Management", icon: <CubeIcon /> },
       { href: "/suppliers", label: "Suppliers", icon: <TruckIcon /> },
@@ -89,24 +87,6 @@ const SUPPLIER_SECTIONS: NavSection[] = [
     title: "Account",
     items: [
       { href: "/supplier/profile", label: "My Profile", icon: <ProfileIcon /> },
-      { href: "/", label: "Public Storefront", icon: <CubeIcon />, exact: true },
-    ],
-  },
-];
-
-const CUSTOMER_SECTIONS: NavSection[] = [
-  {
-    title: "Marketplace",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: <LayoutIcon />, exact: true },
-      { href: "/orders", label: "Orders", icon: <ReceiptIcon /> },
-      { href: "/history", label: "History", icon: <HistoryIcon /> },
-    ],
-  },
-  {
-    title: "Account",
-    items: [
-      { href: "/profile", label: "My Profile", icon: <ProfileIcon /> },
     ],
   },
 ];
@@ -151,13 +131,10 @@ export function Sidebar({
   const isSupplier = isSupplierRole(user?.role);
   const isAdmin = isAdminRole(user?.role);
   const isManager = isManagerOnlyRole(user?.role);
-  const isCustomer = isCustomerRole(user?.role);
 
   const visibleSections = isSupplier
     ? SUPPLIER_SECTIONS
-    : isCustomer
-      ? CUSTOMER_SECTIONS
-      : NAV_SECTIONS.map((section) => ({
+    : NAV_SECTIONS.map((section) => ({
           ...section,
           items: section.items
             .filter((item) => {
@@ -466,16 +443,6 @@ function BarcodeIcon() {
   return (
     <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 5v14M7 5v14M11 5v14M15 5v14M18 5v14M21 5v14" />
-    </svg>
-  );
-}
-function UsersIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </svg>
   );
 }

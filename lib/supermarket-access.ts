@@ -60,7 +60,7 @@ export function storeAssignmentError(
  * - Store staff: always their own store (`none` when unassigned); any
  *   requested scope is ignored.
  * - Platform roles: the requested store when given, otherwise `all`.
- * - Other roles (supplier/customer): treated as platform for scoping;
+ * - Other roles (e.g. supplier): treated as platform for scoping;
  *   finer ownership checks happen at the point of use.
  */
 export function resolveStoreScope(
@@ -149,7 +149,7 @@ export interface SaleAccessShape {
 /**
  * True when the caller may access a sale: platform roles always; store staff
  * when they rung up the sale or the sale contains one of their store's
- * products (customer orders fulfilled by the store).
+ * products.
  */
 export function canAccessSale(user: CurrentUser, sale: SaleAccessShape): boolean {
   if (isPlatformRole(user.role)) return true;
@@ -184,7 +184,7 @@ export async function getSaleAccessShape(
 /**
  * Prisma fragment restricting a sale query to the caller's scope. Platform
  * roles keep the legacy "cashier's supermarket" meaning when scoped; store
- * staff additionally see customer orders containing their products.
+ * staff additionally see sales containing their products.
  */
 export function saleScopeWhere(
   user: CurrentUser,

@@ -39,6 +39,7 @@ describe("RBAC path and role guards", () => {
     expect(ALL_ROLES).not.toContain("cashier");
     expect(ALL_ROLES).not.toContain("inventory_staff");
     expect(ALL_ROLES).not.toContain("driver");
+    expect(ALL_ROLES).not.toContain("customer");
 
     // Removed roles have zero operational access.
     expect(isStaffRole("cashier")).toBe(false);
@@ -103,7 +104,6 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("manager", "/pos")).toBe(true);
     expect(canAccessPath("manager", "/sales")).toBe(true);
     expect(canAccessPath("manager", "/payments")).toBe(true);
-    expect(canAccessPath("manager", "/customers")).toBe(true);
     expect(canAccessPath("manager", "/products")).toBe(true);
     expect(canAccessPath("manager", "/products/12")).toBe(true);
     expect(canAccessPath("manager", "/categories")).toBe(true);
@@ -118,13 +118,12 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("customer", "/reports")).toBe(false);
   });
 
-  it("scopes marketmaster to POS, sales, payments, customers, and all products", () => {
+  it("scopes marketmaster to POS, sales, payments, and all products", () => {
     expect(canAccessPath("marketmaster", "/dashboard")).toBe(true);
     expect(canAccessPath("marketmaster", "/pos")).toBe(true);
     expect(canAccessPath("marketmaster", "/shopping-cart")).toBe(true);
     expect(canAccessPath("marketmaster", "/sales")).toBe(true);
     expect(canAccessPath("marketmaster", "/payments")).toBe(true);
-    expect(canAccessPath("marketmaster", "/customers")).toBe(true);
     expect(canAccessPath("marketmaster", "/products")).toBe(true);
     expect(canAccessPath("marketmaster", "/products/12")).toBe(true);
     expect(canAccessPath("marketmaster", "/categories")).toBe(true);
@@ -139,13 +138,13 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("marketmaster", "/stock")).toBe(false);
     expect(canAccessPath("marketmaster", "/stock/movements")).toBe(false);
 
-    // Supplier portal & customer portal access.
+    // Supplier portal access; there is no customer role or portal.
     expect(canAccessPath("supplier", "/supplier")).toBe(true);
     expect(canAccessPath("supplier", "/supplier/orders")).toBe(true);
     expect(canAccessPath("supplier", "/stock/movements")).toBe(true);
-    expect(canAccessPath("customer", "/dashboard")).toBe(true);
-    expect(canAccessPath("customer", "/orders")).toBe(true);
-    expect(canAccessPath("customer", "/history")).toBe(true);
+    expect(canAccessPath("customer", "/dashboard")).toBe(false);
+    expect(canAccessPath("customer", "/orders")).toBe(false);
+    expect(canAccessPath("customer", "/history")).toBe(false);
     expect(canAccessPath("customer", "/3d-store")).toBe(false);
     expect(canAccessPath("customer", "/pos")).toBe(false);
     expect(canAccessPath("customer", "/supplier")).toBe(false);
@@ -158,7 +157,7 @@ describe("RBAC path and role guards", () => {
     expect(defaultHomeForRole("manager")).toBe("/manager");
     expect(defaultHomeForRole("marketmaster")).toBe("/market");
     expect(defaultHomeForRole("supplier")).toBe("/supplier");
-    expect(defaultHomeForRole("customer")).toBe("/dashboard");
+    expect(defaultHomeForRole("customer")).toBe("/");
 
     expect(portalHref("admin", "/dashboard")).toBe("/admin");
     expect(portalHref("admin", "/products")).toBe("/admin/products");

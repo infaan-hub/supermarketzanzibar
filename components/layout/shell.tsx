@@ -19,7 +19,7 @@ export function Shell({ title, children }: ShellProps) {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
 
-  const storefront = pathname === "/";
+  const rootEntry = pathname === "/";
   const authUtility = isAuthUtilityPath(pathname);
   const hideChrome = isPublicPath(pathname);
 
@@ -51,7 +51,7 @@ export function Shell({ title, children }: ShellProps) {
     };
   }, [sidebarOpen, isDesktop, hideChrome]);
 
-  if (storefront) {
+  if (rootEntry) {
     return <div className="min-h-dvh bg-canvas">{children}</div>;
   }
 

@@ -23,14 +23,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePosCart } from "@/hooks/usePosCart";
-import { useCustomers } from "@/hooks/useCustomers";
 import { formatMoney } from "@/lib/format";
 
 export default function ShoppingCartPage() {
   const cart = usePosCart();
   const router = useRouter();
-  const { data: customersData } = useCustomers({ take: 100 });
-  const customers = customersData?.customers ?? [];
 
   const handleCheckout = async () => {
     const receipt = await cart.handleCheckout();
@@ -45,7 +42,7 @@ export default function ShoppingCartPage() {
     <div className="mx-auto max-w-[1400px] space-y-6">
       <PageHeader
         title="Shopping Cart"
-        description="Review line items, attach a loyalty customer if needed, and complete checkout."
+        description="Review line items and complete checkout."
         actions={
           <Link href="/pos">
             <Button size="sm" variant="secondary">
@@ -187,39 +184,9 @@ export default function ShoppingCartPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
-              <label className="text-sm font-medium text-foreground">
-                Customer (Optional)
-              </label>
-              <Select
-                value={cart.customer.customerId ?? ""}
-                onChange={(e) => {
-                  const found = customers.find((c) => c.id === e.target.value);
-                  if (!found) {
-                    cart.setCustomer({
-                      customerId: null,
-                      fullName: "",
-                      email: "",
-                      phone: "",
-                      address: "",
-                    });
-                    return;
-                  }
-                  cart.setCustomer({
-                    customerId: found.id,
-                    fullName: found.name,
-                    email: found.email.endsWith(".local") ? "" : found.email,
-                    phone: found.phone,
-                    address: found.address,
-                  });
-                }}
-              >
-                <option value="">Walk-in Customer</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.phone}) · {c.loyaltyPoints} pts
-                  </option>
-                ))}
-              </Select>
+              <p className="text-sm font-medium text-foreground">
+                Customer details (optional)
+              </p>
               <Input
                 placeholder="Full name (optional)"
                 value={cart.customer.fullName}

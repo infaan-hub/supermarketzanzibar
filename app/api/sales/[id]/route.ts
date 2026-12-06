@@ -24,7 +24,6 @@ async function loadSaleDetail(saleId: bigint) {
   const sale = await prisma.sale.findUnique({
     where: { id: saleId },
     include: {
-      customer: { include: { user: true } },
       items: {
         include: { product: { select: { id: true, name: true, barcode: true } } },
         orderBy: { id: "asc" },
@@ -38,9 +37,7 @@ async function loadSaleDetail(saleId: bigint) {
   if (!sale) return null;
 
   const customerFullName =
-    sale.customerFullName.trim() ||
-    sale.customer?.user.fullName.trim() ||
-    "Walk-in Customer";
+    sale.customerFullName.trim() || "Walk-in Customer";
 
   return {
     id: sale.id.toString(),
@@ -50,11 +47,10 @@ async function loadSaleDetail(saleId: bigint) {
     subtotal: Number(sale.totalAmount),
     discount: Number(sale.discount),
     grandTotal: Number(sale.finalAmount),
-    customerId: sale.customerId ? sale.customerId.toString() : null,
     customerFullName,
-    customerEmail: sale.customerEmail || sale.customer?.user.email || "",
-    customerPhone: sale.customerPhone || sale.customer?.user.phone || "",
-    customerAddress: sale.customerAddress || sale.customer?.user.address || "",
+    customerEmail: sale.customerEmail || "",
+    customerPhone: sale.customerPhone || "",
+    customerAddress: sale.customerAddress || "",
     deliveryLocation: sale.deliveryLocation,
     createdAt: sale.createdAt,
     updatedAt: sale.updatedAt,

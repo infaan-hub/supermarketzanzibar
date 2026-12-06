@@ -3,8 +3,7 @@
 // One restrained visual language for every POS screen (Market POS, Manager
 // POS, and the shared receipt/payment components): flat charcoal panels,
 // a single 16px card radius, hairline borders, no gradients, glow shadows,
-// or hover-lift motion. Green is reserved for in-store/primary actions and
-// amber for customer preorders.
+// or hover-lift motion. Green is reserved for primary actions.
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";

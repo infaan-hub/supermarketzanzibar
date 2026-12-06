@@ -1,4 +1,4 @@
-// Shared payment-method picker for the Market POS in-store and preorder flows.
+// Shared payment-method picker for the Market POS in-store flow.
 
 "use client";
 

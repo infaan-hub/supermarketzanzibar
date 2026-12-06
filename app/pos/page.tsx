@@ -29,7 +29,6 @@ import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
-import { useCustomers } from "@/hooks/useCustomers";
 import { usePosCart } from "@/hooks/usePosCart";
 import { isAdminRole, normalizeRole, portalHref } from "@/lib/auth/roles";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
@@ -49,7 +48,6 @@ export default function PosPage() {
     isViewOnly || normalizeRole(user?.role) === "manager";
   const { data, loading, error, refresh } = useProducts({ take: 200 });
   const { data: categoriesData } = useCategories();
-  const { data: customersData } = useCustomers({ take: 100 });
   const cart = usePosCart();
 
   const [search, setSearch] = useState("");
@@ -138,11 +136,6 @@ export default function PosPage() {
     () => categoriesData?.categories ?? [],
     [categoriesData],
   );
-  const customers = useMemo(
-    () => customersData?.customers ?? [],
-    [customersData],
-  );
-
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
@@ -174,28 +167,6 @@ export default function PosPage() {
     },
     [cart],
   );
-
-  const handleSelectCustomer = (customerId: string) => {
-    if (!customerId) {
-      cart.setCustomer({
-        customerId: null,
-        fullName: "",
-        email: "",
-        phone: "",
-        address: "",
-      });
-      return;
-    }
-    const found = customers.find((c) => c.id === customerId);
-    if (!found) return;
-    cart.setCustomer({
-      customerId: found.id,
-      fullName: found.name,
-      email: found.email.endsWith(".local") ? "" : found.email,
-      phone: found.phone,
-      address: found.address,
-    });
-  };
 
   const handleCompleteSale = async () => {
     const receipt = await cart.handleCheckout();
@@ -689,28 +660,6 @@ export default function PosPage() {
                     Clear
                   </button>
                 )}
-              </div>
-            </div>
-
-            {/* Compact customer selector (the delivery-address card is not shown in POS) */}
-            <div className="mt-3 flex items-center gap-2">
-              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/55">
-                Customer
-              </span>
-              <div className="min-w-0 flex-1">
-                <Select
-                  value={cart.customer.customerId ?? ""}
-                  onChange={(e) => handleSelectCustomer(e.target.value)}
-                  aria-label="Select customer"
-                  className="h-8 bg-[#2e2e33] text-xs"
-                >
-                  <option value="">Walk-in Customer</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone}) · {c.loyaltyPoints} pts
-                    </option>
-                  ))}
-                </Select>
               </div>
             </div>
 

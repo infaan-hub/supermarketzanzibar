@@ -73,7 +73,6 @@ export async function GET(request: NextRequest) {
       prisma.sale.findMany({
         where,
         include: {
-          customer: { include: { user: true } },
           payment: true,
           _count: { select: { items: true } },
         },
@@ -87,18 +86,13 @@ export async function GET(request: NextRequest) {
     return json({
       sales: sales.map((s) => {
         const displayName =
-          s.customerFullName.trim() ||
-          s.customer?.user.fullName.trim() ||
-          "Walk-in Customer";
+          s.customerFullName.trim() || "Walk-in Customer";
 
         return {
           id: s.id.toString(),
-          customer: s.customer
-            ? { id: s.customer.id.toString(), name: displayName }
-            : { id: "", name: displayName },
           customerFullName: displayName,
-          customerEmail: s.customerEmail || s.customer?.user.email || "",
-          customerPhone: s.customerPhone || s.customer?.user.phone || "",
+          customerEmail: s.customerEmail || "",
+          customerPhone: s.customerPhone || "",
           itemsCount: s._count.items,
           totalAmount: Number(s.totalAmount),
           discount: Number(s.discount),
