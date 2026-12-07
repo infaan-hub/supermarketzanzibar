@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/roles";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
+import { AppNavBar, useAppNavBarShown } from "./app-nav-bar";
 
 export interface ShellProps {
   title: string;
@@ -18,6 +19,7 @@ export function Shell({ title, children }: ShellProps) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
+  const appNavShown = useAppNavBarShown();
 
   const rootEntry = pathname === "/";
   const authUtility = isAuthUtilityPath(pathname);
@@ -88,10 +90,15 @@ export function Shell({ title, children }: ShellProps) {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
-        <main className="safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-6 print:overflow-visible print:bg-white print:p-0">
+        <main className={`safe-main min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-canvas py-5 ${appNavShown ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))]" : "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"} sm:py-6 print:overflow-visible print:bg-white print:p-0`}>
           {children}
         </main>
       </div>
+      <AppNavBar
+        onNavigate={() => {
+          if (!isDesktop) setSidebarOpen(false);
+        }}
+      />
     </div>
   );
 }
