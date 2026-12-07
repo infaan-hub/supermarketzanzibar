@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
+import { normalizeBarcode } from "@/lib/barcodes";
 import { badRequest } from "@/lib/http";
 import { code128Svg } from "@/lib/media";
 
@@ -43,9 +43,16 @@ export async function GET(request: Request) {
       searchParams.get("code"),
   );
 
-  if (!isValidCode128(value)) {
+  const printableLabel =
+    value.length > 0 &&
+    value.length <= 200 &&
+    [...value].every((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint >= 32 && codePoint <= 126;
+    });
+  if (!printableLabel) {
     return badRequest(
-      "A label value of 1-80 printable ASCII characters is required.",
+      "A label value of 1-200 printable ASCII characters is required.",
     );
   }
 
@@ -71,7 +78,17 @@ export async function GET(request: Request) {
       value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40) || "barcode";
     const disposition =
       searchParams.get("download") === "1" ? "attachment" : "inline";
-    return new NextResponse(svg, {
+    // Give the SVG explicit intrinsic dimensions (bwip emits viewBox
+    // only) so <img> sizing is reliable in every browser, incl. Safari.
+    const viewBox = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+    const sizedSvg = viewBox
+      ? svg.replace(
+          "<svg ",
+          `<svg width="${viewBox[1]}" height="${viewBox[2]}" `,
+        )
+      : svg;
+
+    return new NextResponse(sizedSvg, {
       status: 200,
       headers: {
         "Content-Type": "image/svg+xml; charset=utf-8",

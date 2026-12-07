@@ -2,7 +2,6 @@
 // Code128 payment barcode that the original serializer produced.
 
 import bwipjs from "bwip-js/node";
-import { isValidCode128 } from "@/lib/barcodes";
 
 // Reproduce the original `binary_file_data_url` behavior: a base64 data URL.
 export function binaryDataUrl(payload: Uint8Array | null | undefined, contentType: string | null): string | null {
@@ -54,9 +53,16 @@ export interface Code128SvgOptions {
  */
 export function code128Svg(value: string, options: Code128SvgOptions = {}): string {
   const text = (value ?? "").trim();
-  if (!isValidCode128(text)) {
+  const printable =
+    text.length > 0 &&
+    text.length <= 200 &&
+    [...text].every((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint >= 32 && codePoint <= 126;
+    });
+  if (!printable) {
     throw new Error(
-      `Code 128 labels require 1-80 printable ASCII characters (received ${text.length}).`,
+      `Code 128 labels require 1-200 printable ASCII characters (received ${text.length}).`,
     );
   }
 

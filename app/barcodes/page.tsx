@@ -242,13 +242,13 @@ export default function BarcodesStudioPage() {
                     </p>
                   )}
 
-                  <div className="pointer-events-none relative z-10 mt-2 flex h-12 items-center justify-center rounded-lg border border-border/70 bg-white px-2 py-1.5 sm:mt-3 sm:h-16 sm:px-3 sm:py-2">
+                  <div className="barcode-paper pointer-events-none relative z-10 mt-2 flex h-12 items-center justify-center rounded-lg border border-border/70 bg-white px-2 py-1.5 sm:mt-3 sm:h-16 sm:px-3 sm:py-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={labelSvgUrl(item.barcode)}
                       alt={`Primary barcode ${item.barcode}`}
                       loading="lazy"
-                      className="max-h-9 w-auto max-w-full sm:max-h-12"
+                      className="h-9 w-full object-contain sm:h-12"
                     />
                   </div>
 

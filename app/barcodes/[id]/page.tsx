@@ -1,16 +1,16 @@
 // Product Barcode Detail (`/barcodes/[id]`).
 //
 // Shows the product's primary barcode plus every per-unit stock barcode
-// generated on registration and Add Stock, with preview and PDF download
-// actions. Cards use the dark charcoal / brand-green design system.
+// generated on registration and Add Stock, with copy-number and PDF
+// download actions. Cards use the dark charcoal / brand-green design system.
 
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeftIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, CheckIcon, CopyIcon } from "@/components/ui/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SkeletonText } from "@/components/ui/skeleton";
@@ -29,6 +29,35 @@ function labelPdfUrl(barcode: string): string {
   return `/api/barcodes/label/pdf?value=${encodeURIComponent(barcode)}`;
 }
 
+/** Copy text with the Clipboard API, falling back to a temporary textarea
+ *  for browsers/contexts where `navigator.clipboard` is unavailable. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the textarea fallback below.
+  }
+
+  try {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 export default function ProductBarcodeDetailPage({
   params,
 }: {
@@ -41,6 +70,15 @@ export default function ProductBarcodeDetailPage({
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [copiedBarcode, setCopiedBarcode] = useState<string | null>(null);
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -96,8 +134,13 @@ export default function ProductBarcodeDetailPage({
   const primaryBarcode = product.barcode;
   const stockLabels = (product.barcodes ?? []).filter((b) => !b.isPrimary);
 
-  const openPreview = (barcode: string) => {
-    window.open(labelSvgUrl(barcode), "_blank");
+  const copyBarcode = async (barcode: string) => {
+    const copied = await copyText(barcode);
+    if (!copied) return;
+
+    setCopiedBarcode(barcode);
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopiedBarcode(null), 2000);
   };
 
   const downloadPdf = (barcode: string) => {
@@ -135,12 +178,12 @@ export default function ProductBarcodeDetailPage({
           {primaryBarcode && (
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="rounded-lg bg-white p-2">
+                <div className="barcode-paper shrink-0 rounded-lg bg-white p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={labelSvgUrl(primaryBarcode)}
                     alt={`Primary barcode ${primaryBarcode}`}
-                    className="max-h-12 w-auto max-w-full"
+                    className="h-12 w-auto max-w-full object-contain"
                   />
                 </div>
                 <div className="min-w-0">
@@ -160,9 +203,16 @@ export default function ProductBarcodeDetailPage({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => openPreview(primaryBarcode)}
+                  aria-label={`Copy barcode ${primaryBarcode}`}
+                  title="Copy barcode number"
+                  onClick={() => void copyBarcode(primaryBarcode)}
                 >
-                  Preview
+                  {copiedBarcode === primaryBarcode ? (
+                    <CheckIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <CopyIcon className="h-3.5 w-3.5" />
+                  )}
+                  {copiedBarcode === primaryBarcode ? "Copied" : "Copy"}
                 </Button>
                 <Button
                   type="button"
@@ -224,12 +274,12 @@ export default function ProductBarcodeDetailPage({
                     {b.isPrimary && <Badge variant="success">Primary</Badge>}
                   </div>
 
-                  <div className="mt-2 flex items-center justify-center rounded-lg bg-white p-2 sm:mt-3 sm:p-3">
+                  <div className="barcode-paper mt-2 flex items-center justify-center rounded-lg bg-white p-2 sm:mt-3 sm:p-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={labelSvgUrl(b.barcode)}
                       alt={`Barcode ${b.barcode}`}
-                      className="max-h-10 w-auto max-w-full sm:max-h-14"
+                      className="h-10 w-full object-contain sm:h-14"
                     />
                   </div>
 
@@ -242,10 +292,17 @@ export default function ProductBarcodeDetailPage({
                       type="button"
                       size="sm"
                       variant="secondary"
+                      aria-label={`Copy barcode ${b.barcode}`}
+                      title="Copy barcode number"
                       className="flex-1 px-2 text-[10px] sm:px-3.5 sm:text-xs"
-                      onClick={() => openPreview(b.barcode)}
+                      onClick={() => void copyBarcode(b.barcode)}
                     >
-                      Preview
+                      {copiedBarcode === b.barcode ? (
+                        <CheckIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <CopyIcon className="h-3.5 w-3.5" />
+                      )}
+                      {copiedBarcode === b.barcode ? "Copied" : "Copy"}
                     </Button>
                     <Button
                       type="button"
