@@ -52,7 +52,7 @@ export function MarketPosPaymentMethodPicker({
             disabled={disabled}
             aria-pressed={active}
             className={cn(
-              "rounded-xl border px-2.5 py-2 text-left transition-colors disabled:opacity-50 sm:px-3 sm:py-3",
+              "rounded-xl border p-2.5 text-left transition-colors disabled:opacity-50 sm:p-3",
               active
                 ? accent === "amber"
                   ? "border-[#ffb74d]/50 bg-[#ffb74d]/10"

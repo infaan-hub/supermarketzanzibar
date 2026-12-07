@@ -109,7 +109,7 @@ export default function ManagerPosCartPage() {
         <div className="space-y-2 sm:space-y-3">
           {groups.map((group) => (
             <Card key={group.productId}>
-              <CardContent className="p-2.5 sm:p-4 lg:p-5">
+              <CardContent className="p-2.5 pt-2.5 sm:p-4 sm:pt-4 lg:p-5">
                 <div className="flex items-start justify-between gap-2 sm:gap-3">
                   <div className="flex min-w-0 items-start gap-2 sm:gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#4CAF50]/10 text-xs font-semibold text-[#7ed784] sm:h-11 sm:w-11 sm:text-base">
@@ -169,7 +169,7 @@ export default function ManagerPosCartPage() {
 
         <div className="space-y-2.5 sm:space-y-4 lg:sticky lg:top-4 lg:h-fit">
           <Card>
-            <CardContent className="space-y-2.5 p-2.5 sm:space-y-4 sm:p-4 lg:p-5">
+            <CardContent className="space-y-2.5 p-2.5 pt-2.5 sm:space-y-4 sm:p-4 sm:pt-4 lg:p-5">
               <div>
                 <p className="text-[13px] font-semibold text-white sm:text-sm">Payment method</p>
                 <p className="text-[9px] text-muted sm:text-[11px]">
@@ -199,7 +199,7 @@ export default function ManagerPosCartPage() {
                 <PosTotalBar
                   label="Total due"
                   value={formatMoney(grandTotal)}
-                  className="mt-1.5 px-2.5 py-2 sm:mt-2 sm:px-4 sm:py-3"
+                  className="mt-1.5 p-2.5 sm:mt-2 sm:px-4 sm:py-3"
                 />
               </div>
 
@@ -232,7 +232,7 @@ export default function ManagerPosCartPage() {
             </CardContent>
           </Card>
 
-          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-3 py-2 text-[10px] text-muted sm:px-4 sm:py-3 sm:text-[11px]">
+          <div className="rounded-xl border border-white/[0.06] bg-[#232327] p-2.5 text-[10px] text-muted sm:px-4 sm:py-3 sm:text-[11px]">
             <p className="font-semibold text-foreground">Already-sold labels</p>
             <p className="mt-0.5 sm:mt-1">
               The server rejects any label that was already sold, even if two

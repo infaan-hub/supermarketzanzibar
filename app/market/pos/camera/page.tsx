@@ -169,7 +169,7 @@ export default function MarketPosCameraPage() {
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div className="space-y-2.5 sm:space-y-4">
           <Card>
-            <CardContent className="space-y-2.5 p-3 sm:space-y-4 sm:p-5">
+            <CardContent className="space-y-2.5 p-3 pt-3 sm:space-y-4 sm:p-5 sm:pt-5">
               <div className="flex items-start justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-2 sm:gap-3">
                   <PosIconChip className="h-8 w-8 sm:h-11 sm:w-11">
@@ -237,26 +237,26 @@ export default function MarketPosCameraPage() {
             <PosTile
               label="Scans"
               value={itemCount}
-              className="px-2.5 py-2 sm:px-4 sm:py-3"
+              className="p-2 sm:p-3"
               valueClassName="font-display text-base font-semibold tabular-nums text-white sm:text-xl"
             />
             <PosTile
               label="Base units"
               value={baseUnitCount}
-              className="px-2.5 py-2 sm:px-4 sm:py-3"
+              className="p-2 sm:p-3"
               valueClassName="font-display text-base font-semibold tabular-nums text-white sm:text-xl"
             />
             <PosTile
               label="Subtotal"
               value={formatMoney(subtotal)}
-              className="px-2.5 py-2 sm:px-4 sm:py-3"
+              className="p-2 sm:p-3"
               valueClassName="truncate font-display text-base font-semibold tabular-nums text-white sm:text-xl"
             />
           </div>
         </div>
 
         <Card className="h-fit lg:sticky lg:top-4">
-          <CardContent className="space-y-2.5 p-3 sm:space-y-4 sm:p-5">
+          <CardContent className="space-y-2.5 p-3 pt-3 sm:space-y-4 sm:p-5 sm:pt-5">
             <div className="flex items-start justify-between gap-2 sm:gap-3">
               <div>
                 <p className="text-[13px] font-semibold text-white sm:text-sm">Current cart</p>
@@ -278,7 +278,7 @@ export default function MarketPosCameraPage() {
             </div>
 
             {groups.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 px-3 py-5 text-center sm:px-4 sm:py-10">
+              <div className="rounded-xl border border-dashed border-white/10 p-3 text-center sm:px-4 sm:py-10">
                 <p className="text-[13px] font-medium text-foreground sm:text-sm">
                   Ready for the first scan
                 </p>
