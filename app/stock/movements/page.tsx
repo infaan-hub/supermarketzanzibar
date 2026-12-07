@@ -149,27 +149,27 @@ function StockMovementsContent() {
       />
 
       {summary && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium text-muted">Total Received (IN)</p>
-              <p className="mt-1 font-display text-2xl font-bold text-success tabular-nums">
+            <CardContent className="p-3 sm:p-5">
+              <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Total Received (IN)</p>
+              <p className="mt-0.5 font-display text-base font-bold text-success tabular-nums sm:mt-1 sm:text-2xl">
                 +{summary.totalIn} units
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium text-muted">Total Issued (OUT)</p>
-              <p className="mt-1 font-display text-2xl font-bold text-warning tabular-nums">
+            <CardContent className="p-3 sm:p-5">
+              <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Total Issued (OUT)</p>
+              <p className="mt-0.5 font-display text-base font-bold text-warning tabular-nums sm:mt-1 sm:text-2xl">
                 −{summary.totalOut} units
               </p>
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-5">
-              <p className="text-xs font-medium text-muted">Net Change</p>
-              <p className="mt-1 font-display text-2xl font-bold text-foreground tabular-nums">
+            <CardContent className="p-3 sm:p-5">
+              <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Net Change</p>
+              <p className="mt-0.5 font-display text-base font-bold text-foreground tabular-nums sm:mt-1 sm:text-2xl">
                 {summary.netChange >= 0 ? "+" : ""}
                 {summary.netChange} units
               </p>
@@ -178,13 +178,18 @@ function StockMovementsContent() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Input
           placeholder="Search product or barcode…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          className="col-span-2 h-10 text-sm lg:col-span-1"
         />
-        <Select value={type} onChange={(e) => setType(e.target.value)}>
+        <Select
+          value={type}
+          onChange={(e) => setType(e.target.value)}
+          className="h-10 px-2.5 text-xs sm:text-sm"
+        >
           <option value="">All Movement Types</option>
           <option value="IN">Stock IN only</option>
           <option value="OUT">Stock OUT only</option>
@@ -194,12 +199,14 @@ function StockMovementsContent() {
           value={start}
           onChange={(e) => setStart(e.target.value)}
           aria-label="Start date"
+          className="h-10 px-2.5 text-xs sm:text-sm"
         />
         <Input
           type="date"
           value={end}
           onChange={(e) => setEnd(e.target.value)}
           aria-label="End date"
+          className="h-10 px-2.5 text-xs sm:text-sm"
         />
       </div>
 
@@ -224,47 +231,47 @@ function StockMovementsContent() {
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-          <Table>
+          <Table className="min-w-[560px] text-xs sm:min-w-full sm:text-sm">
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Barcode</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead className="text-right">Quantity</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead>Performed By</TableHead>
-                <TableHead className="text-right">Date</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Product</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Barcode</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Type</TableHead>
+                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Quantity</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Reference</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Performed By</TableHead>
+                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {movements.map((m) => (
                 <TableRow key={m.id}>
-                  <TableCell>
+                  <TableCell className="px-2 py-2 sm:px-4 sm:py-3">
                     <Link
                       href={`/products/${m.productId}`}
-                      className="font-medium text-primary hover:underline"
+                      className="text-[11px] font-medium whitespace-nowrap text-primary hover:underline sm:text-sm"
                     >
                       {m.productName}
                     </Link>
                     {m.category && (
-                      <p className="text-xs text-muted">{m.category}</p>
+                      <p className="text-[9px] whitespace-nowrap text-muted sm:text-xs">{m.category}</p>
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted">
+                  <TableCell className="px-2 py-2 font-mono text-[9px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
                     {m.barcode}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="px-2 py-2 sm:px-4 sm:py-3">
                     <Badge
                       variant={m.movementType === "IN" ? "success" : "warning"}
                     >
                       {m.movementType === "IN" ? "IN" : "OUT"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">
+                  <TableCell className="px-2 py-2 text-right text-[11px] font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:py-3 sm:text-sm">
                     {m.movementType === "IN" ? "+" : "−"}
                     {m.quantity}
                   </TableCell>
-                  <TableCell className="text-sm text-muted">
+                  <TableCell className="px-2 py-2 text-[11px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
                     {m.saleId ? (
                       <Link
                         href={`/sales/${m.saleId}`}
@@ -276,13 +283,13 @@ function StockMovementsContent() {
                       "Stock terminal"
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="px-2 py-2 sm:px-4 sm:py-3">
                     {m.performedBy ? (
                       <div>
-                        <p className="font-medium text-foreground">
+                        <p className="text-[11px] font-medium whitespace-nowrap text-foreground sm:text-sm">
                           {m.performedBy.name}
                         </p>
-                        <p className="text-xs text-muted">
+                        <p className="text-[9px] whitespace-nowrap text-muted sm:text-xs">
                           {m.performedBy.role === "manager"
                             ? "Manager"
                             : m.performedBy.role === "marketmaster"
@@ -299,7 +306,7 @@ function StockMovementsContent() {
                       <span className="text-muted">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-right text-xs text-muted">
+                  <TableCell className="px-2 py-2 text-right text-[9px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
                     {formatBusinessDateTime(m.date)}
                   </TableCell>
                 </TableRow>
