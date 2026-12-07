@@ -21,8 +21,10 @@ import {
   loginPathForRole,
   managerCanonicalRedirect,
   marketCanonicalRedirect,
+  normalizeRole,
 } from "@/lib/auth/roles";
 import {
+  ApiError,
   fetchMe,
   logoutRequest,
   refreshAccessToken,
@@ -45,8 +47,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
+  // One-off post-logout redirect (e.g. background subscription expiry →
+  // the staff member's own supermarket login, not the root picker).
+  const loginRedirectRef = React.useRef<string | null>(null);
 
   const hydrate = React.useCallback(async () => {
+    const hadToken = Boolean(getAccessToken());
     try {
       const existingToken = getAccessToken();
       if (!existingToken) {
@@ -63,10 +69,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { user: me } = await fetchMe();
       setUser(me);
-    } catch {
+    } catch (err) {
       // A previously signed-in session that no longer validates (account
-      // disabled or role changed) gets an explanation on the sign-in page.
-      if (getAccessToken()) markSessionEnded();
+      // disabled, role changed, or subscription ended) gets an explanation
+      // on the sign-in page — the server's subscription detail when given.
+      if (hadToken) {
+        const detail =
+          err instanceof ApiError && err.message.toLowerCase().includes("subscription")
+            ? err.message
+            : undefined;
+        markSessionEnded(detail);
+      }
       clearAccessToken();
       setUser(null);
     } finally {
@@ -92,6 +105,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Background subscription check for store staff: re-validate the
+  // session with the server every 12 hours and whenever the app
+  // resumes, so access ends as soon as the supermarket subscription
+  // lapses (not only at the next sign-in). The server gates fetchMe and
+  // token refresh on the subscription window; network errors keep the
+  // session and retry on the next tick.
+  const userId = user?.id;
+  const userRole = user?.role;
+  const userSupermarketId = user?.supermarket_id;
+  React.useEffect(() => {
+    if (loading || !userId) return;
+    const role = normalizeRole(userRole);
+    if (role !== "manager" && role !== "marketmaster") return;
+
+    let cancelled = false;
+    const checkSubscription = async () => {
+      try {
+        const { user: me } = await fetchMe();
+        if (!cancelled) setUser(me);
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          const detail = err.message;
+          markSessionEnded(
+            detail.toLowerCase().includes("subscription")
+              ? detail
+              : "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+          );
+          loginRedirectRef.current = loginPathForRole(
+            userRole,
+            userSupermarketId,
+          );
+          clearAccessToken();
+          setUser(null);
+        }
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void checkSubscription();
+    }, 12 * 60 * 60 * 1000);
+    const onResume = () => {
+      if (document.visibilityState === "visible") void checkSubscription();
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("focus", onResume);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("focus", onResume);
+    };
+  }, [loading, userId, userRole, userSupermarketId]);
+
   React.useEffect(() => {
     if (loading) return;
     if (isPublicPath(pathname)) return;
@@ -101,7 +168,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         pathname && pathname !== "/"
           ? `?next=${encodeURIComponent(pathname)}`
           : "";
-      router.replace(`${loginPathForPath(pathname)}${nextParam}`);
+      const target = loginRedirectRef.current ?? loginPathForPath(pathname);
+      loginRedirectRef.current = null;
+      router.replace(`${target}${nextParam}`);
       return;
     }
 
