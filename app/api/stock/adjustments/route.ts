@@ -24,6 +24,7 @@ import {
   notifyStockLevelCrossing,
   notifySupermarketUsers,
 } from "@/lib/notifications";
+import { ensureUnsoldUnitBarcodes } from "@/services/barcode.service";
 
 const adjustmentSchema = z.object({
   productId: z.string().trim().regex(/^\d+$/, "Select a valid product."),
@@ -140,6 +141,13 @@ export async function POST(request: NextRequest) {
 
       return { finalProduct, movement, delta, movementType };
     });
+
+    // Stock received here must also gain its per-unit barcode labels.
+    if (result.delta > 0) {
+      await ensureUnsoldUnitBarcodes(productId).catch((error) => {
+        console.error("Per-unit barcode generation failed:", error);
+      });
+    }
 
     await recordAuditLog({
       actorId: guard.user.id,

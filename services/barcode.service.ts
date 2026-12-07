@@ -3,6 +3,7 @@
 // `Product.barcode` remains the primary scan code for backwards compatibility.
 // `ProductBarcode` adds pack/unit labels (a carton of 12, a shelf label, ...).
 
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeBarcode } from "@/lib/barcodes";
@@ -159,6 +160,55 @@ export async function listProductBarcodes(productId: bigint) {
       if (isMissingBarcodeTable(fallbackError)) return [];
       throw fallbackError;
     }
+  }
+}
+
+/**
+ * Generate any missing per-unit stock labels so unsold unit labels match
+ * the product quantity. Stock can also increase through adjustments and
+ * barcode stock movements, which historically did not create labels —
+ * this reconciles that drift (e.g. legacy products) idempotently. The
+ * product row is locked so concurrent calls cannot double-generate.
+ */
+export async function ensureUnsoldUnitBarcodes(
+  productId: bigint,
+): Promise<void> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: bigint }>>`
+        SELECT id FROM supermarketzanzibar_product WHERE id = ${productId} FOR UPDATE
+      `;
+
+      const product = await tx.product.findUnique({
+        where: { id: productId },
+        select: { barcode: true, quantity: true },
+      });
+      if (!product || product.quantity <= 0 || !product.barcode) return;
+
+      const existing = await tx.productBarcode.count({
+        where: {
+          productId,
+          isPrimary: false,
+          quantityMultiplier: 1,
+          soldAt: null,
+        },
+      });
+      const missing = product.quantity - existing;
+      if (missing <= 0) return;
+
+      for (let index = 1; index <= missing; index += 1) {
+        await tx.productBarcode.create({
+          data: {
+            productId,
+            barcode: `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${existing + index}`,
+            isPrimary: false,
+          },
+        });
+      }
+    });
+  } catch (error) {
+    if (!isMissingBarcodeTable(error)) throw error;
+    // Legacy database without the label table: nothing to reconcile.
   }
 }
 

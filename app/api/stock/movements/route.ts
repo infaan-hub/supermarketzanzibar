@@ -25,7 +25,10 @@ import {
   notifyStockLevelCrossing,
   notifySupermarketUsers,
 } from "@/lib/notifications";
-import { resolveBarcode } from "@/services/barcode.service";
+import {
+  ensureUnsoldUnitBarcodes,
+  resolveBarcode,
+} from "@/services/barcode.service";
 import { recordAuditLog } from "@/lib/audit";
 
 type MovementType = "IN" | "OUT";
@@ -297,6 +300,13 @@ export async function POST(request: NextRequest) {
 
       return { movement, product };
     });
+
+    // Stock received here must also gain its per-unit barcode labels.
+    if (movementType === "IN") {
+      await ensureUnsoldUnitBarcodes(productId).catch((error) => {
+        console.error("Per-unit barcode generation failed:", error);
+      });
+    }
 
     await recordAuditLog({
       actorId: guard.user.id,

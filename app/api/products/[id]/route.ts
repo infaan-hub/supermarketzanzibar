@@ -19,7 +19,10 @@ import {
 } from "@/lib/auth/request";
 import { isAdminRole } from "@/lib/auth/roles";
 import { canAccessProduct } from "@/lib/supermarket-access";
-import { listProductBarcodes } from "@/services/barcode.service";
+import {
+  ensureUnsoldUnitBarcodes,
+  listProductBarcodes,
+} from "@/services/barcode.service";
 
 const MAX_MONEY = new Prisma.Decimal("99999999.99");
 
@@ -45,22 +48,13 @@ export async function GET(
   if (!productId) return badRequest("Invalid product ID.");
 
   try {
-    const [product, barcodes, movements] = await Promise.all([
-      prisma.product.findUnique({
-        where: { id: productId },
-        include: {
-          category: true,
-          supermarket: { select: { id: true, name: true } },
-        },
-      }),
-      listProductBarcodes(productId),
-      prisma.stockMovement.findMany({
-        where: { productId },
-        include: { saleItem: { select: { saleId: true } } },
-        orderBy: { date: "desc" },
-        take: 25,
-      }),
-    ]);
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      include: {
+        category: true,
+        supermarket: { select: { id: true, name: true } },
+      },
+    });
 
     if (!product) {
       return notFound("Product not found.");
@@ -70,6 +64,22 @@ export async function GET(
     if (!canAccessProduct(guard.user, product.supermarketId)) {
       return forbidden("This product belongs to another supermarket.");
     }
+
+    // Heal quantity/label drift (stock received via adjustments or stock
+    // movements never created per-unit labels) before listing them.
+    await ensureUnsoldUnitBarcodes(productId).catch((error) => {
+      console.error("Per-unit barcode reconciliation failed:", error);
+    });
+
+    const [barcodes, movements] = await Promise.all([
+      listProductBarcodes(productId),
+      prisma.stockMovement.findMany({
+        where: { productId },
+        include: { saleItem: { select: { saleId: true } } },
+        orderBy: { date: "desc" },
+        take: 25,
+      }),
+    ]);
 
     return json({
       id: product.id.toString(),
