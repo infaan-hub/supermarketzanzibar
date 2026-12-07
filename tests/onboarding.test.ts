@@ -8,8 +8,8 @@ import {
 
 describe("supermarket onboarding helpers", () => {
   it("scopes completion storage per supermarket", () => {
-    expect(onboardingStorageKey("1")).toBe("sz-onboarding-v1:1");
-    expect(onboardingStorageKey("12")).toBe("sz-onboarding-v1:12");
+    expect(onboardingStorageKey("1")).toBe("sz-onboarding-v2:1");
+    expect(onboardingStorageKey("12")).toBe("sz-onboarding-v2:12");
     expect(onboardingStorageKey("1")).not.toBe(onboardingStorageKey("2"));
   });
 

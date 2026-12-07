@@ -2,7 +2,7 @@
 // app. Completion is remembered per supermarket, so opening a different
 // supermarket's gateway link shows its own contextual tutorial once.
 
-export const ONBOARDING_VERSION = 1;
+export const ONBOARDING_VERSION = 2;
 export const ONBOARDING_SLIDE_COUNT = 4;
 
 /** localStorage key recording that this supermarket's onboarding is done. */
