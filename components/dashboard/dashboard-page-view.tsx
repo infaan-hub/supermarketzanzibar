@@ -24,10 +24,13 @@ import { StockActivity } from "@/components/dashboard/stock-activity";
 export function DashboardPageView({
   variant = "default",
 }: {
-  variant?: "default" | "manager" | "admin";
+  variant?: "default" | "manager" | "market" | "admin";
 }) {
-  // Manager/Admin views use the compact two-panel layout without Recent Sales.
-  const compactLayout = variant === "manager" || variant === "admin";
+  // Manager/Market dashboards omit the live orders, popular products, and
+  // stock activity sections entirely.
+  const hideActivitySections = variant === "manager" || variant === "market";
+  // Admin view uses the compact two-panel layout without Recent Sales.
+  const compactLayout = variant === "admin";
   const [range, setRange] = useState<DashboardRange>("today");
   const { user } = useAuth();
   const { supermarketId: adminScopeId } = useSupermarketScope();
@@ -76,6 +79,7 @@ export function DashboardPageView({
         refreshing={refreshing}
         onRefresh={refresh}
         userName={userName}
+        hideActivitySummary={hideActivitySections}
       />
 
       {refreshError ? (
@@ -103,7 +107,7 @@ export function DashboardPageView({
           stores={data.supermarkets}
         />
 
-        {compactLayout ? (
+        {hideActivitySections ? null : compactLayout ? (
           <div className="grid gap-5 xl:grid-cols-2">
             <TopSellers
               sellers={data.topSellers}
