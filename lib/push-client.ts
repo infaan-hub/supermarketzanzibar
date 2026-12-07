@@ -7,6 +7,39 @@ export const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
 /** After "Not now", the permission sheet asks again after this long. */
 export const PUSH_PROMPT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
+/**
+ * iPhone/iPad detection. iOS Safari only exposes Web Push (Notification +
+ * PushManager) to sites installed to the Home Screen (iOS 16.4+); in a
+ * regular Safari tab both APIs are absent, so the app must guide the user
+ * to install first instead of asking for permission.
+ */
+export function isIosDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  return (
+    /iphone|ipad|ipod/i.test(ua) ||
+    (window.navigator.platform === "MacIntel" &&
+      window.navigator.maxTouchPoints > 1)
+  );
+}
+
+/** True when running as an installed PWA (Home Screen / standalone display). */
+export function isStandaloneDisplay(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(display-mode: standalone)").matches) return true;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return nav.standalone === true;
+}
+
+export function isPushSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window
+  );
+}
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding)

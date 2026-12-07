@@ -13,6 +13,9 @@ import {
 import {
   PUSH_PROMPT_COOLDOWN_MS,
   PUSH_PROMPT_DISMISSED_KEY,
+  isIosDevice,
+  isPushSupported,
+  isStandaloneDisplay,
   subscribeDeviceToPush,
 } from "@/lib/push-client";
 import { portalHref } from "@/lib/auth/roles";
@@ -84,7 +87,7 @@ export function NotificationsProvider({
   const [pushStatus, setPushStatus] =
     React.useState<PushStatusResponse | null>(null);
   const [pushPromptMode, setPushPromptMode] =
-    React.useState<"prompt" | "blocked" | null>(null);
+    React.useState<"prompt" | "blocked" | "ios-install" | null>(null);
 
   const refresh = React.useCallback(async () => {
     if (!user) return;
@@ -157,11 +160,18 @@ export function NotificationsProvider({
         setPushPromptMode(null);
         return false;
       }
-      if (
-        typeof Notification === "undefined" ||
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window)
-      ) {
+      // iPhone/iPad Safari tabs cannot receive Web Push at all — iOS only
+      // delivers to Home-Screen-installed apps. Guide the user to install
+      // first (same 12-hour dismissal cooldown as the permission sheet).
+      if (isIosDevice() && !isStandaloneDisplay()) {
+        const dismissedAt = Number(
+          window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) ?? 0,
+        );
+        if (Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS) return false;
+        setPushPromptMode("ios-install");
+        return false;
+      }
+      if (!isPushSupported()) {
         return false;
       }
 
@@ -259,12 +269,6 @@ export function NotificationsProvider({
         setPushPromptMode(null);
         return;
       }
-      if (typeof Notification === "undefined") return;
-      const permission = Notification.permission;
-      if (permission === "granted") {
-        void reconcileDevicePush();
-        return;
-      }
       let dismissedAt = 0;
       try {
         dismissedAt = Number(
@@ -273,7 +277,22 @@ export function NotificationsProvider({
       } catch {
         dismissedAt = 0;
       }
-      if (Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS) return;
+      const cooldownActive =
+        Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS;
+
+      // iPhone Safari tab: guide to Home Screen install (checked before the
+      // Notification API, which does not exist there).
+      if (isIosDevice() && !isStandaloneDisplay()) {
+        if (!cooldownActive) setPushPromptMode("ios-install");
+        return;
+      }
+      if (typeof Notification === "undefined") return;
+      const permission = Notification.permission;
+      if (permission === "granted") {
+        void reconcileDevicePush();
+        return;
+      }
+      if (cooldownActive) return;
       setPushPromptMode(permission === "denied" ? "blocked" : "prompt");
     };
 
@@ -394,6 +413,7 @@ function NotificationSheet() {
   >(() =>
     typeof Notification !== "undefined" ? Notification.permission : undefined,
   );
+  const iosInstallNeeded = isIosDevice() && !isStandaloneDisplay();
 
   React.useEffect(() => {
     if (!open) {
@@ -534,7 +554,13 @@ function NotificationSheet() {
 
         {pushStatus?.enabled && !pushStatus.subscribed && (
           <div className="border-t border-border px-4 py-3">
-            {permission === "denied" ? (
+            {iosInstallNeeded ? (
+              <p className="text-xs text-muted">
+                On iPhone, add this site to your Home Screen (Share → Add to
+                Home Screen), then open it from there to enable device
+                notifications.
+              </p>
+            ) : permission === "denied" ? (
               <p className="text-xs text-muted">
                 Device notifications are blocked in this browser. Enable them
                 in your browser site settings to receive instant alerts.
@@ -574,7 +600,7 @@ function PushPermissionSheet({
   onAllow,
   onCheckAgain,
 }: {
-  mode: "prompt" | "blocked";
+  mode: "prompt" | "blocked" | "ios-install";
   onDismiss: () => void;
   onAllow: () => Promise<void>;
   onCheckAgain: () => Promise<void>;
@@ -582,6 +608,7 @@ function PushPermissionSheet({
   const [visible, setVisible] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const blocked = mode === "blocked";
+  const iosInstall = mode === "ios-install";
 
   React.useEffect(() => {
     const frame = requestAnimationFrame(() => setVisible(true));
@@ -620,12 +647,16 @@ function PushPermissionSheet({
           <h2 className="mt-3 text-base font-semibold text-foreground">
             {blocked
               ? "Notifications are blocked on this device"
-              : "Enable device notifications"}
+              : iosInstall
+                ? "Add to Home Screen for notifications"
+                : "Enable device notifications"}
           </h2>
           <p className="mt-1 max-w-sm text-sm text-muted">
             {blocked
               ? "This browser is blocking notifications from Marketplace Zanzibar, so instant alerts cannot reach this device. Allow notifications in your browser's site settings, then tap Check again."
-              : "Get instant alerts for low stock, pending payments, and other important updates — even when this tab is closed."}
+              : iosInstall
+                ? "iPhone only delivers notifications to installed apps, not Safari tabs. Tap Share, choose Add to Home Screen, then open Marketplace Zanzibar from your home screen and tap Allow notifications."
+                : "Get instant alerts for low stock, pending payments, and other important updates — even when this tab is closed."}
           </p>
           <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
             <Button
@@ -633,6 +664,10 @@ function PushPermissionSheet({
               className="w-full"
               isLoading={busy}
               onClick={async () => {
+                if (iosInstall) {
+                  onDismiss();
+                  return;
+                }
                 setBusy(true);
                 try {
                   if (blocked) {
@@ -645,16 +680,22 @@ function PushPermissionSheet({
                 }
               }}
             >
-              {blocked ? "Check again" : "Allow notifications"}
+              {blocked
+                ? "Check again"
+                : iosInstall
+                  ? "Got it"
+                  : "Allow notifications"}
             </Button>
-            <Button
-              size="lg"
-              variant="secondary"
-              className="w-full"
-              onClick={onDismiss}
-            >
-              Not now
-            </Button>
+            {!iosInstall && (
+              <Button
+                size="lg"
+                variant="secondary"
+                className="w-full"
+                onClick={onDismiss}
+              >
+                Not now
+              </Button>
+            )}
           </div>
         </div>
       </div>

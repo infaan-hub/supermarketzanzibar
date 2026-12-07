@@ -39,7 +39,12 @@ import {
   verifyPassword,
 } from "../lib/auth/password";
 import { generateReceipt } from "../lib/receipt";
-import { PUSH_PROMPT_COOLDOWN_MS } from "../lib/push-client";
+import {
+  PUSH_PROMPT_COOLDOWN_MS,
+  isIosDevice,
+  isPushSupported,
+  isStandaloneDisplay,
+} from "../lib/push-client";
 import { env } from "../lib/env";
 import {
   clearFailedLoginAttempts,
@@ -469,6 +474,12 @@ describe("notification test env switch", () => {
 
   it("re-asks for device permission after 12 hours when dismissed", () => {
     expect(PUSH_PROMPT_COOLDOWN_MS).toBe(12 * 60 * 60 * 1000);
+  });
+
+  it("reports no browser push support outside a browser (SSR safe)", () => {
+    expect(isIosDevice()).toBe(false);
+    expect(isStandaloneDisplay()).toBe(false);
+    expect(isPushSupported()).toBe(false);
   });
 
   it("restricts /notification (admin test page) to administrators", () => {
