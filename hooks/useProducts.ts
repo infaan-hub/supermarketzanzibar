@@ -7,7 +7,6 @@ import type { ProductsResponse } from "@/types/api";
 export function useProducts({
   search,
   categoryId,
-  supplierId,
   supermarketId,
   lowStock,
   stock,
@@ -19,7 +18,6 @@ export function useProducts({
 }: {
   search?: string;
   categoryId?: string;
-  supplierId?: string;
   supermarketId?: string;
   lowStock?: boolean;
   stock?: "low" | "out" | "in";
@@ -43,7 +41,6 @@ export function useProducts({
         const d = await fetchProducts({
           search,
           categoryId,
-          supplierId,
           supermarketId,
           lowStock,
           stock,
@@ -67,7 +64,6 @@ export function useProducts({
   }, [
     search,
     categoryId,
-    supplierId,
     supermarketId,
     lowStock,
     stock,

@@ -60,8 +60,8 @@ export function storeAssignmentError(
  * - Store staff: always their own store (`none` when unassigned); any
  *   requested scope is ignored.
  * - Platform roles: the requested store when given, otherwise `all`.
- * - Other roles (e.g. supplier): treated as platform for scoping;
- *   finer ownership checks happen at the point of use.
+ * - Other roles: treated as platform for scoping; finer ownership checks
+ *   happen at the point of use.
  */
 export function resolveStoreScope(
   user: CurrentUser,

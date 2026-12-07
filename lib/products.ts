@@ -6,7 +6,6 @@ export interface ProductFindOptions {
   where?: {
     id?: bigint;
     categoryId?: bigint;
-    supplierId?: bigint;
     isActive?: boolean;
     slug?: string;
     barcode?: string;
@@ -19,14 +18,14 @@ export interface ProductFindOptions {
 export async function getProductById(id: bigint) {
   return prisma.product.findUnique({
     where: { id },
-    include: { category: true, supplier: true },
+    include: { category: true },
   });
 }
 
 export async function getProductsByCategory(categoryId: bigint) {
   return prisma.product.findMany({
     where: { categoryId, isActive: true },
-    include: { category: true, supplier: true },
+    include: { category: true },
     orderBy: { name: "asc" },
   });
 }
@@ -34,7 +33,7 @@ export async function getProductsByCategory(categoryId: bigint) {
 export async function findManyProducts(options: ProductFindOptions = {}) {
   const { where, orderBy, take, skip } = options;
   return prisma.product.findMany({
-    include: { category: true, supplier: true },
+    include: { category: true },
     where,
     orderBy,
     take,

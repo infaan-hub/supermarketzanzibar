@@ -123,8 +123,6 @@ export async function POST(request: NextRequest) {
   const address = typeof body.address === "string" ? body.address.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const role = typeof body.role === "string" ? body.role.trim() : "manager";
-  const companyName =
-    typeof body.companyName === "string" ? body.companyName.trim() : undefined;
   const supermarketId = parseSupermarketId(body.supermarketId);
   if (supermarketId === undefined) {
     return badRequest("Invalid supermarket ID.");
@@ -142,7 +140,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const user = await adminCreateUser(
-      { username, email, fullName, phone, address, password, companyName, supermarketId },
+      { username, email, fullName, phone, address, password, supermarketId },
       role,
     );
     return created({

@@ -1,6 +1,6 @@
 // Prisma schema for the Supermarket Zanzibar marketplace & inventory system.
 // Maps 1:1 to the existing Neon PostgreSQL database (`supermarketzanzibar_*`)
-// with additive Procurement and Audit models.
+// with an additive Audit model.
 
 generator client {
   provider = "prisma-client-js"
@@ -36,19 +36,14 @@ model User {
   profileImageContentType String    @default("") @map("profile_image_content_type") @db.VarChar(100)
   profileImageData        Bytes?    @map("profile_image_data")
   profileImageName        String    @default("") @map("profile_image_name") @db.VarChar(255)
-  accessWindowStart       DateTime? @map("access_window_start") @db.Timestamptz(6)
-  accessWindowEnd         DateTime? @map("access_window_end") @db.Timestamptz(6)
   supermarketId           BigInt?   @map("supermarket_id")
 
   supermarket            Supermarket?        @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  supplierProfile  Supplier?
   assignedSales    Sale[]          @relation("AssignedDriver")
   confirmedPayments Payment[]      @relation("ConfirmedBy")
   ownSales         Sale[]          @relation("SaleUser")
   refreshTokens    RefreshToken[]
   stockMovements   StockMovement[] @relation("StockMovementActor")
-  purchaseOrders   PurchaseOrder[] @relation("PurchaseOrderCreator")
-  goodsReceipts    GoodsReceipt[]  @relation("GoodsReceiptActor")
   auditLogs        AuditLog[]      @relation("AuditActor")
 
   @@map("supermarketzanzibar_customuser")
@@ -95,23 +90,6 @@ model Category {
   @@map("supermarketzanzibar_category")
 }
 
-model Supplier {
-  id          BigInt   @id @default(autoincrement())
-  companyName String   @map("company_name") @db.VarChar(255)
-  phone       String   @db.VarChar(20)
-  address     String   @default("")
-  userId      BigInt   @unique @map("user_id")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  user           User            @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  products       Product[]
-  purchaseOrders PurchaseOrder[]
-  goodsReceipts  GoodsReceipt[]
-
-  @@map("supermarketzanzibar_supplier")
-}
-
 model Product {
   id               BigInt   @id @default(autoincrement())
   name             String   @db.VarChar(255)
@@ -120,7 +98,6 @@ model Product {
   brand            String?  @db.VarChar(120)
   unitOfMeasure    String?  @default("each") @map("unit_of_measure") @db.VarChar(32)
   categoryId       BigInt?  @map("category_id")
-  supplierId       BigInt?  @map("supplier_id")
   supermarketId    BigInt?  @map("supermarket_id")
   price            Decimal  @db.Decimal(10, 2)
   costPrice        Decimal  @map("cost_price") @db.Decimal(10, 2)
@@ -135,12 +112,10 @@ model Product {
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   category           Category?           @relation(fields: [categoryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  supplier           Supplier?           @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   supermarket        Supermarket?        @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   saleItems          SaleItem[]
   stockMovements     StockMovement[]
   barcodes           ProductBarcode[]
-  purchaseOrderItems PurchaseOrderItem[]
 
   @@map("supermarketzanzibar_product")
 }
@@ -269,62 +244,8 @@ model RefreshToken {
 }
 
 // ============================================================================
+// AUDIT MODEL
 // ============================================================================
-// PROCUREMENT & AUDIT MODELS
-// ============================================================================
-
-model PurchaseOrder {
-  id           String    @id @default(cuid())
-  orderNumber  String    @unique @map("order_number") @db.VarChar(60)
-  supplierId   BigInt    @map("supplier_id")
-  status       String    @default("ordered") @db.VarChar(30)
-  expectedDate DateTime? @map("expected_date") @db.Timestamptz(6)
-  notes        String    @default("")
-  totalAmount  Decimal   @default(0) @map("total_amount") @db.Decimal(12, 2)
-  createdById  BigInt?   @map("created_by_id")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  supplier      Supplier            @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  createdBy     User?               @relation("PurchaseOrderCreator", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  items         PurchaseOrderItem[]
-  goodsReceipts GoodsReceipt[]
-
-  @@map("supermarketzanzibar_purchaseorder")
-}
-
-model PurchaseOrderItem {
-  id               String  @id @default(cuid())
-  purchaseOrderId  String  @map("purchase_order_id")
-  productId        BigInt  @map("product_id")
-  orderedQuantity  Int     @map("ordered_quantity")
-  receivedQuantity Int     @default(0) @map("received_quantity")
-  unitCost         Decimal @map("unit_cost") @db.Decimal(10, 2)
-  lineTotal        Decimal @map("line_total") @db.Decimal(12, 2)
-
-  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  product       Product       @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-
-  @@index([purchaseOrderId])
-  @@map("supermarketzanzibar_purchaseorderitem")
-}
-
-model GoodsReceipt {
-  id              String   @id @default(cuid())
-  receiptNumber   String   @unique @map("receipt_number") @db.VarChar(60)
-  purchaseOrderId String?  @map("purchase_order_id")
-  supplierId      BigInt?  @map("supplier_id")
-  receivedById    BigInt?  @map("received_by_id")
-  totalUnits      Int      @default(0) @map("total_units")
-  notes           String   @default("")
-  receivedAt      DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
-
-  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  supplier      Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  receivedBy    User?          @relation("GoodsReceiptActor", fields: [receivedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
-
-  @@map("supermarketzanzibar_goodsreceipt")
-}
 
 model AuditLog {
   id         String   @id @default(cuid())

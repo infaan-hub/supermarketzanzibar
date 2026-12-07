@@ -121,7 +121,7 @@ function StockMovementsContent() {
 
       <PageHeader
         title="Stock Movement Ledger"
-        description="Chronological record of goods receipts, warehouse transfers, adjustments, and POS sales."
+        description="Chronological record of stock adjustments, counts, and POS sales."
         actions={
           <>
             <SupermarketScopeSelect />

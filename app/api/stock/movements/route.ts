@@ -19,7 +19,6 @@ import {
   isStoreStaffRole,
   resolveStoreScope,
 } from "@/lib/supermarket-access";
-import { normalizeRole } from "@/lib/auth/roles";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { resolveBarcode } from "@/services/barcode.service";
 import { recordAuditLog } from "@/lib/audit";
@@ -226,11 +225,10 @@ export async function POST(request: NextRequest) {
 
     const productId = BigInt(resolved.product.id);
 
-    // Isolation: store staff may only move their own supermarket's stock;
-    // suppliers may only move stock of products they supply.
+    // Isolation: store staff may only move their own supermarket's stock.
     const ownedProduct = await prisma.product.findUnique({
       where: { id: productId },
-      select: { supermarketId: true, supplierId: true },
+      select: { supermarketId: true },
     });
     if (!ownedProduct) {
       return notFound(`No product matches barcode "${barcode}".`);
@@ -238,14 +236,6 @@ export async function POST(request: NextRequest) {
     if (isStoreStaffRole(guard.user.role)) {
       if (!canAccessProduct(guard.user, ownedProduct.supermarketId)) {
         return forbidden("This product belongs to another supermarket.");
-      }
-    } else if (normalizeRole(guard.user.role) === "supplier") {
-      const supplier = await prisma.supplier.findFirst({
-        where: { userId: guard.user.id },
-        select: { id: true },
-      });
-      if (!supplier || ownedProduct.supplierId !== supplier.id) {
-        return forbidden("This product is not supplied by you.");
       }
     }
 

@@ -22,8 +22,6 @@ function user(overrides: Partial<CurrentUser>): CurrentUser {
     role: "manager",
     isActive: true,
     supermarketId: 10n,
-    accessWindowStart: null,
-    accessWindowEnd: null,
     ...overrides,
   };
 }
@@ -118,7 +116,6 @@ describe("supermarket isolation scope resolution", () => {
     );
     expect(storeAssignmentError("admin", null)).toBeNull();
     expect(storeAssignmentError("viewer", null)).toBeNull();
-    expect(storeAssignmentError("supplier", null)).toBeNull();
     expect(storeAssignmentError("admin", 10n)).toMatch(/Only manager/);
   });
 

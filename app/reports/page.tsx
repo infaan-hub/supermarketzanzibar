@@ -123,8 +123,6 @@ function exportReportCsv(report: ReportsResponse) {
       "POS Revenue (TZS)",
       "Stock Movements",
       "Units Moved",
-      "Purchase Orders",
-      "Goods Receipts",
       "Audit Actions",
     ],
     ...roleReports.map((r) => [
@@ -136,8 +134,6 @@ function exportReportCsv(report: ReportsResponse) {
       String(r.salesRevenueAmount),
       String(r.stockMovementsCount),
       String(r.stockUnitsMoved),
-      String(r.purchaseOrdersCount),
-      String(r.goodsReceiptsCount),
       String(r.auditActionsCount),
     ]),
   ];
@@ -175,8 +171,6 @@ function exportAllRolesReportCsv(
       "POS Revenue (TZS)",
       "Stock Movements",
       "Units Moved",
-      "Purchase Orders",
-      "Goods Receipts",
       "Audit Actions",
     ],
     ...roles.map((r) => [
@@ -189,8 +183,6 @@ function exportAllRolesReportCsv(
       String(r.salesRevenueAmount),
       String(r.stockMovementsCount),
       String(r.stockUnitsMoved),
-      String(r.purchaseOrdersCount),
-      String(r.goodsReceiptsCount),
       String(r.auditActionsCount),
     ]),
     [],
@@ -206,8 +198,6 @@ function exportAllRolesReportCsv(
       "POS Revenue (TZS)",
       "Stock Movements",
       "Units Moved",
-      "Purchase Orders",
-      "Goods Receipts",
       "Audit Actions",
       "Latest Activity",
     ],
@@ -224,8 +214,6 @@ function exportAllRolesReportCsv(
         String(m.salesRevenueAmount),
         String(m.stockMovementsCount),
         String(m.stockUnitsMoved),
-        String(m.purchaseOrdersCount),
-        String(m.goodsReceiptsCount),
         String(m.auditActionsCount),
         m.lastActionSummary ?? "—",
       ]),
@@ -260,8 +248,6 @@ function exportSingleMemberReportCsv(
     ["POS Revenue Processed (TZS)", String(member.salesRevenueAmount)],
     ["Stock Movements Performed", String(member.stockMovementsCount)],
     ["Stock Units Moved", String(member.stockUnitsMoved)],
-    ["Purchase Orders Handled", String(member.purchaseOrdersCount)],
-    ["Goods Receipts Recorded", String(member.goodsReceiptsCount)],
     ["Audit Actions Logged", String(member.auditActionsCount)],
     ["Latest Activity", member.lastActionSummary ?? "No activity in period"],
   ];
@@ -608,7 +594,7 @@ export default function ReportsPage() {
                 Role Supervision ·{" "}
               </span>
               View and download operational activity reports across Manager,
-              MarketMaster, Supplier, Admin, and Viewer accounts.
+              MarketMaster, Admin, and Viewer accounts.
             </p>
           </div>
 
@@ -704,16 +690,7 @@ export default function ReportsPage() {
                       units)
                     </span>
                   </div>
-                  <div>
-                    <span className="block text-[10px] text-muted">
-                      POs / Goods Received
-                    </span>
-                    <span className="font-semibold text-white tabular-nums">
-                      {roleItem.purchaseOrdersCount} PO ·{" "}
-                      {roleItem.goodsReceiptsCount} GRN
-                    </span>
-                  </div>
-                  <div>
+                  <div className="col-span-2">
                     <span className="block text-[10px] text-muted">
                       Signed In / Audit Logs
                     </span>
@@ -785,7 +762,6 @@ export default function ReportsPage() {
                     <TableHead>Status &amp; Last Sign-In</TableHead>
                     <TableHead className="text-right">POS Sales</TableHead>
                     <TableHead className="text-right">Stock Moves</TableHead>
-                    <TableHead className="text-right">PO / GRN</TableHead>
                     <TableHead className="text-right">Audit Logs</TableHead>
                     <TableHead className="text-right print:hidden">
                       Download
@@ -840,14 +816,6 @@ export default function ReportsPage() {
                         </span>
                         <span className="text-[11px] text-muted">
                           {m.stockUnitsMoved} units
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        <span className="font-semibold text-white">
-                          {m.purchaseOrdersCount} PO
-                        </span>{" "}
-                        <span className="text-xs text-muted">
-                          / {m.goodsReceiptsCount} GRN
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">

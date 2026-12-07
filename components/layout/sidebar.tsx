@@ -8,8 +8,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import {
   canAccessPath,
   isAdminRole,
-  isManagerOnlyRole,
-  isSupplierRole,
   portalHref,
   roleLabel,
 } from "@/lib/auth/roles";
@@ -44,13 +42,11 @@ const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "Inventory & Supply",
+    title: "Inventory",
     items: [
       { href: "/products", label: "Products", icon: <BoxIcon /> },
       { href: "/categories", label: "Categories", icon: <TagIcon /> },
       { href: "/stock", label: "Inventory", icon: <PackageIcon />, exact: true },
-      { href: "/purchase-orders", label: "Purchase Orders", icon: <ClipboardIcon /> },
-      { href: "/goods-received", label: "Goods Received", icon: <ReceiveIcon /> },
       { href: "/stock/movements", label: "Stock Movements", icon: <HistoryIcon /> },
       { href: "/barcodes", label: "Print Labels", icon: <BarcodeIcon /> },
     ],
@@ -60,7 +56,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/supermarket", label: "Supermarkets", icon: <CubeIcon /> },
       { href: "/management", label: "Management", icon: <CubeIcon /> },
-      { href: "/suppliers", label: "Suppliers", icon: <TruckIcon /> },
       { href: "/users", label: "Users & Permissions", icon: <UserIcon /> },
     ],
   },
@@ -69,24 +64,6 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/profile", label: "My Profile", icon: <ProfileIcon /> },
       { href: "/settings", label: "Settings", icon: <SettingsIcon /> },
-    ],
-  },
-];
-
-const SUPPLIER_SECTIONS: NavSection[] = [
-  {
-    title: "Supplier Portal",
-    items: [
-      { href: "/supplier", label: "Portal Overview", icon: <LayoutIcon />, exact: true },
-      { href: "/supplier/products", label: "My Products", icon: <BoxIcon /> },
-      { href: "/supplier/orders", label: "Purchase Orders", icon: <ClipboardIcon /> },
-      { href: "/supplier/deliveries", label: "Deliveries & GRN", icon: <ReceiveIcon /> },
-    ],
-  },
-  {
-    title: "Account",
-    items: [
-      { href: "/supplier/profile", label: "My Profile", icon: <ProfileIcon /> },
     ],
   },
 ];
@@ -128,32 +105,13 @@ export function Sidebar({
     };
   }, []);
 
-  const isSupplier = isSupplierRole(user?.role);
   const isAdmin = isAdminRole(user?.role);
-  const isManager = isManagerOnlyRole(user?.role);
 
-  const visibleSections = isSupplier
-    ? SUPPLIER_SECTIONS
-    : NAV_SECTIONS.map((section) => ({
+  const visibleSections = NAV_SECTIONS.map((section) => ({
           ...section,
           items: section.items
             .filter((item) => {
-              if (
-                isAdmin &&
-                (item.href === "/stock" ||
-                  item.href === "/goods-received" ||
-                  item.href === "/purchase-orders" ||
-                  item.href === "/suppliers")
-              ) {
-                return false;
-              }
-              // Manager portal no longer has these pages.
-              if (
-                isManager &&
-                (item.href === "/purchase-orders" ||
-                  item.href === "/goods-received" ||
-                  item.href === "/suppliers")
-              ) {
+              if (isAdmin && item.href === "/stock") {
                 return false;
               }
               return canAccessPath(user?.role, item.href);
@@ -164,9 +122,7 @@ export function Sidebar({
             })),
         })).filter((section) => section.items.length > 0);
 
-  const profileHref = isSupplier
-    ? "/supplier/profile"
-    : portalHref(user?.role, "/profile");
+  const profileHref = portalHref(user?.role, "/profile");
 
   return (
     <aside
@@ -189,11 +145,9 @@ export function Sidebar({
             <span className="block truncate text-[11px] font-medium text-[#4CAF50]">
               {isAdmin
                 ? "Admin Portal"
-                : isSupplier
-                  ? "Supplier Portal"
-                  : user
-                    ? `${roleLabel(user.role)} Portal`
-                    : "Store Operations"}
+                : user
+                  ? `${roleLabel(user.role)} Portal`
+                  : "Store Operations"}
             </span>
           </div>
           <button
@@ -446,16 +400,6 @@ function BarcodeIcon() {
     </svg>
   );
 }
-function TruckIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="1" y="3" width="15" height="13" />
-      <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
-      <circle cx="5.5" cy="18.5" r="2.5" />
-      <circle cx="18.5" cy="18.5" r="2.5" />
-    </svg>
-  );
-}
 function UserIcon() {
   return (
     <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -496,24 +440,6 @@ function CubeIcon() {
       <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
       <path d="M3 7l9 5 9-5" />
       <path d="M12 22V12" />
-    </svg>
-  );
-}
-function ClipboardIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="8" y="2" width="8" height="4" rx="1" />
-      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-      <path d="M9 12h6M9 16h4" />
-    </svg>
-  );
-}
-function ReceiveIcon() {
-  return (
-    <svg className="h-full w-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 3v12" />
-      <path d="m7 10 5 5 5-5" />
-      <path d="M4 19h16" />
     </svg>
   );
 }

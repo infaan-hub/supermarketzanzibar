@@ -6,7 +6,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   isPosRole,
-  isSupplierRole,
   portalHref,
   roleLabel,
 } from "@/lib/auth/roles";
@@ -95,11 +94,7 @@ export function Header({
           )}
 
           <Link
-            href={
-              isSupplierRole(user?.role)
-                ? "/supplier/profile"
-                : portalHref(user?.role, "/profile")
-            }
+            href={portalHref(user?.role, "/profile")}
             className="hidden items-center gap-2.5 rounded-full border border-white/10 bg-[#2a2a2e] py-1 pr-2.5 pl-3 transition-colors hover:bg-[#38383f] sm:flex"
           >
             <div className="text-right leading-tight">

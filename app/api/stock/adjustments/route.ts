@@ -18,7 +18,6 @@ import {
   canAccessProduct,
   isStoreStaffRole,
 } from "@/lib/supermarket-access";
-import { normalizeRole } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit";
 
 const adjustmentSchema = z.object({
@@ -65,23 +64,14 @@ export async function POST(request: NextRequest) {
   try {
     const existing = await prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, name: true, quantity: true, supermarketId: true, supplierId: true },
+      select: { id: true, name: true, quantity: true, supermarketId: true },
     });
     if (!existing) return notFound("Product not found.");
 
-    // Isolation: store staff adjust only their own supermarket's stock;
-    // suppliers only products they supply.
+    // Isolation: store staff adjust only their own supermarket's stock.
     if (isStoreStaffRole(guard.user.role)) {
       if (!canAccessProduct(guard.user, existing.supermarketId)) {
         return forbidden("This product belongs to another supermarket.");
-      }
-    } else if (normalizeRole(guard.user.role) === "supplier") {
-      const supplier = await prisma.supplier.findFirst({
-        where: { userId: guard.user.id },
-        select: { id: true },
-      });
-      if (!supplier || existing.supplierId !== supplier.id) {
-        return forbidden("This product is not supplied by you.");
       }
     }
 

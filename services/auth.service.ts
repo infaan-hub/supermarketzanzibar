@@ -283,7 +283,6 @@ export interface RegisterInput {
   password: string;
   passwordConfirm?: string;
   role?: string;
-  companyName?: string;
   supermarketId?: bigint | null;
 }
 
@@ -394,8 +393,6 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
     }
   }
 
-  const companyName = input.companyName?.trim() || `${input.fullName} Supplies`;
-
   const user = await prisma.user.create({
     data: {
       username: input.username,
@@ -409,17 +406,6 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
       isSuperuser: role === "admin",
       password: hashPassword(input.password),
       supermarketId,
-      ...(role === "supplier"
-        ? {
-            supplierProfile: {
-              create: {
-                companyName,
-                phone: input.phone,
-                address: input.address || "",
-              },
-            },
-          }
-        : {}),
     },
   });
 

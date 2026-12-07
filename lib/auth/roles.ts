@@ -7,18 +7,16 @@
 // - Admin (`admin`): ALL management pages live under `/admin/*`, including user
 //   registration for `manager`, `marketmaster`, and other roles.
 // - Manager (`manager`): ALL manager pages live under `/manager/*` — inventory,
-//   stock, products, receiving goods, supplier orders, POS, reports.
+//   stock, products, POS, reports.
 // - MarketMaster (`marketmaster`): ALL MarketMaster pages live under `/market/*` —
 //   POS (checkout, sales, payments) and all products (catalogue, categories, barcodes).
 // - Viewer (`viewer`): read-only exploration of overview and products.
-// - Supplier (`supplier`): dedicated self-service portal under `/supplier/*`.
 
 export const ALL_ROLES = [
   "admin",
   "manager",
   "marketmaster",
   "viewer",
-  "supplier",
 ] as const;
 
 export type AppRole = (typeof ALL_ROLES)[number];
@@ -30,7 +28,6 @@ export const MANAGER_ROLES: readonly string[] = ["admin", "manager"];
 export const INVENTORY_ROLES: readonly string[] = [
   "admin",
   "manager",
-  "supplier",
 ];
 export const PRODUCT_ROLES: readonly string[] = [
   "admin",
@@ -46,26 +43,18 @@ export const STAFF_ROLES: readonly string[] = [
   "admin",
   "manager",
   "marketmaster",
-  "supplier",
 ];
 export const EXPLORE_ROLES: readonly string[] = [
   "admin",
   "manager",
   "marketmaster",
-  "supplier",
   "viewer",
 ];
 export const DASHBOARD_ROLES: readonly string[] = [
   "admin",
   "manager",
   "marketmaster",
-  "supplier",
   "viewer",
-];
-export const SUPPLIER_PORTAL_ROLES: readonly string[] = [
-  "supplier",
-  "admin",
-  "manager",
 ];
 
 /** Paths accessible without signing in. */
@@ -116,10 +105,6 @@ export function isExplorerRole(role: string | null | undefined): boolean {
   return EXPLORE_ROLES.includes(normalizeRole(role));
 }
 
-export function isSupplierRole(role: string | null | undefined): boolean {
-  return normalizeRole(role) === "supplier";
-}
-
 export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   return PUBLIC_PATHS.some(
@@ -147,7 +132,6 @@ export function defaultHomeForRole(role: string | null | undefined): string {
   if (normalized === "admin") return "/admin";
   if (normalized === "manager") return "/manager";
   if (normalized === "marketmaster") return "/market";
-  if (normalized === "supplier") return "/supplier";
   if (EXPLORE_ROLES.includes(normalized)) return "/dashboard";
   return "/";
 }
@@ -157,7 +141,7 @@ export function defaultHomeForRole(role: string | null | undefined): string {
  * - `admin`: `/dashboard` -> `/admin`, `/pos` -> `/admin/pos`, `/users` -> `/admin/users`
  * - `manager`: `/dashboard` -> `/manager`, `/stock` -> `/manager/stock`, `/products` -> `/manager/products`
  * - `marketmaster`: `/dashboard` -> `/market`, `/products` -> `/market/products`, `/pos` -> `/market/pos`
- * - other roles: keep root operational routes as-is (e.g. `/dashboard`, `/pos`, `/supplier`)
+ * - other roles: keep root operational routes as-is (e.g. `/dashboard`, `/pos`)
  */
 export function portalHref(
   role: string | null | undefined,
@@ -174,9 +158,7 @@ export function portalHref(
     path === "/manager" ||
     path.startsWith("/manager/") ||
     path === "/market" ||
-    path.startsWith("/market/") ||
-    path === "/supplier" ||
-    path.startsWith("/supplier/")
+    path.startsWith("/market/")
   ) {
     return path;
   }
@@ -187,7 +169,6 @@ export function portalHref(
       return `/admin${path.slice("/dashboard".length)}`;
     }
     if (path === "/stock") return "/admin/stock/movements";
-    if (path === "/goods-received") return "/admin/purchase-orders";
     return `/admin${path}`;
   }
 
@@ -214,7 +195,8 @@ export function portalHref(
  * If an administrator visits a legacy non-`/admin/*` management route (like
  * `/dashboard`, `/pos`, `/users`, `/settings`), return its
  * canonical `/admin/...` path so all Admin pages consistently start with `/admin/`.
- * `/supplier*`, `/manager*`, `/market*`, or already under `/admin`).
+ * Already-portal paths (`/admin*`, `/manager*`, `/market*`) and auth utility
+ * pages are left untouched.
  */
 export function adminCanonicalRedirect(pathname: string): string | null {
   if (
@@ -225,8 +207,6 @@ export function adminCanonicalRedirect(pathname: string): string | null {
     pathname.startsWith("/manager/") ||
     pathname === "/market" ||
     pathname.startsWith("/market/") ||
-    pathname === "/supplier" ||
-    pathname.startsWith("/supplier/") ||
     isAuthUtilityPath(pathname)
   ) {
     return null;
@@ -237,19 +217,15 @@ export function adminCanonicalRedirect(pathname: string): string | null {
   if (pathname === "/stock" || pathname === "/stock/") {
     return "/admin/stock/movements";
   }
-  if (pathname === "/goods-received" || pathname === "/goods-received/") {
-    return "/admin/purchase-orders";
-  }
   return `/admin${pathname}`;
 }
 
 /**
  * If a Manager visits an allowed non-`/manager/*` operational route (like
- * `/dashboard`, `/products`, `/stock`, `/shelves`, `/warehouse`, `/suppliers`,
- * `/purchase-orders`, `/goods-received`, `/pos`, `/reports`, `/profile`),
+ * `/dashboard`, `/products`, `/stock`, `/pos`, `/reports`, `/profile`),
  * return its canonical `/manager/...` path so all Manager pages consistently
  * live under `/manager/*`. Returns `null` when already under `/manager`, on
- * public routes, on `/supplier/*`, or on paths Manager cannot access.
+ * public routes, or on paths Manager cannot access.
  */
 export function managerCanonicalRedirect(pathname: string): string | null {
   if (
@@ -260,8 +236,6 @@ export function managerCanonicalRedirect(pathname: string): string | null {
     pathname.startsWith("/admin/") ||
     pathname === "/market" ||
     pathname.startsWith("/market/") ||
-    pathname === "/supplier" ||
-    pathname.startsWith("/supplier/") ||
     isAuthUtilityPath(pathname)
   ) {
     return null;
@@ -291,8 +265,6 @@ export function marketCanonicalRedirect(pathname: string): string | null {
     pathname.startsWith("/manager/") ||
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
-    pathname === "/supplier" ||
-    pathname.startsWith("/supplier/") ||
     isAuthUtilityPath(pathname)
   ) {
     return null;
@@ -327,11 +299,6 @@ export function requiredRolesForPath(
     return MARKET_ROLES;
   }
 
-  // Dedicated Supplier Portal (`/supplier` & `/supplier/*`).
-  if (pathname === "/supplier" || pathname.startsWith("/supplier/")) {
-    return SUPPLIER_PORTAL_ROLES;
-  }
-
   if (pathname === "/profile" || pathname.startsWith("/profile/")) {
     return null;
   }
@@ -351,21 +318,12 @@ export function requiredRolesForPath(
 
   if (
     pathname === "/reports" ||
-    pathname.startsWith("/reports/") ||
-    pathname === "/purchase-orders" ||
-    pathname.startsWith("/purchase-orders/") ||
-    pathname === "/suppliers" ||
-    pathname.startsWith("/suppliers/")
+    pathname.startsWith("/reports/")
   ) {
     return MANAGER_ROLES;
   }
 
-  if (
-    pathname === "/goods-received" ||
-    pathname.startsWith("/goods-received/") ||
-    pathname === "/stock" ||
-    pathname.startsWith("/stock/")
-  ) {
+  if (pathname === "/stock" || pathname.startsWith("/stock/")) {
     return INVENTORY_ROLES;
   }
 
@@ -427,8 +385,6 @@ export function roleLabel(role: string | null | undefined): string {
       return "Manager";
     case "viewer":
       return "Viewer";
-    case "supplier":
-      return "Supplier";
     default:
       return normalized
         ? normalized.charAt(0).toUpperCase() + normalized.slice(1)
@@ -442,13 +398,11 @@ export function roleDescription(role: string | null | undefined): string {
     case "admin":
       return "Full system administration, view-all supervision, role reports, user registration, and store settings.";
     case "manager":
-      return "Manages all store and MarketMaster operational processes including inventory, viewing products, stock levels, receiving goods, POS, and sending orders to suppliers.";
+      return "Manages all store and MarketMaster operational processes including inventory, viewing products, stock levels, POS, and reports.";
     case "marketmaster":
       return "Manages Point of Sale (POS), sales, payments, and all products, categories, and barcodes.";
     case "viewer":
       return "Read-only access to overview and products.";
-    case "supplier":
-      return "Self-service supplier portal for assigned products, purchase orders, and deliveries.";
     default:
       return "Store user account.";
   }

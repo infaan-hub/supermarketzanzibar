@@ -3,15 +3,13 @@
 ## 1. Real Stock Integrity Guarantees
 
 - **No negative stock**: All stock deductions use conditional atomic updates (`quantity: { gte: units }`) inside Prisma `$transaction` blocks.
-- **Full audit trail**: Every adjustment, transfer, purchase order, goods receipt, and POS checkout writes a `StockMovement` row and an `AuditLog` entry with the acting user's ID.
+- **Full audit trail**: Every adjustment, stock movement, and POS checkout writes a `StockMovement` row and an `AuditLog` entry with the acting user's ID.
 
 
 ```text
-Supplier -> Purchase Order (/purchase-orders)
-         -> Goods Received Note (/goods-received)
-            ├─ Increments Product.quantity
-            ├─ Records StockMovement (IN) & AuditLog
-            ├─ Records StockMovement (TRANSFER) & AuditLog
+Stock IN (staff-recorded via /stock/movements or /stock/adjustments)
+         ├─ Increments Product.quantity
+         ├─ Records StockMovement (IN/COUNT/ADJUSTMENT_IN) & AuditLog
          -> POS Sale (/pos)
             ├─ Idempotent checkout check (idempotencyKey)
             ├─ Conditional decrement of Product.quantity

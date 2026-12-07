@@ -50,7 +50,6 @@ export async function GET(
         where: { id: productId },
         include: {
           category: true,
-          supplier: true,
           supermarket: { select: { id: true, name: true } },
         },
       }),
@@ -84,12 +83,6 @@ export async function GET(
       isActive: product.isActive,
       category: product.category
         ? { id: product.category.id.toString(), name: product.category.name }
-        : null,
-      supplier: product.supplier
-        ? {
-            id: product.supplier.id.toString(),
-            companyName: product.supplier.companyName,
-          }
         : null,
       supermarketId: product.supermarketId
         ? product.supermarketId.toString()
@@ -251,16 +244,6 @@ export async function PATCH(
     }
   }
 
-  if (body.supplierId !== undefined) {
-    if (body.supplierId === null || body.supplierId === "") {
-      data.supplier = { disconnect: true };
-    } else {
-      const supId = parseProductId(String(body.supplierId));
-      if (!supId) return validationError({ supplierId: ["Invalid supplier."] });
-      data.supplier = { connect: { id: supId } };
-    }
-  }
-
   // Ownership changes are admin-only (used to assign legacy unassigned
   // products to a supermarket). A product must always belong to a store.
   if (body.supermarketId !== undefined) {
@@ -295,7 +278,6 @@ export async function PATCH(
         data,
         include: {
           category: true,
-          supplier: true,
         },
       }),
     );
@@ -312,12 +294,6 @@ export async function PATCH(
       isActive: updated.isActive,
       category: updated.category
         ? { id: updated.category.id.toString(), name: updated.category.name }
-        : null,
-      supplier: updated.supplier
-        ? {
-            id: updated.supplier.id.toString(),
-            companyName: updated.supplier.companyName,
-          }
         : null,
       supermarketId: updated.supermarketId
         ? updated.supermarketId.toString()

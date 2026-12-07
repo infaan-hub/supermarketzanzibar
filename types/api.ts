@@ -38,11 +38,6 @@ export interface ProductCategory {
   name: string;
 }
 
-export interface ProductSupplier {
-  id: string;
-  companyName: string;
-}
-
 export interface ProductBarcodeItem {
   id: string;
   barcode: string;
@@ -65,7 +60,6 @@ export interface Product {
   description?: string | null;
   isActive?: boolean;
   category: ProductCategory | null;
-  supplier: ProductSupplier | null;
   supermarketId?: string | null;
   image_available: boolean;
   createdAt: string;
@@ -102,7 +96,6 @@ export interface CreateProductRequest {
   costPrice?: number | string;
   quantity?: number;
   categoryId?: string | null;
-  supplierId?: string | null;
   supermarketId?: string | null;
   description?: string;
 }
@@ -112,7 +105,6 @@ export interface UpdateProductRequest {
   price?: number | string;
   costPrice?: number | string;
   categoryId?: string | null;
-  supplierId?: string | null;
   /** Owning supermarket (admin only; a product must always belong to one). */
   supermarketId?: string | null;
   description?: string;
@@ -196,51 +188,6 @@ export interface SeedCategoryRoutesResponse {
   created: string[];
   createdCount: number;
   alreadyExisted: number;
-}
-
-// ---- Suppliers -------------------------------------------------------------
-
-export interface Supplier {
-  id: string;
-  companyName: string;
-  contactName: string;
-  phone: string;
-  email: string;
-  address: string;
-  productsCount: number;
-  lowStockCount: number;
-  is_active: boolean;
-  createdAt: string;
-}
-
-export interface SuppliersResponse {
-  suppliers: Supplier[];
-  pagination: Pagination;
-}
-
-export interface SupplierProductSummary {
-  id: string;
-  name: string;
-  barcode: string;
-  category: string | null;
-  price: number;
-  costPrice: number;
-  quantity: number;
-  isActive: boolean;
-}
-
-export interface SupplierDetail {
-  id: string;
-  userId: string;
-  companyName: string;
-  contactName: string;
-  phone: string;
-  email: string;
-  address: string;
-  isActive: boolean;
-  createdAt: string;
-  products: SupplierProductSummary[];
-  lowStockProducts: SupplierProductSummary[];
 }
 
 // ---- Users -----------------------------------------------------------------
@@ -503,8 +450,6 @@ export interface RoleMemberReportRow {
   salesRevenueAmount: number;
   stockMovementsCount: number;
   stockUnitsMoved: number;
-  purchaseOrdersCount: number;
-  goodsReceiptsCount: number;
   auditActionsCount: number;
   lastActionSummary: string | null;
 }
@@ -520,8 +465,6 @@ export interface RoleActivityReport {
   salesRevenueAmount: number;
   stockMovementsCount: number;
   stockUnitsMoved: number;
-  purchaseOrdersCount: number;
-  goodsReceiptsCount: number;
   auditActionsCount: number;
   members: RoleMemberReportRow[];
 }
@@ -727,113 +670,11 @@ export interface DashboardOverview {
 
 export type DashboardResponse = DashboardOverview;
 
-// ---- Purchase Orders & Goods Receipts -----
-
-export interface PurchaseOrderRecord {
-  id: string;
-  orderNumber: string;
-  status: string;
-  supplierId: string;
-  supplierName: string;
-  totalAmount: number;
-  expectedDate: string | null;
-  notes: string | null;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  receiptsCount: number;
-  items: Array<{
-    id: string;
-    productId: string;
-    productName: string;
-    barcode: string;
-    orderedQuantity: number;
-    receivedQuantity: number;
-    remainingQuantity: number;
-    unitCost: number;
-    lineTotal: number;
-  }>;
-}
-
-export interface GoodsReceiptRecord {
-  id: string;
-  receiptNumber: string;
-  purchaseOrderId: string | null;
-  orderNumber: string | null;
-  supplierName: string;
-  receivedBy: string;
-  notes: string | null;
-  receivedAt: string;
-}
-
-// ---- Supplier Portal -------------------------------------------------------
-
-export interface SupplierPortalResponse {
-  supplier: {
-    id: string;
-    companyName: string;
-    contactName: string;
-    email: string;
-    phone: string;
-    address: string;
-  } | null;
-  availableSuppliers: Array<{ id: string; companyName: string }>;
-  summary: {
-    productsCount: number;
-    lowStockCount: number;
-    outOfStockCount: number;
-    openOrdersCount: number;
-    deliveriesCount: number;
-  };
-  products: Array<{
-    id: string;
-    name: string;
-    sku: string;
-    barcode: string;
-    categoryName: string | null;
-    price: number;
-    costPrice: number;
-    quantity: number;
-    isActive: boolean;
-    needsRestock: boolean;
-  }>;
-  purchaseOrders: Array<{
-    id: string;
-    orderNumber: string;
-    status: string;
-    totalAmount: number;
-    expectedDate: string | null;
-    notes: string;
-    createdAt: string;
-    items: Array<{
-      id: string;
-      productId: string;
-      productName: string;
-      barcode: string;
-      orderedQuantity: number;
-      receivedQuantity: number;
-      remainingQuantity: number;
-      unitCost: number;
-      lineTotal: number;
-    }>;
-  }>;
-  deliveries: Array<{
-    id: string;
-    receiptNumber: string;
-    orderNumber: string | null;
-    totalUnits: number;
-    receivedBy: string;
-    notes: string;
-    receivedAt: string;
-  }>;
-}
-
 // ---- Request options -------------------------------------------------------
 
 export interface ListOptions {
   search?: string;
   categoryId?: string;
-  supplierId?: string;
   supermarketId?: string;
   status?: string;
   method?: string;

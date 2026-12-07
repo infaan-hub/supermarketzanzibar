@@ -34,7 +34,6 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { useCategories } from "@/hooks/useCategories";
-import { useSuppliers } from "@/hooks/useSuppliers";
 import { formatBusinessDateTime, formatMoney } from "@/lib/format";
 import type { ProductDetail, SupermarketSummaryRow } from "@/types/api";
 
@@ -53,7 +52,6 @@ export default function ProductDetailPage({
   const productsHref = portalHref(user?.role, "/products");
 
   const { data: categoriesData } = useCategories();
-  const { data: suppliersData } = useSuppliers();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +62,6 @@ export default function ProductDetailPage({
   const [price, setPrice] = useState("");
   const [costPrice, setCostPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [supplierId, setSupplierId] = useState("");
   const [supermarketId, setSupermarketId] = useState("");
   const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>(
     [],
@@ -101,7 +98,6 @@ export default function ProductDetailPage({
       setPrice(String(detail.price));
       setCostPrice(String(detail.costPrice));
       setCategoryId(detail.category?.id ?? "");
-      setSupplierId(detail.supplier?.id ?? "");
       setSupermarketId(detail.supermarketId ?? "");
       setDescription(detail.description ?? "");
       setImageVersion(detail.updatedAt || String(Date.now()));
@@ -210,7 +206,6 @@ export default function ProductDetailPage({
         price,
         costPrice,
         categoryId: categoryId || null,
-        supplierId: supplierId || null,
         // Only admins change ownership, and only when actually different.
         ...(isAdmin &&
         supermarketId &&
@@ -603,37 +598,20 @@ export default function ProductDetailPage({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Category</label>
-                  <Select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    disabled={!canEdit}
-                  >
-                    <option value="">Uncategorized</option>
-                    {(categoriesData?.categories ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium">Supplier</label>
-                  <Select
-                    value={supplierId}
-                    onChange={(e) => setSupplierId(e.target.value)}
-                    disabled={!canEdit}
-                  >
-                    <option value="">No supplier assigned</option>
-                    {(suppliersData?.suppliers ?? []).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.companyName}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">Category</label>
+                <Select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  disabled={!canEdit}
+                >
+                  <option value="">Uncategorized</option>
+                  {(categoriesData?.categories ?? []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">

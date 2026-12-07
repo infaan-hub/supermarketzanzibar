@@ -13,10 +13,6 @@ import {
   STAFF_ROLES,
   normalizeRole,
 } from "@/lib/auth/roles";
-import {
-  hasActiveScheduledAccess,
-  scheduledAccessDenialDetail,
-} from "@/lib/auth/schedule";
 import { forbidden, unauthorized } from "@/lib/http";
 
 export interface CurrentUser {
@@ -29,8 +25,6 @@ export interface CurrentUser {
   role: string;
   isActive: boolean;
   supermarketId: bigint | null;
-  accessWindowStart: Date | null;
-  accessWindowEnd: Date | null;
 }
 
 export type AuthResult =
@@ -162,7 +156,7 @@ export function requireInventory(
   return requireRoles(
     req,
     INVENTORY_ROLES,
-    "Manager, supplier, or administrator permission is required for inventory operations.",
+    "Manager or administrator permission is required for inventory operations.",
   );
 }
 
@@ -194,8 +188,6 @@ export function toCurrentUser(user: {
   role: string;
   isActive: boolean;
   supermarketId: bigint | null;
-  accessWindowStart: Date | null;
-  accessWindowEnd: Date | null;
 }): CurrentUser {
   return {
     id: user.id,
@@ -207,8 +199,6 @@ export function toCurrentUser(user: {
     role: user.role,
     isActive: user.isActive,
     supermarketId: user.supermarketId,
-    accessWindowStart: user.accessWindowStart,
-    accessWindowEnd: user.accessWindowEnd,
   };
 }
 
@@ -216,12 +206,4 @@ export function hasRole(user: CurrentUser | null, ...roles: Role[]): boolean {
   if (!user) return false;
   const normalized = normalizeRole(user.role);
   return roles.some((r) => normalizeRole(r) === normalized);
-}
-
-export function scheduledAccessOk(user: CurrentUser): boolean {
-  return hasActiveScheduledAccess(user);
-}
-
-export function scheduledAccessDetail(user: CurrentUser): string {
-  return scheduledAccessDenialDetail(user);
 }

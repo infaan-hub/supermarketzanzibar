@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Non-destructive additive schema applier run during production deploys
+// Idempotent schema applier run during production deploys
 // (`npm run build`) or manually (`npm run prisma:deploy:safe`).
 //
-// Reads the exact idempotent SQL in the additive migrations below and executes
-// each statement safely without requiring a baselined `_prisma_migrations`
-// table on legacy Django-origin Neon databases. Skips cleanly during
-// offline/placeholder builds.
+// Reads the exact idempotent SQL in the migrations below (additive setup
+// plus the approved destructive cleanups that remove retired features) and
+// executes each statement safely without requiring a baselined
+// `_prisma_migrations` table on legacy Django-origin Neon databases. Skips
+// cleanly during offline/placeholder builds.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -33,6 +34,13 @@ const migrationPaths = [
   path.resolve(
     __dirname,
     "../prisma/migrations/20261206020000_remove_customer_feature/migration.sql",
+  ),
+  // Retired-feature cleanup (destructive but idempotent/guarded) must run
+  // before the demo-data cleanup below, which no longer references the
+  // dropped procurement tables.
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261206030000_remove_supplier_feature/migration.sql",
   ),
   // Data cleanup runs last and is idempotent (matches nothing once done).
   path.resolve(
@@ -90,7 +98,7 @@ async function main() {
   const dbUrl = process.env.DATABASE_URL;
   if (!isUsableDatabaseUrl(dbUrl)) {
     console.log(
-      "[ensure-schema] Skipping additive schema sync (no live DATABASE_URL configured).",
+      "[ensure-schema] Skipping schema sync (no live DATABASE_URL configured).",
     );
     return;
   }
@@ -102,13 +110,13 @@ async function main() {
 
   try {
     console.log(
-      `[ensure-schema] Applying ${statements.length} idempotent additive statements...`,
+      `[ensure-schema] Applying ${statements.length} idempotent schema statements...`,
     );
     for (const stmt of statements) {
       await prisma.$executeRawUnsafe(stmt);
     }
     console.log(
-      "[ensure-schema] Additive tables & columns are up to date.",
+      "[ensure-schema] Tables & columns are up to date.",
     );
   } catch (error) {
     console.warn(

@@ -1,9 +1,9 @@
 # Deployment, Migration & Recovery Guide
 
 
-## 1. Non-Destructive Database Migration
+## 1. Database Migration
 
-All Phase 6 schema additions are **strictly additive** (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`). Existing `supermarketzanzibar_*` tables and rows are never dropped, truncated, or reset.
+Schema migrations are idempotent (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) and never reset or truncate store data. The retired-feature cleanups (customer, supplier/procurement) are the one exception: guarded drops that remove only the retired tables/columns and supplier-role accounts.
 
 ### Step 1: Take a Database Backup First
 
@@ -20,10 +20,10 @@ Or directly via PostgreSQL tools:
 pg_dump "$DATABASE_URL" --format=custom --file="backup_$(date +%Y%m%d_%H%M%S).dump"
 ```
 
-### Step 2: Apply Pending Additive Migrations
+### Step 2: Apply Pending Migrations
 
 
-You can also run the non-destructive applier manually at any time (works even on legacy Django-origin Neon databases without a baselined `_prisma_migrations` table):
+You can also run the idempotent schema applier manually at any time (works even on legacy Django-origin Neon databases without a baselined `_prisma_migrations` table):
 
 ```bash
 npm run prisma:deploy:safe
@@ -71,7 +71,7 @@ GET /api/settings
 
 ## 5. Rollback & Recovery
 
-- **Application rollback**: Redeploy the previous Git commit / release build. Because all new database columns are nullable and new tables are independent, older builds remain compatible.
+- **Application rollback**: Redeploy the previous Git commit / release build. Because additive migrations only add nullable columns and independent tables, older builds remain compatible with them; the customer/supplier cleanup migrations are destructive, so rolling back past them also requires restoring the pre-migration database dump for the removed feature.
 - **Database recovery**: Restore from the pre-migration dump if required:
   ```bash
   pg_restore --clean --if-exists --dbname="$DATABASE_URL" backup_YYYYMMDD_HHMMSS.dump

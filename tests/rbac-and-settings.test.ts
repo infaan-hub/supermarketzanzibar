@@ -40,6 +40,7 @@ describe("RBAC path and role guards", () => {
     expect(ALL_ROLES).not.toContain("inventory_staff");
     expect(ALL_ROLES).not.toContain("driver");
     expect(ALL_ROLES).not.toContain("customer");
+    expect(ALL_ROLES).not.toContain("supplier");
 
     // Removed roles have zero operational access.
     expect(isStaffRole("cashier")).toBe(false);
@@ -48,10 +49,11 @@ describe("RBAC path and role guards", () => {
     expect(isInventoryRole("inventory_staff")).toBe(false);
     expect(isStaffRole("inventory_staff")).toBe(false);
     expect(isStaffRole("driver")).toBe(false);
+    expect(isStaffRole("supplier")).toBe(false);
+    expect(isInventoryRole("supplier")).toBe(false);
     expect(canAccessPath("cashier", "/pos")).toBe(false);
     expect(canAccessPath("cashier", "/dashboard")).toBe(false);
     expect(canAccessPath("inventory_staff", "/shelves")).toBe(false);
-    expect(canAccessPath("inventory_staff", "/goods-received")).toBe(false);
     expect(canAccessPath("inventory_staff", "/stock")).toBe(false);
     expect(canAccessPath("driver", "/dashboard")).toBe(false);
     expect(canAccessPath("driver", "/pos")).toBe(false);
@@ -97,7 +99,7 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("supplier", "/admin")).toBe(false);
   });
 
-  it("allows admin and manager across all store, inventory, stock, receiving, and supplier activities", () => {
+  it("allows admin and manager across all store, inventory, stock, and POS activities", () => {
     expect(canAccessPath("admin", "/reports")).toBe(true);
     expect(canAccessPath("manager", "/reports")).toBe(true);
     expect(canAccessPath("manager", "/dashboard")).toBe(true);
@@ -110,10 +112,6 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("manager", "/barcodes")).toBe(true);
     expect(canAccessPath("manager", "/stock")).toBe(true);
     expect(canAccessPath("manager", "/stock/movements")).toBe(true);
-    expect(canAccessPath("manager", "/goods-received")).toBe(true);
-    expect(canAccessPath("manager", "/purchase-orders")).toBe(true);
-    expect(canAccessPath("manager", "/suppliers")).toBe(true);
-    expect(canAccessPath("manager", "/supplier")).toBe(true);
 
     expect(canAccessPath("customer", "/reports")).toBe(false);
   });
@@ -129,25 +127,21 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("marketmaster", "/categories")).toBe(true);
     expect(canAccessPath("marketmaster", "/barcodes")).toBe(true);
 
-    // Supplier procurement, receiving, stock & reports belong to Manager/Admin.
+    // Stock & reports belong to Manager/Admin.
     expect(canAccessPath("marketmaster", "/reports")).toBe(false);
-    expect(canAccessPath("marketmaster", "/purchase-orders")).toBe(false);
-    expect(canAccessPath("marketmaster", "/goods-received")).toBe(false);
-    expect(canAccessPath("marketmaster", "/suppliers")).toBe(false);
-    expect(canAccessPath("marketmaster", "/supplier")).toBe(false);
     expect(canAccessPath("marketmaster", "/stock")).toBe(false);
     expect(canAccessPath("marketmaster", "/stock/movements")).toBe(false);
 
-    // Supplier portal access; there is no customer role or portal.
-    expect(canAccessPath("supplier", "/supplier")).toBe(true);
-    expect(canAccessPath("supplier", "/supplier/orders")).toBe(true);
-    expect(canAccessPath("supplier", "/stock/movements")).toBe(true);
+    // Removed supplier role has no portal or operational access; there is
+    // no customer role or portal either.
+    expect(canAccessPath("supplier", "/supplier")).toBe(false);
+    expect(canAccessPath("supplier", "/supplier/orders")).toBe(false);
+    expect(canAccessPath("supplier", "/stock/movements")).toBe(false);
     expect(canAccessPath("customer", "/dashboard")).toBe(false);
     expect(canAccessPath("customer", "/orders")).toBe(false);
     expect(canAccessPath("customer", "/history")).toBe(false);
     expect(canAccessPath("customer", "/3d-store")).toBe(false);
     expect(canAccessPath("customer", "/pos")).toBe(false);
-    expect(canAccessPath("customer", "/supplier")).toBe(false);
     expect(canAccessPath("customer", "/")).toBe(true);
     expect(canAccessPath("customer", "/store-3d")).toBe(false);
   });
@@ -156,7 +150,7 @@ describe("RBAC path and role guards", () => {
     expect(defaultHomeForRole("admin")).toBe("/admin");
     expect(defaultHomeForRole("manager")).toBe("/manager");
     expect(defaultHomeForRole("marketmaster")).toBe("/market");
-    expect(defaultHomeForRole("supplier")).toBe("/supplier");
+    expect(defaultHomeForRole("supplier")).toBe("/");
     expect(defaultHomeForRole("customer")).toBe("/");
 
     expect(portalHref("admin", "/dashboard")).toBe("/admin");
@@ -167,15 +161,7 @@ describe("RBAC path and role guards", () => {
     expect(portalHref("manager", "/dashboard")).toBe("/manager");
     expect(portalHref("manager", "/stock")).toBe("/manager/stock");
     expect(portalHref("manager", "/products")).toBe("/manager/products");
-    expect(portalHref("manager", "/suppliers")).toBe("/manager/suppliers");
-    expect(portalHref("manager", "/purchase-orders")).toBe(
-      "/manager/purchase-orders",
-    );
-    expect(portalHref("manager", "/goods-received")).toBe(
-      "/manager/goods-received",
-    );
     expect(portalHref("manager", "/manager/stock")).toBe("/manager/stock");
-    expect(portalHref("manager", "/supplier")).toBe("/supplier");
     expect(portalHref("manager", "/")).toBe("/");
 
     expect(portalHref("marketmaster", "/dashboard")).toBe("/market");
@@ -197,19 +183,11 @@ describe("RBAC path and role guards", () => {
     expect(managerCanonicalRedirect("/dashboard")).toBe("/manager");
     expect(managerCanonicalRedirect("/stock")).toBe("/manager/stock");
     expect(managerCanonicalRedirect("/products/42")).toBe("/manager/products/42");
-    expect(managerCanonicalRedirect("/suppliers")).toBe("/manager/suppliers");
-    expect(managerCanonicalRedirect("/purchase-orders")).toBe(
-      "/manager/purchase-orders",
-    );
-    expect(managerCanonicalRedirect("/goods-received")).toBe(
-      "/manager/goods-received",
-    );
     expect(managerCanonicalRedirect("/manager/stock")).toBe(null);
     expect(managerCanonicalRedirect("/admin/users")).toBe(null);
     expect(managerCanonicalRedirect("/market/products")).toBe(null);
     expect(managerCanonicalRedirect("/users")).toBe(null);
     expect(managerCanonicalRedirect("/settings")).toBe(null);
-    expect(managerCanonicalRedirect("/supplier")).toBe(null);
     expect(managerCanonicalRedirect("/")).toBe(null);
 
     expect(marketCanonicalRedirect("/dashboard")).toBe("/market");
@@ -220,15 +198,12 @@ describe("RBAC path and role guards", () => {
     expect(marketCanonicalRedirect("/manager/stock")).toBe(null);
     expect(marketCanonicalRedirect("/admin/users")).toBe(null);
     expect(marketCanonicalRedirect("/users")).toBe(null);
-    expect(marketCanonicalRedirect("/purchase-orders")).toBe(null);
     expect(marketCanonicalRedirect("/")).toBe(null);
 
     // `/manager` and `/manager/*` are specialized strictly for Manager.
     expect(canAccessPath("manager", "/manager")).toBe(true);
     expect(canAccessPath("manager", "/manager/stock")).toBe(true);
     expect(canAccessPath("manager", "/manager/products")).toBe(true);
-    expect(canAccessPath("manager", "/manager/purchase-orders")).toBe(true);
-    expect(canAccessPath("manager", "/manager/goods-received")).toBe(true);
     expect(canAccessPath("admin", "/manager")).toBe(false);
     expect(canAccessPath("admin", "/manager/stock")).toBe(false);
     expect(canAccessPath("marketmaster", "/manager")).toBe(false);
@@ -248,7 +223,6 @@ describe("RBAC path and role guards", () => {
   it("allows any authenticated user to access /profile", () => {
     expect(canAccessPath("customer", "/profile")).toBe(true);
     expect(canAccessPath("viewer", "/profile")).toBe(true);
-    expect(canAccessPath("supplier", "/profile")).toBe(true);
     expect(canAccessPath(null, "/profile")).toBe(false);
   });
 
@@ -275,12 +249,11 @@ describe("RBAC path and role guards", () => {
     expect(isStaffRole("customer")).toBe(false);
   });
 
-  it("enforces viewer read-only RBAC (products yes; POS, GRN, POs, users no)", () => {
+  it("enforces viewer read-only RBAC (products yes; POS, stock, users no)", () => {
     expect(canAccessPath("viewer", "/products")).toBe(true);
     expect(canAccessPath("viewer", "/categories")).toBe(true);
     expect(canAccessPath("viewer", "/pos")).toBe(false);
-    expect(canAccessPath("viewer", "/goods-received")).toBe(false);
-    expect(canAccessPath("viewer", "/purchase-orders")).toBe(false);
+    expect(canAccessPath("viewer", "/stock/movements")).toBe(false);
     expect(canAccessPath("viewer", "/users")).toBe(false);
   });
 });

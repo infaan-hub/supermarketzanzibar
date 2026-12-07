@@ -33,9 +33,6 @@ import type {
   SupermarketDetailResponse,
   SupermarketsResponse,
   SupermarketsSummaryResponse,
-  Supplier,
-  SupplierDetail,
-  SuppliersResponse,
   SystemInfoResponse,
   UpdateProductRequest,
   User,
@@ -243,7 +240,6 @@ function queryString(options?: ListOptions): string {
   const params = new URLSearchParams();
   if (options?.search) params.set("search", options.search);
   if (options?.categoryId) params.set("categoryId", options.categoryId);
-  if (options?.supplierId) params.set("supplierId", options.supplierId);
   if (options?.supermarketId)
     params.set("supermarketId", options.supermarketId);
   if (options?.status) params.set("status", options.status);
@@ -490,51 +486,6 @@ export async function seedCategoryRoutes(): Promise<SeedCategoryRoutesResponse> 
 }
 
 /* ------------------------------------------------------------------ */
-/* Suppliers                                                          */
-/* ------------------------------------------------------------------ */
-
-export async function fetchSuppliers(
-  options?: ListOptions,
-): Promise<SuppliersResponse> {
-  return request<SuppliersResponse>(`/api/suppliers${queryString(options)}`);
-}
-
-export async function fetchSupplierDetail(id: string): Promise<SupplierDetail> {
-  return request<SupplierDetail>(`/api/suppliers/${encodeURIComponent(id)}`);
-}
-
-export async function createSupplier(input: {
-  companyName: string;
-  contactName: string;
-  phone: string;
-  email?: string;
-  address?: string;
-}): Promise<Supplier> {
-  return request<Supplier>("/api/suppliers", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export async function updateSupplier(
-  id: string,
-  input: {
-    companyName?: string;
-    contactName?: string;
-    phone?: string;
-    email?: string;
-    address?: string;
-  },
-): Promise<SupplierDetail> {
-  return request<SupplierDetail>(`/api/suppliers/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-/* ------------------------------------------------------------------ */
 /* Users                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -550,7 +501,6 @@ export async function createUser(input: {
   address?: string;
   role: string;
   password: string;
-  companyName?: string;
   supermarketId?: string | null;
 }): Promise<User> {
   return request<User>("/api/users", {
@@ -571,7 +521,6 @@ export async function updateUser(
     is_active?: boolean;
     full_name?: string;
     password?: string;
-    companyName?: string;
     supermarketId?: string | null;
   },
 ): Promise<User> {
@@ -824,62 +773,8 @@ export async function fetchSystemInfo(): Promise<SystemInfoResponse> {
 }
 
 /* ------------------------------------------------------------------ */
-/* Purchase Orders & Goods Receipts */
+/* Stock adjustments                                                    */
 /* ------------------------------------------------------------------ */
-
-export async function fetchPurchaseOrders(status?: string): Promise<{
-  purchaseOrders: import("@/types/api").PurchaseOrderRecord[];
-  migrationRequired?: boolean;
-}> {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-  return request(`/api/purchase-orders${qs}`);
-}
-
-export async function createPurchaseOrder(input: {
-  supplierId: string;
-  expectedDate?: string;
-  notes?: string;
-  items: Array<{ productId: string; orderedQuantity: number; unitCost: number }>;
-}) {
-  return request("/api/purchase-orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export async function updatePurchaseOrderStatus(
-  id: string,
-  status: "draft" | "ordered" | "partially_received" | "received" | "cancelled",
-) {
-  return request(`/api/purchase-orders/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status }),
-  });
-}
-
-export async function fetchGoodsReceipts(): Promise<{
-  receipts: import("@/types/api").GoodsReceiptRecord[];
-  migrationRequired?: boolean;
-}> {
-  return request("/api/goods-received");
-}
-
-export async function createGoodsReceipt(input: {
-  purchaseOrderId?: string | null;
-  notes?: string;
-  items: Array<{
-    productId: string;
-    quantity: number;
-  }>;
-}) {
-  return request("/api/goods-received", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
 
 export async function submitStockAdjustment(input: {
   productId: string;
@@ -897,17 +792,4 @@ export async function submitStockAdjustment(input: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-}
-
-/* ------------------------------------------------------------------ */
-/* Supplier Portal                                                      */
-/* ------------------------------------------------------------------ */
-
-export async function fetchSupplierPortal(
-  supplierId?: string,
-): Promise<import("@/types/api").SupplierPortalResponse> {
-  const qs = supplierId ? `?supplierId=${encodeURIComponent(supplierId)}` : "";
-  return request<import("@/types/api").SupplierPortalResponse>(
-    `/api/supplier/portal${qs}`,
-  );
 }

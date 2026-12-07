@@ -8,8 +8,8 @@
 -- later deploy that re-runs this file.
 -- Deletes are FK-safe: barcode labels and stock movements are removed first
 -- (they cascade from Product anyway), and a product is only deleted when no
--- sale items or purchase-order items reference it, so real sales history is
--- never wiped. Idempotent: re-running matches nothing.
+-- sale items reference it, so real sales history is never wiped.
+-- Idempotent: re-running matches nothing.
 
 DELETE FROM "supermarketzanzibar_productbarcode"
 WHERE "product_id" IN (
@@ -49,8 +49,4 @@ WHERE p."created_at" < TIMESTAMPTZ '2026-12-06 00:00:00+00'
   AND NOT EXISTS (
         SELECT 1 FROM "supermarketzanzibar_saleitem" si
         WHERE si."product_id" = p."id"
-      )
-  AND NOT EXISTS (
-        SELECT 1 FROM "supermarketzanzibar_purchaseorderitem" poi
-        WHERE poi."product_id" = p."id"
       );

@@ -83,7 +83,6 @@ export default function UsersPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showCreatePassword, setShowCreatePassword] = useState(false);
-  const [companyName, setCompanyName] = useState("");
   const [creating, setCreating] = useState(false);
 
   // Edit user state
@@ -96,7 +95,6 @@ export default function UsersPage() {
   const [editRole, setEditRole] = useState("manager");
   const [editSupermarketId, setEditSupermarketId] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
-  const [editCompanyName, setEditCompanyName] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [editConfirmPassword, setEditConfirmPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
@@ -142,7 +140,6 @@ export default function UsersPage() {
     setEditRole(isKnown ? normalized : target.role);
     setEditSupermarketId(target.supermarketId ?? "");
     setEditIsActive(target.is_active);
-    setEditCompanyName("");
     setEditPassword("");
     setEditConfirmPassword("");
     setShowEditPassword(false);
@@ -182,7 +179,6 @@ export default function UsersPage() {
         address: address.trim() || undefined,
         role,
         password,
-        companyName: role === "supplier" ? companyName.trim() : undefined,
         supermarketId: isStoreStaffRoleValue(role)
           ? createSupermarketId
           : undefined,
@@ -195,7 +191,6 @@ export default function UsersPage() {
       setPassword("");
       setConfirmPassword("");
       setShowCreatePassword(false);
-      setCompanyName("");
       setCreateSupermarketId("");
       setShowCreate(false);
       setNotice(
@@ -250,9 +245,6 @@ export default function UsersPage() {
           : { supermarketId: null }),
         ...(!isSelf ? { is_active: editIsActive } : {}),
         ...(editPassword.length > 0 ? { password: editPassword } : {}),
-        ...(normalizedEditRole === "supplier" && editCompanyName.trim()
-          ? { companyName: editCompanyName.trim() }
-          : {}),
       });
       setEditingUser(null);
       setEditPassword("");
@@ -505,19 +497,6 @@ export default function UsersPage() {
                   />
                 </div>
 
-                {role === "supplier" && (
-                  <div className="space-y-1 sm:col-span-2 lg:col-span-3">
-                    <label className="text-xs font-medium text-muted">
-                      Supplier Company Name
-                    </label>
-                    <Input
-                      placeholder="e.g. Zanzibar Fresh Distributors"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                    />
-                  </div>
-                )}
-
                 {isStoreStaffRoleValue(role) && (
                   <div className="space-y-1 sm:col-span-2 lg:col-span-3">
                     <label className="text-xs font-medium text-muted">
@@ -735,19 +714,6 @@ export default function UsersPage() {
                     <p className="text-[11px] text-muted">
                       This account can only access this supermarket.
                     </p>
-                  </div>
-                )}
-
-                {normalizeRole(editRole) === "supplier" && (
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted">
-                      Supplier Company Name (optional)
-                    </label>
-                    <Input
-                      placeholder="Update company name"
-                      value={editCompanyName}
-                      onChange={(e) => setEditCompanyName(e.target.value)}
-                    />
                   </div>
                 )}
 

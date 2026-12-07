@@ -56,7 +56,7 @@ export default function PosPage() {
   const cart = usePosCart();
 
   // Server-side search so a product outside the first loaded page is still
-  // findable by name, barcode, category, or supplier.
+  // findable by name, barcode, or category.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(timer);
@@ -1168,8 +1168,7 @@ export default function PosPage() {
                       return (
                         p.name.toLowerCase().includes(q) ||
                         (p.barcode ?? "").toLowerCase().includes(q) ||
-                        (p.category?.name ?? "").toLowerCase().includes(q) ||
-                        (p.supplier?.companyName ?? "").toLowerCase().includes(q)
+                        (p.category?.name ?? "").toLowerCase().includes(q)
                       );
                     })
                     .map((p) => {
@@ -1200,7 +1199,7 @@ export default function PosPage() {
                                   {p.name}
                                 </Link>
                                 <p className="text-[11px] text-muted">
-                                  {p.supplier?.companyName ?? "Direct Store Stock"}
+                                  {p.barcode ?? "No barcode"}
                                 </p>
                               </div>
                             </div>

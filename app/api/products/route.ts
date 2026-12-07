@@ -1,4 +1,4 @@
-// GET  /api/products - List products with search, category, supplier, stock,
+// GET  /api/products - List products with search, category, stock,
 //                       sort, and pagination filters.
 // POST /api/products - Register a product from the inventory terminal.
 
@@ -79,7 +79,6 @@ type ProductListRecord = {
   createdAt: Date;
   updatedAt: Date;
   category: { id: bigint; name: string } | null;
-  supplier: { id: bigint; companyName: string } | null;
   supermarketId?: bigint | null;
 };
 
@@ -96,12 +95,6 @@ function serializeProduct(product: ProductListRecord) {
     isActive: product.isActive,
     category: product.category
       ? { id: product.category.id.toString(), name: product.category.name }
-      : null,
-    supplier: product.supplier
-      ? {
-          id: product.supplier.id.toString(),
-          companyName: product.supplier.companyName,
-        }
       : null,
     supermarketId: product.supermarketId
       ? product.supermarketId.toString()
@@ -122,7 +115,6 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const categoryId = searchParams.get("categoryId")?.trim();
-    const supplierId = searchParams.get("supplierId")?.trim();
     const supermarketId = searchParams.get("supermarketId")?.trim();
     const lowStock = searchParams.get("lowStock") === "true";
     const includeInactive = searchParams.get("includeInactive") === "true";
@@ -137,9 +129,6 @@ export async function GET(request: NextRequest) {
     if (!includeInactive) where.isActive = true;
     if (categoryId && /^\d+$/.test(categoryId)) {
       where.categoryId = BigInt(categoryId);
-    }
-    if (supplierId && /^\d+$/.test(supplierId)) {
-      where.supplierId = BigInt(supplierId);
     }
     // Supermarket isolation: store staff only ever list their own
     // supermarket's products; platform roles may narrow to one supermarket
@@ -175,11 +164,6 @@ export async function GET(request: NextRequest) {
         {
           category: {
             is: { name: { contains: search, mode: "insensitive" } },
-          },
-        },
-        {
-          supplier: {
-            is: { companyName: { contains: search, mode: "insensitive" } },
           },
         },
       ];
@@ -225,7 +209,6 @@ export async function GET(request: NextRequest) {
             createdAt: true,
             updatedAt: true,
             category: { select: { id: true, name: true } },
-            supplier: { select: { id: true, companyName: true } },
             supermarketId: true,
           },
           orderBy,
@@ -336,22 +319,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  let supplierId: bigint | null = null;
-  if (
-    input.supplierId !== undefined &&
-    input.supplierId !== null &&
-    input.supplierId !== ""
-  ) {
-    try {
-      supplierId = BigInt(String(input.supplierId));
-    } catch {
-      return validation("supplierId", "Supplier must be a numeric id.");
-    }
-    if (supplierId <= 0n) {
-      return validation("supplierId", "Supplier must be a numeric id.");
-    }
-  }
-
   // Every product belongs to exactly one supermarket — there is no shared
   // catalogue. Store staff always register under their own supermarket;
   // other roles (admin) must choose the owning supermarket explicitly.
@@ -423,14 +390,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (supplierId !== null) {
-      const supplier = await prisma.supplier.findUnique({
-        where: { id: supplierId },
-        select: { id: true },
-      });
-      if (!supplier) return validation("supplierId", "Supplier not found.");
-    }
-
     if (supermarketId !== null) {
       const supermarket = await prisma.supermarket.findUnique({
         where: { id: supermarketId },
@@ -472,7 +431,6 @@ export async function POST(request: NextRequest) {
           name,
           slug,
           categoryId,
-          supplierId,
           supermarketId,
           price,
           costPrice,
@@ -561,7 +519,6 @@ export async function POST(request: NextRequest) {
       where: { id: product.id },
       include: {
         category: true,
-        supplier: true,
       },
     });
     if (!fullProduct) {

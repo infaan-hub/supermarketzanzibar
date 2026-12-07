@@ -29,13 +29,6 @@ function isMissingOptionalTable(error: unknown): boolean {
   );
 }
 
-class DeleteUserConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "DeleteUserConflictError";
-  }
-}
-
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -60,15 +53,11 @@ export async function PATCH(
 
   const existing = await prisma.user.findUnique({
     where: { id: targetId },
-    include: { supplierProfile: true },
   });
   if (!existing) return notFound("User not found.");
 
   const data: Prisma.UserUpdateInput = {};
   let nextRole: string | undefined;
-  let nextPhone: string | undefined;
-  let nextAddress: string | undefined;
-  let nextFullName: string | undefined;
   let passwordChanged = false;
   let disabledAccount = false;
 
@@ -90,7 +79,6 @@ export async function PATCH(
       return badRequest("Full name must be 255 characters or fewer.");
     }
     data.fullName = fullName;
-    nextFullName = fullName;
   }
 
   if (body.email !== undefined) {
@@ -109,13 +97,11 @@ export async function PATCH(
       return badRequest("Phone number must be 20 characters or fewer.");
     }
     data.phone = phone;
-    nextPhone = phone;
   }
 
   if (body.address !== undefined) {
     const address = typeof body.address === "string" ? body.address.trim() : "";
     data.address = address;
-    nextAddress = address;
   }
 
   if (body.role !== undefined) {
@@ -232,9 +218,6 @@ export async function PATCH(
     passwordChanged = true;
   }
 
-  const companyName =
-    typeof body.companyName === "string" ? body.companyName.trim() : "";
-
   try {
     const updated = await prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
@@ -254,32 +237,6 @@ export async function PATCH(
           createdAt: true,
         },
       });
-
-      const effectivePhone = nextPhone ?? user.phone;
-      const effectiveAddress = nextAddress ?? user.address ?? "";
-      const effectiveFullName = nextFullName ?? user.fullName;
-
-      if (existing.supplierProfile) {
-        if (nextPhone || nextAddress !== undefined || companyName) {
-          await tx.supplier.update({
-            where: { id: existing.supplierProfile.id },
-            data: {
-              ...(nextPhone ? { phone: effectivePhone } : {}),
-              ...(nextAddress !== undefined ? { address: effectiveAddress } : {}),
-              ...(companyName ? { companyName } : {}),
-            },
-          });
-        }
-      } else if (nextRole === "supplier") {
-        await tx.supplier.create({
-          data: {
-            userId: targetId,
-            companyName: companyName || `${effectiveFullName} Supplies`,
-            phone: effectivePhone,
-            address: effectiveAddress,
-          },
-        });
-      }
 
       if (passwordChanged || disabledAccount) {
         try {
@@ -348,7 +305,6 @@ export async function DELETE(
   try {
     const existing = await prisma.user.findUnique({
       where: { id: targetId },
-      include: { supplierProfile: true },
     });
     if (!existing) return notFound("User not found.");
 
@@ -362,34 +318,6 @@ export async function DELETE(
     }
 
     await prisma.$transaction(async (tx) => {
-      if (existing.supplierProfile) {
-        const supplierId = existing.supplierProfile.id;
-        try {
-          const poCount = await tx.purchaseOrder.count({
-            where: { supplierId },
-          });
-          if (poCount > 0) {
-            throw new DeleteUserConflictError(
-              "This supplier has existing purchase orders and cannot be permanently deleted. Disable the account instead.",
-            );
-          }
-          await tx.goodsReceipt.updateMany({
-            where: { supplierId },
-            data: { supplierId: null },
-          });
-        } catch (err) {
-          if (err instanceof DeleteUserConflictError) throw err;
-          if (!isMissingOptionalTable(err)) throw err;
-        }
-
-        await tx.product.updateMany({
-          where: { supplierId },
-          data: { supplierId: null },
-        });
-
-        await tx.supplier.delete({ where: { id: supplierId } });
-      }
-
       await tx.sale.updateMany({
         where: { userId: targetId },
         data: { userId: null },
@@ -406,24 +334,6 @@ export async function DELETE(
         where: { performedById: targetId },
         data: { performedById: null },
       });
-
-      try {
-        await tx.purchaseOrder.updateMany({
-          where: { createdById: targetId },
-          data: { createdById: null },
-        });
-      } catch (err) {
-        if (!isMissingOptionalTable(err)) throw err;
-      }
-
-      try {
-        await tx.goodsReceipt.updateMany({
-          where: { receivedById: targetId },
-          data: { receivedById: null },
-        });
-      } catch (err) {
-        if (!isMissingOptionalTable(err)) throw err;
-      }
 
       try {
         await tx.auditLog.updateMany({
@@ -453,9 +363,6 @@ export async function DELETE(
 
     return json({ detail: `User @${existing.username} deleted.` });
   } catch (error) {
-    if (error instanceof DeleteUserConflictError) {
-      return conflict(error.message);
-    }
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2025") return notFound("User not found.");
       if (error.code === "P2003") {

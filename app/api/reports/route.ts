@@ -58,8 +58,6 @@ export async function GET(request: NextRequest) {
       activeProducts,
       allUsers,
       periodMovements,
-      periodPurchaseOrders,
-      periodGoodsReceipts,
       periodAuditLogs,
     ] = await Promise.all([
       prisma.sale.findMany({
@@ -135,59 +133,6 @@ export async function GET(request: NextRequest) {
           select: { performedById: true, quantity: true },
         })
         .catch(() => [] as Array<{ performedById: bigint | null; quantity: number }>),
-      prisma.purchaseOrder
-        .findMany({
-          where: {
-            createdAt: { gte: period.start, lt: period.end },
-            ...(storeId
-              ? { items: { some: { product: { supermarketId: storeId } } } }
-              : {}),
-            ...(scope.type === "none" ? { id: { in: [] } } : {}),
-          },
-          select: {
-            createdById: true,
-            supplier: { select: { userId: true } },
-          },
-        })
-        .catch(
-          () =>
-            [] as Array<{
-              createdById: bigint | null;
-              supplier: { userId: bigint } | null;
-            }>,
-        ),
-      prisma.goodsReceipt
-        .findMany({
-          where: {
-            receivedAt: { gte: period.start, lt: period.end },
-            ...(storeId
-              ? {
-                  OR: [
-                    {
-                      purchaseOrder: {
-                        items: {
-                          some: { product: { supermarketId: storeId } },
-                        },
-                      },
-                    },
-                    { receivedBy: { supermarketId: storeId } },
-                  ],
-                }
-              : {}),
-            ...(scope.type === "none" ? { id: { in: [] } } : {}),
-          },
-          select: {
-            receivedById: true,
-            supplier: { select: { userId: true } },
-          },
-        })
-        .catch(
-          () =>
-            [] as Array<{
-              receivedById: bigint | null;
-              supplier: { userId: bigint } | null;
-            }>,
-        ),
       prisma.auditLog
         .findMany({
           where: {
@@ -327,8 +272,6 @@ export async function GET(request: NextRequest) {
         salesRevenueAmount: number;
         stockMovementsCount: number;
         stockUnitsMoved: number;
-        purchaseOrdersCount: number;
-        goodsReceiptsCount: number;
         auditActionsCount: number;
         lastActionSummary: string | null;
       }
@@ -342,8 +285,6 @@ export async function GET(request: NextRequest) {
           salesRevenueAmount: 0,
           stockMovementsCount: 0,
           stockUnitsMoved: 0,
-          purchaseOrdersCount: 0,
-          goodsReceiptsCount: 0,
           auditActionsCount: 0,
           lastActionSummary: null,
         };
@@ -373,24 +314,6 @@ export async function GET(request: NextRequest) {
       st.stockUnitsMoved += Math.abs(mv.quantity);
     }
 
-    for (const po of periodPurchaseOrders) {
-      if (po.createdById) {
-        ensureUserStats(po.createdById.toString()).purchaseOrdersCount += 1;
-      }
-      if (po.supplier?.userId) {
-        ensureUserStats(po.supplier.userId.toString()).purchaseOrdersCount += 1;
-      }
-    }
-
-    for (const gr of periodGoodsReceipts) {
-      if (gr.receivedById) {
-        ensureUserStats(gr.receivedById.toString()).goodsReceiptsCount += 1;
-      }
-      if (gr.supplier?.userId) {
-        ensureUserStats(gr.supplier.userId.toString()).goodsReceiptsCount += 1;
-      }
-    }
-
     for (const log of periodAuditLogs) {
       if (!log.actorId) continue;
       const st = ensureUserStats(log.actorId.toString());
@@ -403,7 +326,6 @@ export async function GET(request: NextRequest) {
     const orderedRoleKeys = [
       "manager",
       "marketmaster",
-      "supplier",
       "admin",
       "viewer",
     ];
@@ -433,8 +355,6 @@ export async function GET(request: NextRequest) {
         salesRevenueAmount: st.salesRevenueAmount,
         stockMovementsCount: st.stockMovementsCount,
         stockUnitsMoved: st.stockUnitsMoved,
-        purchaseOrdersCount: st.purchaseOrdersCount,
-        goodsReceiptsCount: st.goodsReceiptsCount,
         auditActionsCount: st.auditActionsCount,
         lastActionSummary: st.lastActionSummary,
       });
@@ -469,14 +389,6 @@ export async function GET(request: NextRequest) {
           0,
         ),
         stockUnitsMoved: members.reduce((s, m) => s + m.stockUnitsMoved, 0),
-        purchaseOrdersCount: members.reduce(
-          (s, m) => s + m.purchaseOrdersCount,
-          0,
-        ),
-        goodsReceiptsCount: members.reduce(
-          (s, m) => s + m.goodsReceiptsCount,
-          0,
-        ),
         auditActionsCount: members.reduce((s, m) => s + m.auditActionsCount, 0),
         members,
       };
