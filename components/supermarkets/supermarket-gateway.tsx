@@ -18,6 +18,7 @@ import {
   SupermarketLogoIcon,
 } from "@/components/ui/icons";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
+import { useToast } from "@/components/ui/toast";
 import { fetchSupermarketLoginQr } from "@/lib/api";
 import {
   supermarketLoginUrl,
@@ -40,6 +41,7 @@ export function SupermarketGateway({
   supermarket: Supermarket;
 }) {
   const { settings } = useStoreSettings(supermarket.id);
+  const toast = useToast();
   const [qr, setQr] = React.useState<{ url: string; svg: string } | null>(null);
   const [qrFailed, setQrFailed] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -96,7 +98,6 @@ export function SupermarketGateway({
   /** Renders the gateway card (photo circle, name, Scan Here, QR, tagline)
    *  to a PNG file for sharing/downloading. Null when QR is unavailable. */
   async function buildGatewayPngFile(): Promise<File | null> {
-    if (!qrSrc) return null;
     try {
       const size = 1080;
       const canvas = document.createElement("canvas");
@@ -174,22 +175,37 @@ export function SupermarketGateway({
       ctx.fillText("SCAN HERE", cx, 486);
       (ctx as { letterSpacing?: string }).letterSpacing = "0px";
 
-      // QR code.
-      const qrImg = await loadImage(qrSrc);
+      // QR code (fetch it now if the card's QR hasn't loaded yet).
+      let qrImageSrc = qrSrc;
+      if (!qrImageSrc) {
+        const fetched = await fetchSupermarketLoginQr(supermarket.id).catch(
+          () => null,
+        );
+        if (fetched) {
+          setQr(fetched);
+          qrImageSrc = `data:image/svg+xml;utf8,${encodeURIComponent(fetched.svg)}`;
+        }
+      }
+      if (!qrImageSrc) return null;
+      const qrImg = await loadImage(qrImageSrc);
       ctx.drawImage(qrImg, cx - 190, 522, 380, 380);
 
-      // Tagline + location/phone.
+      // Tagline + location/phone + the sign-in URL printed on the image
+      // itself, so the link travels with the picture in every chat app.
       ctx.fillStyle = "#374151";
       ctx.font = "400 34px system-ui, sans-serif";
-      ctx.fillText(tagline, cx, 966);
+      ctx.fillText(tagline, cx, 952);
       const detail = [supermarket.location, supermarket.phone]
         .filter(Boolean)
         .join(" · ");
       if (detail) {
         ctx.fillStyle = "#6b7280";
         ctx.font = "400 28px system-ui, sans-serif";
-        ctx.fillText(detail, cx, 1014);
+        ctx.fillText(detail, cx, 994);
       }
+      ctx.fillStyle = "#2e7d32";
+      ctx.font = "600 25px ui-monospace, monospace";
+      ctx.fillText(loginUrl, cx, 1034);
 
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/png"),
@@ -210,8 +226,8 @@ export function SupermarketGateway({
   }
 
   /** Shares the gateway image + sign-in link via the native share sheet
-   *  (pick WhatsApp there); falls back to a wa.me text link whose preview
-   *  shows the same gateway image from the login URL's Open Graph tags. */
+   *  (pick WhatsApp there); where file-sharing is unavailable (desktop),
+   *  downloads the image and opens wa.me with the link ready to send. */
   async function handleWhatsAppShare() {
     if (sharing) return;
     setSharing(true);
@@ -235,6 +251,17 @@ export function SupermarketGateway({
           // fall through to the WhatsApp link
         }
       }
+      // Desktop fallback: wa.me links cannot carry attachments, so save
+      // the gateway image first and open WhatsApp with the link ready —
+      // attach the downloaded image (paperclip) to send both together.
+      // (The sent link's preview also shows this same gateway image via
+      // the login URL's Open Graph tags.)
+      if (file) {
+        downloadGatewayFile(file);
+        toast.success(
+          "Gateway image downloaded — attach it in WhatsApp to send it with the link.",
+        );
+      }
       window.open(
         whatsappShareUrl(loginUrl, supermarket.name),
         "_blank",
@@ -245,20 +272,23 @@ export function SupermarketGateway({
     }
   }
 
+  function downloadGatewayFile(file: File) {
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function handleDownloadImage() {
     if (sharing) return;
     setSharing(true);
     try {
       const file = await buildGatewayPngFile();
-      if (!file) return;
-      const url = URL.createObjectURL(file);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.name;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      if (file) downloadGatewayFile(file);
     } finally {
       setSharing(false);
     }
@@ -374,8 +404,10 @@ export function SupermarketGateway({
           </div>
 
           <p className="text-center text-[11px] leading-relaxed text-muted">
-            Sharing sends the gateway image with the sign-in link — staff
-            scan the code or tap the link to reach {supermarket.name}
+            On phones the gateway image and sign-in link are shared
+            together in one go. On desktop the image downloads first —
+            attach it in WhatsApp (paperclip) so it goes with the link.
+            Staff scan the code or tap the link to reach {supermarket.name}
             &rsquo;s own sign-in page.
           </p>
         </div>
