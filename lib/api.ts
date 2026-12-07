@@ -379,6 +379,16 @@ export async function markAllNotificationsRead(): Promise<void> {
   });
 }
 
+export async function deleteNotification(id: string): Promise<void> {
+  await request(`/api/notifications?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function clearAllNotifications(): Promise<void> {
+  await request("/api/notifications?all=true", { method: "DELETE" });
+}
+
 export async function fetchNotificationTestStatus(): Promise<{
   enabled: boolean;
 }> {

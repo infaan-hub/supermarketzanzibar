@@ -49,6 +49,7 @@ import { env } from "../lib/env";
 import {
   clearFailedLoginAttempts,
   FAILED_LOGIN_WINDOW_MS,
+  NOTIFICATION_TTL_MS,
   recordFailedLoginAttempt,
   stockCrossing,
 } from "../lib/notifications";
@@ -474,6 +475,10 @@ describe("notification test env switch", () => {
 
   it("re-asks for device permission after 12 hours when dismissed", () => {
     expect(PUSH_PROMPT_COOLDOWN_MS).toBe(12 * 60 * 60 * 1000);
+  });
+
+  it("expires inbox notifications after 72 hours", () => {
+    expect(NOTIFICATION_TTL_MS).toBe(72 * 60 * 60 * 1000);
   });
 
   it("reports no browser push support outside a browser (SSR safe)", () => {

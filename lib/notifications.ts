@@ -281,6 +281,27 @@ export function clearFailedLoginAttempts(identifier: string): void {
   failedLoginAttempts.delete(identifier.trim().toLowerCase());
 }
 
+/** Notifications are automatically removed from the inbox after this long. */
+export const NOTIFICATION_TTL_MS = 72 * 60 * 60 * 1000;
+
+/** Delete the recipient's notifications older than the 72-hour inbox TTL. */
+export async function deleteExpiredNotifications(
+  recipientId: bigint,
+): Promise<void> {
+  try {
+    await prisma.notification.deleteMany({
+      where: {
+        recipientId,
+        createdAt: { lt: new Date(Date.now() - NOTIFICATION_TTL_MS) },
+      },
+    });
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Expired notification cleanup failed:", error);
+    }
+  }
+}
+
 /**
  * End-of-day escalation: payments still pending since before today
  * (business timezone) create a critical notification for the calling

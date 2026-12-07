@@ -4,6 +4,8 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
+  clearAllNotifications as clearAllNotificationsRequest,
+  deleteNotification as deleteNotificationRequest,
   fetchNotifications,
   fetchPushStatus,
   markAllNotificationsRead,
@@ -21,7 +23,7 @@ import {
 import { portalHref } from "@/lib/auth/roles";
 import { formatRelativeDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { BellIcon, CloseIcon } from "@/components/ui/icons";
+import { BellIcon, CloseIcon, TrashIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import type { AppNotification, PushStatusResponse } from "@/types/api";
@@ -37,6 +39,8 @@ interface NotificationsContextValue {
   refresh: () => Promise<void>;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
+  clearAllNotifications: () => Promise<void>;
   pushStatus: PushStatusResponse | null;
   requestDeviceNotifications: () => Promise<boolean>;
 }
@@ -131,6 +135,26 @@ export function NotificationsProvider({
     );
     setUnreadCount(0);
     await markAllNotificationsRead().catch(() => undefined);
+  }, []);
+
+  const deleteNotification = React.useCallback(
+    async (id: string) => {
+      const target = items.find((entry) => entry.id === id);
+      setItems((current) =>
+        current.filter((entry) => entry.id !== id),
+      );
+      if (target && !target.isRead) {
+        setUnreadCount((count) => Math.max(0, count - 1));
+      }
+      await deleteNotificationRequest(id).catch(() => undefined);
+    },
+    [items],
+  );
+
+  const clearAllNotifications = React.useCallback(async () => {
+    setItems([]);
+    setUnreadCount(0);
+    await clearAllNotificationsRequest().catch(() => undefined);
   }, []);
 
   const requestDeviceNotifications = React.useCallback(async (): Promise<boolean> => {
@@ -344,10 +368,14 @@ export function NotificationsProvider({
       refresh,
       markRead,
       markAllRead,
+      deleteNotification,
+      clearAllNotifications,
       pushStatus,
       requestDeviceNotifications,
     }),
     [
+      clearAllNotifications,
+      deleteNotification,
       items,
       loading,
       markAllRead,
@@ -417,6 +445,8 @@ function NotificationSheet() {
     refresh,
     markRead,
     markAllRead,
+    deleteNotification,
+    clearAllNotifications,
     pushStatus,
     requestDeviceNotifications,
   } = useNotifications();
@@ -503,6 +533,15 @@ function NotificationSheet() {
                 Mark all read
               </button>
             )}
+            {items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void clearAllNotifications()}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-danger hover:bg-danger/10"
+              >
+                Clear all
+              </button>
+            )}
             <button
               type="button"
               aria-label="Close notifications"
@@ -531,41 +570,54 @@ function NotificationSheet() {
           ) : (
             <div className="divide-y divide-border">
               {items.map((item) => (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => void handleItemClick(item)}
                   className={cn(
-                    "flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle",
+                    "flex items-start",
                     !item.isRead && "bg-primary-soft/40",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                      severityDot(item.severity),
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleItemClick(item)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle"
+                  >
                     <span
                       className={cn(
-                        "block text-sm text-foreground",
-                        !item.isRead ? "font-semibold" : "font-medium",
+                        "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                        severityDot(item.severity),
                       )}
-                    >
-                      {item.title}
-                    </span>
-                    {item.body && (
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted">
-                        {item.body}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          "block text-sm text-foreground",
+                          !item.isRead ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {item.title}
                       </span>
-                    )}
-                    <span className="mt-1 block text-[11px] text-muted">
-                      {formatRelativeDateTime(item.createdAt)}
+                      {item.body && (
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                          {item.body}
+                        </span>
+                      )}
+                      <span className="mt-1 block text-[11px] text-muted">
+                        {formatRelativeDateTime(item.createdAt)}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete notification: ${item.title}`}
+                    title="Delete notification"
+                    onClick={() => void deleteNotification(item.id)}
+                    className="mr-2 mt-3 shrink-0 cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-danger/10 hover:text-danger"
+                  >
+                    <TrashIcon className="h-4 w-4" />
+                  </button>
+                </div>
               ))}
             </div>
           )}

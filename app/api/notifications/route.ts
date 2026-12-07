@@ -1,14 +1,17 @@
-// GET  /api/notifications        - List the signed-in user's notifications.
-// POST /api/notifications/read   - Mark one (or all) notifications as read.
-//
-// Listing first runs the end-of-day pending-payment sweep for managers and
-// administrators so overdue payments surface as critical notifications.
+// GET    /api/notifications - List the signed-in user's notifications.
+//        Listing first expires notifications older than 72 hours and runs
+//        the end-of-day pending-payment sweep for managers/administrators.
+// DELETE /api/notifications?id=<id> | ?all=true - Delete own notification(s).
+// Marking read lives at POST /api/notifications/read.
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
-import { sweepOverduePendingPayments } from "@/lib/notifications";
+import {
+  deleteExpiredNotifications,
+  sweepOverduePendingPayments,
+} from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +27,7 @@ export async function GET(request: NextRequest) {
       ? Math.min(Math.max(Math.trunc(takeParam), 1), 100)
       : 30;
 
+    await deleteExpiredNotifications(guard.user.id);
     await sweepOverduePendingPayments(guard.user);
 
     const [notifications, unreadCount] = await Promise.all([
@@ -64,32 +68,22 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function DELETE(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
-  let body: Record<string, unknown> | null = null;
-  try {
-    body = (await request.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-  } catch {
-    body = null;
-  }
-
-  const markAll = body?.all === true;
-  const rawId = typeof body?.id === "string" ? body.id.trim() : "";
-  if (!markAll && !rawId) {
-    return badRequest("Provide a notification id or { all: true }.");
+  const searchParams = new URL(request.url).searchParams;
+  const clearAll = searchParams.get("all") === "true";
+  const rawId = searchParams.get("id")?.trim() ?? "";
+  if (!clearAll && !rawId) {
+    return badRequest("Provide a notification id or ?all=true.");
   }
 
   try {
-    await prisma.notification.updateMany({
-      where: markAll
-        ? { recipientId: guard.user.id, isRead: false }
+    await prisma.notification.deleteMany({
+      where: clearAll
+        ? { recipientId: guard.user.id }
         : { recipientId: guard.user.id, id: rawId },
-      data: { isRead: true, readAt: new Date() },
     });
 
     const unreadCount = await prisma.notification.count({
@@ -98,7 +92,7 @@ export async function POST(request: NextRequest) {
 
     return json({ ok: true, unreadCount });
   } catch (error) {
-    console.error("Mark notifications read failed:", error);
-    return serverError("Unable to update notifications.");
+    console.error("Delete notifications failed:", error);
+    return serverError("Unable to delete notifications.");
   }
 }
