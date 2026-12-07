@@ -104,22 +104,22 @@ export default function AdminManagementPage() {
           {visible.map((supermarket) => (
             <Card key={supermarket.id} className="overflow-hidden">
               {supermarket.image_url ? (
-                <div className="flex h-32 items-center justify-center overflow-hidden bg-surface-subtle p-3 sm:h-44">
+                <div className="aspect-[4/3] w-full overflow-hidden bg-surface-subtle sm:aspect-[16/9]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={supermarket.image_url}
                     alt={supermarket.name}
-                    className="max-h-full max-w-full object-contain"
+                    className="h-full w-full object-cover"
                   />
                 </div>
               ) : (
-                <div className="flex h-32 items-center justify-center bg-surface-subtle text-muted sm:h-44">
+                <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-subtle text-muted sm:aspect-[16/9]">
                   <SupermarketLogoIcon className="h-12 w-12" />
                 </div>
               )}
-              <CardContent className="space-y-3 p-4">
+              <CardContent className="space-y-3 p-3 sm:p-4">
                 <div>
-                  <p className="font-display text-base font-semibold text-foreground">
+                  <p className="font-display text-sm font-semibold text-foreground sm:text-base">
                     {supermarket.name}
                   </p>
                   <p className="text-xs text-muted">
