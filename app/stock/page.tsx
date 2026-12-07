@@ -707,14 +707,14 @@ export function StockPageContent({
           />
         ) : (
           <div className="overflow-auto">
-            <Table>
+            <Table className="min-w-[500px] text-xs sm:min-w-full sm:text-sm">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[32%]">Product</TableHead>
-                  <TableHead className="w-[18%]">Category</TableHead>
-                  <TableHead className="w-[14%] text-right">Quantity</TableHead>
-                  <TableHead className="w-[14%] text-right">Low Stock</TableHead>
-                  <TableHead className="w-[14%] text-right">Reorder</TableHead>
+                  <TableHead className="h-8 w-[32%] px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Product</TableHead>
+                  <TableHead className="h-8 w-[18%] px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Category</TableHead>
+                  <TableHead className="h-8 w-[14%] px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Quantity</TableHead>
+                  <TableHead className="h-8 w-[14%] px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Low Stock</TableHead>
+                  <TableHead className="h-8 w-[14%] px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Reorder</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -724,15 +724,15 @@ export function StockPageContent({
 
                   return (
                     <TableRow key={item.productId}>
-                      <TableCell>
+                      <TableCell className="px-2 py-2 sm:px-4 sm:py-3">
                         <Link
                           href={`/products/${item.productId}`}
-                          className="font-medium text-primary hover:underline"
+                          className="text-[11px] font-medium text-primary hover:underline sm:text-sm"
                         >
                           {item.productName}
                         </Link>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                          <p className="font-mono text-[11px] text-muted">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <p className="font-mono text-[9px] whitespace-nowrap text-muted sm:text-[11px]">
                             {item.barcode || "—"}
                           </p>
                           {item.barcode && (
@@ -740,7 +740,7 @@ export function StockPageContent({
                               href={`/api/barcodes/label?value=${encodeURIComponent(item.barcode)}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-[11px] font-medium text-primary hover:underline"
+                              className="text-[10px] font-medium whitespace-nowrap text-primary hover:underline sm:text-[11px]"
                               title="Print Code 128 label"
                             >
                               Print label
@@ -748,12 +748,12 @@ export function StockPageContent({
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted">
+                      <TableCell className="px-2 py-2 text-[11px] text-muted sm:px-4 sm:py-3 sm:text-sm">
                         {item.category?.name ?? "—"}
                       </TableCell>
                       <TableCell
                         className={cn(
-                          "text-right text-sm font-medium",
+                          "px-2 py-2 text-right text-[11px] font-medium whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm",
                           isCritical
                             ? "text-danger"
                             : isLow
@@ -763,10 +763,10 @@ export function StockPageContent({
                       >
                         {item.quantity}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-muted">
+                      <TableCell className="px-2 py-2 text-right text-[11px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
                         {item.lowStockThreshold}
                       </TableCell>
-                      <TableCell className="text-right text-sm text-muted">
+                      <TableCell className="px-2 py-2 text-right text-[11px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
                         {item.reorderLevel}
                       </TableCell>
                     </TableRow>
