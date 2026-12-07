@@ -178,36 +178,67 @@ function StockMovementsContent() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <Input
-          placeholder="Search product or barcode…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="col-span-2 h-10 text-sm lg:col-span-1"
-        />
-        <Select
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          className="h-10 px-2.5 text-xs sm:text-sm"
-        >
-          <option value="">All Movement Types</option>
-          <option value="IN">Stock IN only</option>
-          <option value="OUT">Stock OUT only</option>
-        </Select>
-        <Input
-          type="date"
-          value={start}
-          onChange={(e) => setStart(e.target.value)}
-          aria-label="Start date"
-          className="h-10 px-2.5 text-xs sm:text-sm"
-        />
-        <Input
-          type="date"
-          value={end}
-          onChange={(e) => setEnd(e.target.value)}
-          aria-label="End date"
-          className="h-10 px-2.5 text-xs sm:text-sm"
-        />
+      {/* Search and filters in one bar (same style as the products search
+          bar): filters sit inside the bar under the search on phones and
+          join the row on desktop. */}
+      <div className="rounded-[26px] border border-white/10 bg-[#141416] p-2 sm:rounded-full sm:p-1.5 lg:flex lg:items-center lg:gap-2">
+        <div className="relative flex min-w-0 flex-1 items-center">
+          <Input
+            placeholder="Search product or barcode…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-11 w-full border-transparent bg-transparent pl-4 pr-11 text-base text-white shadow-none placeholder:text-[#71717a] focus-visible:border-transparent focus-visible:ring-0 sm:text-sm"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-[#48484f] text-white"
+          >
+            <svg
+              className="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-2 lg:contents lg:mt-0 lg:border-0 lg:pt-0">
+          <div className="min-w-0 lg:w-44 lg:shrink-0">
+            <Select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="h-10 w-full pl-2.5 pr-7 text-xs sm:h-11 sm:pl-4 sm:pr-9 sm:text-sm"
+              aria-label="Filter by movement type"
+            >
+              <option value="">All Movement Types</option>
+              <option value="IN">Stock IN only</option>
+              <option value="OUT">Stock OUT only</option>
+            </Select>
+          </div>
+          <div className="min-w-0 lg:w-40 lg:shrink-0">
+            <Input
+              type="date"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+              aria-label="Start date"
+              className="h-10 w-full px-2.5 text-xs sm:h-11 sm:text-sm"
+            />
+          </div>
+          <div className="min-w-0 lg:w-40 lg:shrink-0">
+            <Input
+              type="date"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+              aria-label="End date"
+              className="h-10 w-full px-2.5 text-xs sm:h-11 sm:text-sm"
+            />
+          </div>
+        </div>
       </div>
 
       {loading && !data ? (
