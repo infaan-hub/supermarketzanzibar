@@ -190,58 +190,58 @@ export function MarketPosReceipt({
         <ReceiptPrinter.Output>
           <ReceiptPrinter.Paper>
             <div className="text-center">
-              <p className="text-base font-bold">Payment received</p>
-              <p className="mt-2 inline-block rounded border border-[#171717] px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] uppercase">
+              <p className="text-sm font-bold sm:text-base">Payment received</p>
+              <p className="mt-2 inline-block rounded border border-black px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] uppercase">
                 {paidBadge}
               </p>
               <p className="mt-3 font-semibold">
                 {storeName} · Order #{receipt.saleId}
               </p>
               {storeLocationLine ? (
-                <p className="mt-0.5 text-xs text-[#555]">{storeLocationLine}</p>
+                <p className="mt-0.5 text-xs text-black">{storeLocationLine}</p>
               ) : null}
             </div>
 
-            <hr className="my-4 border-dashed border-[#999]" />
+            <hr className="my-4 border-dashed border-black/30" />
 
-            <dl className="space-y-2 text-[13px]">
+            <dl className="space-y-2 text-[12px] sm:text-[13px]">
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-[#555]">Control number</dt>
+                <dt className="text-black">Control number</dt>
                 <dd className="text-right font-mono font-semibold break-all">
                   {receipt.controlNumber}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-[#555]">Payment</dt>
+                <dt className="text-black">Payment</dt>
                 <dd className="text-right font-semibold">
                   {paymentMethodLabel(receipt.paymentMethod)}
-                  <span className="ml-2 text-xs font-medium text-[#555]">
+                  <span className="ml-2 text-xs font-medium text-black">
                     {paymentStatusText}
                   </span>
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-[#555]">Customer</dt>
+                <dt className="text-black">Customer</dt>
                 <dd className="min-w-0 text-right font-semibold">
                   <span className="block truncate">{customer}</span>
                   {receipt.customerEmail ? (
-                    <span className="block truncate text-xs font-normal text-[#555]">
+                    <span className="block truncate text-xs font-normal text-black">
                       {receipt.customerEmail}
                     </span>
                   ) : null}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-[#555]">Date</dt>
+                <dt className="text-black">Date</dt>
                 <dd className="text-right font-semibold whitespace-nowrap">
                   {formatBusinessDateTime(receipt.createdAt)}
                 </dd>
               </div>
             </dl>
 
-            <hr className="my-4 border-dashed border-[#999]" />
+            <hr className="my-4 border-dashed border-black/30" />
 
-            <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.14em] text-[#555] uppercase">
+            <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.14em] text-black uppercase">
               <span>Item</span>
               <span>Amount</span>
             </div>
@@ -258,7 +258,7 @@ export function MarketPosReceipt({
                       {item.productName}
                     </p>
                     {item.price !== undefined ? (
-                      <p className="text-[11px] text-[#555]">
+                      <p className="text-[11px] text-black">
                         {formatMoney(item.price)} each
                       </p>
                     ) : null}
@@ -270,34 +270,34 @@ export function MarketPosReceipt({
               ))}
             </div>
 
-            <div className="mt-4 space-y-1.5 border-t border-dashed border-[#999] pt-3 text-[13px]">
+            <div className="mt-4 space-y-1.5 border-t border-dashed border-black/30 pt-3 text-[13px]">
               <div className="flex justify-between">
-                <span className="text-[#555]">Subtotal</span>
+                <span className="text-black">Subtotal</span>
                 <span className="tabular-nums">{formatMoney(receipt.subtotal)}</span>
               </div>
               {discount > 0 ? (
                 <div className="flex justify-between">
-                  <span className="text-[#555]">Discount</span>
+                  <span className="text-black">Discount</span>
                   <span className="tabular-nums">−{formatMoney(discount)}</span>
                 </div>
               ) : null}
               {deliveryFee > 0 ? (
                 <div className="flex justify-between">
-                  <span className="text-[#555]">Delivery</span>
+                  <span className="text-black">Delivery</span>
                   <span className="tabular-nums">{formatMoney(deliveryFee)}</span>
                 </div>
               ) : null}
-              <div className="flex justify-between border-t border-[#171717] pt-2 text-[15px] font-bold">
+              <div className="flex justify-between border-t border-black pt-2 text-sm font-bold sm:text-[15px]">
                 <span>Total paid</span>
                 <span className="tabular-nums">{formatMoney(receipt.grandTotal)}</span>
               </div>
             </div>
 
-            {settings.receiptFooter?.trim() ? (
-              <p className="mt-4 text-center text-[11px] text-[#555]">
-                {settings.receiptFooter}
-              </p>
-            ) : null}
+            <p className="mt-4 text-center text-[10px] text-black sm:text-[11px]">
+              {settings.receiptFooter?.trim()
+                ? settings.receiptFooter
+                : "Thank you for shopping with Marketplace!"}
+            </p>
           </ReceiptPrinter.Paper>
         </ReceiptPrinter.Output>
       </ReceiptPrinter.Root>

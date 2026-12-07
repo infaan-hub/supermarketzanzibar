@@ -89,7 +89,7 @@ function ReceiptPrinterRoot({
         aria-label={ariaLabel}
         data-stage={stage}
         className={cn(
-          "relative isolate flex w-full max-w-sm flex-col items-center",
+          "relative isolate flex w-full max-w-[340px] flex-col items-center sm:max-w-sm",
           className,
         )}
         {...props}
@@ -219,7 +219,7 @@ function ReceiptPrinterPaper({
   return (
     <article
       className={cn(
-        "relative z-10 min-h-80 bg-white px-6 pt-7 pb-8 font-mono text-[#171717] [print-color-adjust:exact]",
+        "relative z-10 min-h-64 bg-white px-4 pt-5 pb-6 font-mono text-[13px] leading-snug text-black [print-color-adjust:exact] sm:min-h-80 sm:px-6 sm:pt-7 sm:pb-8 sm:text-sm",
         className,
       )}
       style={{ clipPath: receiptClipPath, ...style }}
@@ -243,7 +243,7 @@ function ReceiptPrinterOutput({
   return (
     <div
       className={cn(
-        "relative z-10 -mt-4 w-[calc(80%+3rem)] max-w-full overflow-hidden px-6 print:h-auto print:w-full print:overflow-visible print:px-0",
+        "relative z-10 -mt-4 w-full max-w-full overflow-hidden px-4 print:h-auto print:w-full print:overflow-visible print:px-0 sm:w-[calc(80%+3rem)] sm:px-6",
         className,
       )}
       {...props}
