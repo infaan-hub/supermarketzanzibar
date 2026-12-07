@@ -1,20 +1,20 @@
-// Shared premium receipt view for the Market POS.
+// Shared receipt view for the in-store POS checkout flows.
 //
-// Used by the in-store barcode checkout flows.
-// The card is intentionally ticket-like: a paid seal, dashed dividers, compact
-// line items, and clear totals. Printing hides the navigation actions.
+// The receipt is presented on an animated receipt printer: a dark machine
+// with a status screen feeds the paper receipt out while printing, then it
+// settles at "complete". Printing outputs only the paper receipt.
 
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ArrowRightIcon, CheckIcon } from "@/components/ui/icons";
+import { ArrowRightIcon, MarketplaceMark } from "@/components/ui/icons";
+import { PosHeader } from "@/components/pos/pos-ui";
 import {
-  PosHeader,
-  PosIconChip,
-  PosQuantityBadge,
-  PosTotalBar,
-} from "@/components/pos/pos-ui";
+  ReceiptPrinter,
+  type ReceiptPrinterStage,
+} from "@/components/pos/receipt-printer";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
   formatBusinessDateTime,
@@ -73,9 +73,46 @@ export function MarketPosReceipt({
   supermarket,
 }: MarketPosReceiptProps) {
   const { settings } = useStoreSettings();
+  const [stage, setStage] = React.useState<ReceiptPrinterStage>("processing");
+  const timersRef = React.useRef<number[]>([]);
+
   const discount = Number(receipt.discount ?? 0);
   const deliveryFee = Number(receipt.deliveryFee ?? 0);
   const customer = receipt.customerFullName?.trim() || "Walk-in Customer";
+  const storeName = supermarket ? supermarket.name : settings.storeName;
+  const storeLocationLine = supermarket
+    ? [supermarket.location, supermarket.phone].filter(Boolean).join(" · ")
+    : [settings.storeAddress, settings.storePhone]
+        .filter(Boolean)
+        .join(" · ");
+  const paymentStatusText =
+    receipt.paymentStatus === "confirmed"
+      ? "Confirmed"
+      : receipt.paymentStatus === "pending"
+        ? "Pending"
+        : "Completed";
+  const paidBadge =
+    receipt.paymentStatus === "pending" ? "Pending" : "Paid";
+
+  React.useEffect(() => {
+    const timers = timersRef.current;
+    timers.push(window.setTimeout(() => setStage("printing"), 700));
+    timers.push(window.setTimeout(() => setStage("complete"), 700 + 1800));
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.length = 0;
+    };
+  }, []);
+
+  function handlePrint() {
+    if (stage !== "complete") return;
+    setStage("printing");
+    const timer = window.setTimeout(() => {
+      setStage("complete");
+      window.print();
+    }, 1800);
+    timersRef.current.push(timer);
+  }
 
   return (
     <div className="mx-auto w-full max-w-[780px] space-y-5">
@@ -91,7 +128,12 @@ export function MarketPosReceipt({
                 {backLabel}
               </Button>
             </Link>
-            <Button size="sm" variant="secondary" onClick={() => window.print()}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handlePrint}
+              disabled={stage !== "complete"}
+            >
               Print
             </Button>
             <Link href={newSaleHref}>
@@ -101,159 +143,164 @@ export function MarketPosReceipt({
         }
       />
 
-      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#2a2a2e] print:border-0">
-        <div className="flex items-start gap-4 border-b border-dashed border-white/10 p-5 sm:p-6">
-          {supermarket?.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={supermarket.image_url}
-              alt=""
-              className="h-12 w-12 shrink-0 rounded-xl object-cover"
-            />
-          ) : (
-            <PosIconChip className="h-12 w-12">
-              <CheckIcon className="h-6 w-6" />
-            </PosIconChip>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-display text-lg font-semibold text-white sm:text-xl">
-                Payment received
-              </p>
-              <span className="rounded-md bg-[#4CAF50]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7ed784]">
-                Paid
+      <ReceiptPrinter.Root stage={stage} feedMotion="stepped" className="mx-auto">
+        <ReceiptPrinter.Machine>
+          <ReceiptPrinter.Header>
+            {supermarket?.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={supermarket.image_url}
+                alt=""
+                className="h-6 w-6 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FCFAEE]">
+                <MarketplaceMark className="h-5 w-auto max-w-[80%]" />
               </span>
+            )}
+            <Link href={backHref}>
+              <Button size="sm" variant="secondary">
+                {backLabel}
+              </Button>
+            </Link>
+          </ReceiptPrinter.Header>
+
+          <ReceiptPrinter.Screen>
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{storeName}</p>
+                  <p className="text-xs text-white/60">Order #{receipt.saleId}</p>
+                </div>
+                <strong className="whitespace-nowrap">
+                  {formatMoney(receipt.grandTotal)}
+                </strong>
+              </div>
+              <ReceiptPrinter.Status>
+                {stage === "complete"
+                  ? "Payment received"
+                  : stage === "printing"
+                    ? "Printing your receipt"
+                    : "Confirming payment"}
+              </ReceiptPrinter.Status>
             </div>
-            <p className="mt-1 text-sm text-muted">
-              {supermarket ? supermarket.name : settings.storeName} · Order{" "}
-              <span className="font-semibold text-foreground">
-                #{receipt.saleId}
-              </span>
-            </p>
-            <p className="mt-0.5 text-xs text-muted">
-              {supermarket
-                ? [supermarket.location, supermarket.phone]
-                    .filter(Boolean)
-                    .join(" · ")
-                : settings.storeAddress}
-            </p>
-          </div>
-        </div>
+          </ReceiptPrinter.Screen>
+        </ReceiptPrinter.Machine>
 
-        <div className="grid gap-3 border-b border-dashed border-white/10 p-5 text-sm sm:grid-cols-2 sm:p-6">
-          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Control number
-            </p>
-            <p className="mt-1 font-mono text-sm font-semibold text-foreground">
-              {receipt.controlNumber}
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Payment
-            </p>
-            <p className="mt-1 font-semibold text-foreground">
-              {paymentMethodLabel(receipt.paymentMethod)}
-              <span className="ml-2 text-xs font-medium text-[#7ed784]">
-                {receipt.paymentStatus === "confirmed"
-                  ? "Confirmed"
-                  : receipt.paymentStatus === "pending"
-                    ? "Pending"
-                    : "Completed"}
-              </span>
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Customer
-            </p>
-            <p className="mt-1 truncate font-semibold text-foreground">
-              {customer}
-            </p>
-            {receipt.customerEmail ? (
-              <p className="truncate text-xs text-muted">
-                {receipt.customerEmail}
+        <ReceiptPrinter.Output>
+          <ReceiptPrinter.Paper>
+            <div className="text-center">
+              <p className="text-base font-bold">Payment received</p>
+              <p className="mt-2 inline-block rounded border border-[#171717] px-2 py-0.5 text-[10px] font-bold tracking-[0.18em] uppercase">
+                {paidBadge}
               </p>
-            ) : null}
-          </div>
-          <div className="rounded-xl border border-white/[0.06] bg-[#232327] px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              Date
-            </p>
-            <p className="mt-1 font-semibold text-foreground">
-              {formatBusinessDateTime(receipt.createdAt)}
-            </p>
-          </div>
-        </div>
+              <p className="mt-3 font-semibold">
+                {storeName} · Order #{receipt.saleId}
+              </p>
+              {storeLocationLine ? (
+                <p className="mt-0.5 text-xs text-[#555]">{storeLocationLine}</p>
+              ) : null}
+            </div>
 
-        <div className="space-y-3 p-5 sm:p-6">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
-            <span>Item</span>
-            <span>Amount</span>
-          </div>
+            <hr className="my-4 border-dashed border-[#999]" />
 
-          <div className="space-y-2.5">
-            {receipt.items.map((item, index) => (
-              <div
-                key={`${item.productName}-${index}`}
-                className="flex items-start justify-between gap-3 border-b border-dashed border-white/[0.07] pb-2.5 last:border-0 last:pb-0"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <PosQuantityBadge quantity={item.quantity} className="mt-0.5" />
+            <dl className="space-y-2 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-[#555]">Control number</dt>
+                <dd className="text-right font-mono font-semibold break-all">
+                  {receipt.controlNumber}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-[#555]">Payment</dt>
+                <dd className="text-right font-semibold">
+                  {paymentMethodLabel(receipt.paymentMethod)}
+                  <span className="ml-2 text-xs font-medium text-[#555]">
+                    {paymentStatusText}
+                  </span>
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-[#555]">Customer</dt>
+                <dd className="min-w-0 text-right font-semibold">
+                  <span className="block truncate">{customer}</span>
+                  {receipt.customerEmail ? (
+                    <span className="block truncate text-xs font-normal text-[#555]">
+                      {receipt.customerEmail}
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-[#555]">Date</dt>
+                <dd className="text-right font-semibold whitespace-nowrap">
+                  {formatBusinessDateTime(receipt.createdAt)}
+                </dd>
+              </div>
+            </dl>
+
+            <hr className="my-4 border-dashed border-[#999]" />
+
+            <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.14em] text-[#555] uppercase">
+              <span>Item</span>
+              <span>Amount</span>
+            </div>
+
+            <div className="mt-2 space-y-2.5">
+              {receipt.items.map((item, index) => (
+                <div
+                  key={`${item.productName}-${index}`}
+                  className="flex items-start justify-between gap-3"
+                >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="font-medium">
+                      <span className="font-bold">×{item.quantity}</span>{" "}
                       {item.productName}
                     </p>
                     {item.price !== undefined ? (
-                      <p className="text-[11px] text-muted">
+                      <p className="text-[11px] text-[#555]">
                         {formatMoney(item.price)} each
                       </p>
                     ) : null}
                   </div>
+                  <p className="shrink-0 font-semibold tabular-nums">
+                    {formatMoney(item.total)}
+                  </p>
                 </div>
-                <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                  {formatMoney(item.total)}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-4 space-y-1.5 border-t border-dashed border-white/10 pt-4 text-sm">
-            <div className="flex justify-between text-muted">
-              <span>Subtotal</span>
-              <span className="tabular-nums text-foreground">
-                {formatMoney(receipt.subtotal)}
-              </span>
+              ))}
             </div>
-            {discount > 0 ? (
-              <div className="flex justify-between text-muted">
-                <span>Discount</span>
-                <span className="tabular-nums text-foreground">
-                  −{formatMoney(discount)}
-                </span>
-              </div>
-            ) : null}
-            {deliveryFee > 0 ? (
-              <div className="flex justify-between text-muted">
-                <span>Delivery</span>
-                <span className="tabular-nums text-foreground">
-                  {formatMoney(deliveryFee)}
-                </span>
-              </div>
-            ) : null}
-            <PosTotalBar
-              label="Total paid"
-              value={formatMoney(receipt.grandTotal)}
-              className="mt-2"
-            />
-          </div>
 
-          <p className="pt-2 text-center text-[11px] text-muted">
-            {settings.receiptFooter}
-          </p>
-        </div>
-      </div>
+            <div className="mt-4 space-y-1.5 border-t border-dashed border-[#999] pt-3 text-[13px]">
+              <div className="flex justify-between">
+                <span className="text-[#555]">Subtotal</span>
+                <span className="tabular-nums">{formatMoney(receipt.subtotal)}</span>
+              </div>
+              {discount > 0 ? (
+                <div className="flex justify-between">
+                  <span className="text-[#555]">Discount</span>
+                  <span className="tabular-nums">−{formatMoney(discount)}</span>
+                </div>
+              ) : null}
+              {deliveryFee > 0 ? (
+                <div className="flex justify-between">
+                  <span className="text-[#555]">Delivery</span>
+                  <span className="tabular-nums">{formatMoney(deliveryFee)}</span>
+                </div>
+              ) : null}
+              <div className="flex justify-between border-t border-[#171717] pt-2 text-[15px] font-bold">
+                <span>Total paid</span>
+                <span className="tabular-nums">{formatMoney(receipt.grandTotal)}</span>
+              </div>
+            </div>
+
+            {settings.receiptFooter?.trim() ? (
+              <p className="mt-4 text-center text-[11px] text-[#555]">
+                {settings.receiptFooter}
+              </p>
+            ) : null}
+          </ReceiptPrinter.Paper>
+        </ReceiptPrinter.Output>
+      </ReceiptPrinter.Root>
 
       <p className="text-center text-[11px] text-muted print:hidden">
         A permanent copy is available from Sales{" "}
