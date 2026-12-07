@@ -1,17 +1,11 @@
 // GET  /api/payments - List & reconcile payments with status/method filters.
-// POST /api/payments - Record a payment for a sale.
 
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
+import { json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
-import {
-  canAccessSale,
-  getSaleAccessShape,
-  saleScopeWhere,
-} from "@/lib/supermarket-access";
-import { processPayment } from "@/lib/payments";
+import { saleScopeWhere } from "@/lib/supermarket-access";
 
 export async function GET(request: NextRequest) {
   const guard = await requireStaff(request);
@@ -126,43 +120,3 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
-  const guard = await requireStaff(request);
-  if (!guard.ok) return guard.response;
-
-  try {
-    const body = (await request.json().catch(() => null)) as {
-      saleId?: string;
-      amount?: number;
-      paymentMethod?: "cash" | "mobile_money" | "card";
-      reference?: string;
-    } | null;
-
-    if (!body?.saleId || body.amount == null) {
-      return badRequest("saleId and amount are required.");
-    }
-    if (!/^\d+$/.test(String(body.saleId))) {
-      return badRequest("saleId must be numeric.");
-    }
-    const saleId = BigInt(String(body.saleId));
-    const shape = await getSaleAccessShape(saleId);
-    if (!shape) {
-      return notFound("Sale not found.");
-    }
-    if (!canAccessSale(guard.user, shape)) {
-      return forbidden("This sale belongs to another supermarket.");
-    }
-
-    const result = await processPayment({
-      saleId: BigInt(body.saleId),
-      amount: body.amount,
-      paymentMethod: body.paymentMethod ?? "cash",
-      reference: body.reference,
-    });
-
-    return json(result);
-  } catch (error) {
-    console.error("Payment failed:", error);
-    return serverError();
-  }
-}

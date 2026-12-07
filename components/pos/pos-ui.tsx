@@ -72,25 +72,6 @@ export function PosHeader({
   );
 }
 
-export function PosPanel({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-2xl border border-white/[0.08] bg-[#2a2a2e]",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
 export function PosTile({
   label,
   value,
@@ -213,26 +194,4 @@ export function PosIconChip({
   );
 }
 
-export function PosQuantityBadge({
-  quantity,
-  accent,
-  className,
-}: {
-  quantity: number;
-  accent?: PosAccent;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold",
-        accent === "amber" && "bg-[#ffb74d]/15 text-[#ffcf85]",
-        accent === "green" && "bg-[#4CAF50]/15 text-[#7ed784]",
-        !accent && "bg-white/[0.08] text-foreground",
-        className,
-      )}
-    >
-      ×{quantity}
-    </span>
-  );
-}
+

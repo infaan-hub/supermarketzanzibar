@@ -288,24 +288,6 @@ export function ArrowLeftIcon({ className }: IconProps) {
   );
 }
 
-export function ArrowUpIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 19V5" />
-      <path d="m5 12 7-7 7 7" />
-    </svg>
-  );
-}
-
 export function ArrowDownIcon({ className }: IconProps) {
   return (
     <svg
@@ -320,74 +302,6 @@ export function ArrowDownIcon({ className }: IconProps) {
     >
       <path d="M12 5v14" />
       <path d="m5 12 7 7 7-7" />
-    </svg>
-  );
-}
-
-export function RotateCcwIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 1-6.74 8.07L3 8" />
-    </svg>
-  );
-}
-
-export function RotateCwIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M21 12a9 9 0 0 1-9-9 9.75 9.75 0 0 1 6.74 8.07L21 16" />
-    </svg>
-  );
-}
-
-export function ChevronUpIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m18 15-6-6-6 6" />
-    </svg>
-  );
-}
-
-export function ChevronDownIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }
@@ -594,24 +508,6 @@ export function PackageIcon({ className }: IconProps) {
   );
 }
 
-export function UserIcon({ className }: IconProps) {
-  return (
-    <svg
-      className={className ?? "h-4 w-4"}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
 export function SupermarketLogoIcon({ className }: IconProps) {
   return (
     <svg
@@ -646,16 +542,3 @@ export function MarketplaceMark({ className }: IconProps) {
   );
 }
 
-// Full Marketplace Zanzibar lockup (cart + wordmark, transparent PNG).
-// Pair with the artwork's cream background (`bg-[#FCFAEE]`) for display.
-export function MarketplaceLogo({ className }: IconProps) {
-  return (
-    <Image
-      src="/logo.png"
-      alt="Marketplace Zanzibar"
-      width={533}
-      height={315}
-      className={cn("object-contain", className ?? "h-auto w-56")}
-    />
-  );
-}

@@ -119,9 +119,3 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST() {
-  return json(
-    { detail: "Use POST /api/checkout to create sales." },
-    { status: 405 },
-  );
-}

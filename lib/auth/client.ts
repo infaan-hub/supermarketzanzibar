@@ -83,12 +83,6 @@ export function readAccessTokenClaims(): AccessTokenClaims | null {
   }
 }
 
-export function readWelcomeName(): string | null {
-  const username = readAccessTokenClaims()?.username?.trim();
-  if (!username) return null;
-  return username.charAt(0).toUpperCase() + username.slice(1);
-}
-
 /* ------------------------------------------------------------------ */
 /* Session-ended notice (account disabled / role changed mid-session)  */
 /* ------------------------------------------------------------------ */

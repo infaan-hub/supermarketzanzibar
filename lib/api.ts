@@ -28,7 +28,6 @@ import type {
   ReportsResponse,
   SaleDetail,
   SalesResponse,
-  SeedCategoryRoutesResponse,
   MovementStaffResponse,
   StockAdjustmentRequest,
   StockAdjustmentResponse,
@@ -617,12 +616,6 @@ export async function deleteCategory(id: string): Promise<{ detail: string }> {
   });
 }
 
-export async function seedCategoryRoutes(): Promise<SeedCategoryRoutesResponse> {
-  return request<SeedCategoryRoutesResponse>("/api/categories/seed-routes", {
-    method: "POST",
-  });
-}
-
 /* ------------------------------------------------------------------ */
 /* Users                                                              */
 /* ------------------------------------------------------------------ */
@@ -762,14 +755,6 @@ export async function uploadSupermarketImage(
   return request(`/api/admin/supermarkets/${encodeURIComponent(id)}/image`, {
     method: "POST",
     body: formData,
-  });
-}
-
-export async function deleteSupermarketImage(
-  id: string,
-): Promise<{ id: string; image_available: boolean; updatedAt: string }> {
-  return request(`/api/admin/supermarkets/${encodeURIComponent(id)}/image`, {
-    method: "DELETE",
   });
 }
 

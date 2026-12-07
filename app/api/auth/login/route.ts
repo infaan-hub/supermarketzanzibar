@@ -59,6 +59,3 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET() {
-  return json({ detail: "Use POST to log in." }, { status: 405 });
-}

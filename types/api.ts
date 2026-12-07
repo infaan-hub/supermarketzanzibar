@@ -211,13 +211,6 @@ export interface CategoriesResponse {
   pagination: Pagination;
 }
 
-export interface SeedCategoryRoutesResponse {
-  total: number;
-  created: string[];
-  createdCount: number;
-  alreadyExisted: number;
-}
-
 // ---- Users -----------------------------------------------------------------
 
 export interface User {
@@ -589,15 +582,6 @@ export interface SystemInfoResponse {
 
 // ---- Dashboard -------------------------------------------------------------
 
-export interface DashboardStats {
-  totalSalesToday: number;
-  totalSalesWeek: number;
-  totalSalesMonth: number;
-  lowStockCount: number;
-  pendingPayments: number;
-  totalProducts: number;
-}
-
 export type DashboardRange = "today" | "week" | "month" | "year";
 
 export interface DashboardMetricDelta {
@@ -772,7 +756,6 @@ export interface DashboardOverview {
   supermarkets?: DashboardSupermarketBreakdown[];
 }
 
-export type DashboardResponse = DashboardOverview;
 
 // ---- Request options -------------------------------------------------------
 

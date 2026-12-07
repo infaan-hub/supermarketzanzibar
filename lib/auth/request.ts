@@ -2,7 +2,7 @@
 
 import type { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { verifyAccessToken, type Role } from "@/lib/auth/jwt";
+import { verifyAccessToken } from "@/lib/auth/jwt";
 import {
   ADMIN_ROLES,
   EXPLORE_ROLES,
@@ -246,8 +246,4 @@ export function toCurrentUser(user: {
   };
 }
 
-export function hasRole(user: CurrentUser | null, ...roles: Role[]): boolean {
-  if (!user) return false;
-  const normalized = normalizeRole(user.role);
-  return roles.some((r) => normalizeRole(r) === normalized);
-}
+

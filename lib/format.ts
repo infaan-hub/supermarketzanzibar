@@ -52,13 +52,6 @@ const longDateWithoutWeekdayFormatter = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-const shortDateFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: BUSINESS_TIME_ZONE,
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-
 const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: BUSINESS_TIME_ZONE,
   day: "numeric",
@@ -194,12 +187,6 @@ export function formatDate(value: string | null | undefined): string {
   const date = toDate(value);
   if (!date) return "—";
   return longDateWithoutWeekdayFormatter.format(date);
-}
-
-export function formatShortDate(value: string | null | undefined): string {
-  const date = toDate(value);
-  if (!date) return "—";
-  return shortDateFormatter.format(date);
 }
 
 /** Thursday, 5 November 2026 in the store's timezone. */

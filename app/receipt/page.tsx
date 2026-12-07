@@ -13,9 +13,25 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate, formatMoney, paymentMethodLabel } from "@/lib/format";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
-import type { Receipt as ReceiptType } from "@/hooks/usePosCart";
-
 const RECEIPT_KEY = "ss_receipt";
+
+interface ReceiptType {
+  saleId: string;
+  controlNumber: string;
+  customerFullName: string;
+  customerEmail: string;
+  subtotal: number;
+  discount: number;
+  grandTotal: number;
+  items: Array<{
+    productName: string;
+    quantity: number;
+    price: number;
+    total: number;
+  }>;
+  paymentMethod: string;
+  createdAt: string;
+}
 
 function readReceipt(): ReceiptType | null {
   if (typeof window === "undefined") return null;

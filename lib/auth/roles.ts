@@ -24,8 +24,6 @@ export const ALL_ROLES = [
   "viewer",
 ] as const;
 
-export type AppRole = (typeof ALL_ROLES)[number];
-
 export const ADMIN_ROLES: readonly string[] = ["admin"];
 export const MANAGER_PORTAL_ROLES: readonly string[] = ["manager"];
 export const MARKET_ROLES: readonly string[] = ["marketmaster"];

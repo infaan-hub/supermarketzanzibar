@@ -23,7 +23,6 @@ import type {
   DashboardProductProfitability,
   DashboardRange,
   DashboardRecentSale,
-  DashboardStats,
   DashboardStockMovement,
   DashboardTopSeller,
   DashboardTrendPoint,
@@ -501,43 +500,3 @@ export async function getDashboardOverview(
   };
 }
 
-/**
- * Legacy stats endpoint, using the same corrected revenue and timezone rules.
- * When `supermarketId` is given, every figure is scoped to that
- * supermarket (store staff are always scoped by the route).
- */
-export async function getDashboardStats(
-  supermarketId?: bigint,
-): Promise<DashboardStats> {
-  const now = new Date();
-  const today = buildDashboardPeriod("today", now);
-  const week = buildDashboardPeriod("week", now);
-  const month = buildDashboardPeriod("month", now);
-
-  const [todayTotals, weekTotals, monthTotals, pending, inventory] =
-    await Promise.all([
-      revenueTotals(revenueWhere(today.start, today.end, supermarketId)),
-      revenueTotals(revenueWhere(week.start, week.end, supermarketId)),
-      revenueTotals(revenueWhere(month.start, month.end, supermarketId)),
-      prisma.sale.aggregate({
-        where: {
-          status: { not: "cancelled" },
-          payment: { is: { status: "pending" } },
-          ...(supermarketId
-            ? { user: { is: { supermarketId } } }
-            : {}),
-        },
-        _count: { _all: true },
-      }),
-      inventoryTotals(supermarketId),
-    ]);
-
-  return {
-    totalSalesToday: todayTotals.revenue,
-    totalSalesWeek: weekTotals.revenue,
-    totalSalesMonth: monthTotals.revenue,
-    lowStockCount: inventory.lowStockCount,
-    pendingPayments: pending._count._all,
-    totalProducts: inventory.activeProducts,
-  };
-}

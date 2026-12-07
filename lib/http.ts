@@ -18,10 +18,6 @@ export function json(
   return serializedJson(data, init);
 }
 
-export function ok(data: unknown, headers?: HeadersInit) {
-  return serializedJson(data, { status: 200, headers });
-}
-
 export function created(data: unknown) {
   return serializedJson(data, { status: 201 });
 }

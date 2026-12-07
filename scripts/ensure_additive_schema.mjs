@@ -17,6 +17,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const migrationPaths = [
   path.resolve(
     __dirname,
+    "../prisma/migrations/20261102000000_add_product_barcodes/migration.sql",
+  ),
+  path.resolve(
+    __dirname,
     "../prisma/migrations/20261205000000_add_barcode_sold_state/migration.sql",
   ),
   path.resolve(

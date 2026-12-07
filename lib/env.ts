@@ -17,14 +17,8 @@ export const env = {
   get databaseUrl(): string {
     return required("DATABASE_URL", process.env.DATABASE_URL);
   },
-  get testDatabaseUrl(): string {
-    return optional(process.env.TEST_DATABASE_URL);
-  },
   get jwtSecret(): string {
     return required("JWT_SECRET", process.env.JWT_SECRET);
-  },
-  get googleClientId(): string {
-    return optional(process.env.GOOGLE_CLIENT_ID);
   },
   get appUrl(): string {
     return optional(process.env.NEXT_PUBLIC_APP_URL) || "http://localhost:3000";
