@@ -11,7 +11,7 @@ import { fetchPublicSupermarkets } from "@/lib/api";
 import { isStandaloneDisplay } from "@/lib/push-client";
 import { recallLastSupermarketGateway } from "@/lib/supermarket-links";
 import { consumeSessionEndedMessage } from "@/lib/auth/client";
-import { ADMIN_LOGIN_PATH, defaultHomeForRole } from "@/lib/auth/roles";
+import { defaultHomeForRole } from "@/lib/auth/roles";
 import type { PublicSupermarket } from "@/types/api";
 
 /**
@@ -180,18 +180,6 @@ function HomeInner() {
           </div>
         )}
 
-        <Link
-          href={`${ADMIN_LOGIN_PATH}${nextQuery}`}
-          className="block rounded-lg border border-border bg-white p-5 text-center shadow-card transition-colors hover:border-primary/40"
-        >
-          <p className="text-sm font-semibold text-foreground">
-            Administrator sign in
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            Platform administrators only. Store staff use their supermarket
-            login above.
-          </p>
-        </Link>
       </div>
     </div>
   );
