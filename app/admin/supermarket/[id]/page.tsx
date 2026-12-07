@@ -515,7 +515,8 @@ export default function AdminSupermarketDetailPage({
             )}
             {subStatus === "not-set" && (
               <span className="text-sm text-muted">
-                No window set — managers and marketmasters can sign in.
+                No window set — managers and marketmasters cannot sign
+                in until a subscription is set here.
               </span>
             )}
             {subStatus === "scheduled" && subscriptionWindow.startAt && (

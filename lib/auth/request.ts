@@ -14,7 +14,7 @@ import {
   normalizeRole,
 } from "@/lib/auth/roles";
 import { forbidden, unauthorized } from "@/lib/http";
-import { subscriptionStatus } from "@/lib/subscription";
+import { isSubscriptionLoginAllowed } from "@/lib/subscription";
 
 export interface CurrentUser {
   id: bigint;
@@ -108,12 +108,12 @@ export async function authenticateTokenString(
     (activeRole === "manager" || activeRole === "marketmaster") &&
     user.supermarketId
   ) {
-    const status = subscriptionStatus({
+    const allowed = isSubscriptionLoginAllowed({
       startAt: user.supermarket?.subscriptionStartAt ?? null,
       endAt: user.supermarket?.subscriptionEndAt ?? null,
       bonusDays: user.supermarket?.subscriptionBonusDays ?? 0,
     });
-    if (status === "scheduled" || status === "ended") {
+    if (!allowed) {
       return {
         ok: false,
         error:

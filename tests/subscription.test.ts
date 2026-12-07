@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveSubscriptionEnd,
+  isSubscriptionLoginAllowed,
   subscriptionNotice,
   subscriptionNoticeDedupeKey,
   subscriptionStatus,
@@ -11,12 +12,25 @@ const END = new Date("2026-01-31T00:00:00.000Z");
 const WINDOW = { startAt: START, endAt: END, bonusDays: 0 };
 
 describe("supermarket subscription windows", () => {
-  it("treats a window with no dates as unrestricted", () => {
+  it("treats a window with no dates as not subscribed (sign-in blocked)", () => {
     const unset = { startAt: null, endAt: null, bonusDays: 0 };
     expect(subscriptionStatus(unset, new Date("2026-06-01T00:00:00Z"))).toBe(
       "not-set",
     );
+    expect(
+      isSubscriptionLoginAllowed(unset, new Date("2026-06-01T00:00:00Z")),
+    ).toBe(false);
     expect(subscriptionNotice(unset, new Date("2026-06-01T00:00:00Z"))).toBeNull();
+  });
+
+  it("allows sign-in only inside an active window", () => {
+    expect(
+      isSubscriptionLoginAllowed(WINDOW, new Date("2026-01-15T00:00:00Z")),
+    ).toBe(true);
+    expect(
+      isSubscriptionLoginAllowed(WINDOW, new Date("2025-12-31T00:00:00Z")),
+    ).toBe(false);
+    expect(isSubscriptionLoginAllowed(WINDOW, END)).toBe(false);
   });
 
   it("is scheduled before start, active inside, ended after effective end", () => {

@@ -177,6 +177,9 @@ async function subscriptionBlockMessage(
     bonusDays: supermarket.subscriptionBonusDays,
   };
   const status = subscriptionStatus(window);
+  if (status === "not-set") {
+    return "This supermarket has no active subscription. Contact your administrator to subscribe before signing in.";
+  }
   if (status === "scheduled" && window.startAt) {
     return `This supermarket subscription has not started yet. It starts on ${formatBusinessDateTime(window.startAt)}.`;
   }

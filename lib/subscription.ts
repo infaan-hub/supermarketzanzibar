@@ -1,7 +1,8 @@
 // Per-supermarket staff subscription windows: pure status/threshold math
 // shared by the login gates, session checks, expiry notifications, and
-// the admin subscription form. A window with no dates is unrestricted
-// (legacy behaviour); bonus days extend the effective end.
+// the admin subscription form. A window with no dates means the
+// supermarket is not subscribed yet (sign-in blocked); bonus days
+// extend the effective end.
 
 export interface SubscriptionWindow {
   startAt: Date | null;
@@ -40,6 +41,15 @@ export function subscriptionStatus(
     return "ended";
   }
   return "active";
+}
+
+/** Sign-in is allowed only inside an active subscription window — a
+ *  supermarket with no window (not subscribed yet) is not allowed in. */
+export function isSubscriptionLoginAllowed(
+  window: SubscriptionWindow,
+  now: Date = new Date(),
+): boolean {
+  return subscriptionStatus(window, now) === "active";
 }
 
 export type SubscriptionNoticeThreshold = "3D" | "24H" | "ENDED";
