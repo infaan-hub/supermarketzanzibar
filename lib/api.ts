@@ -460,6 +460,16 @@ export async function fetchPublicSupermarket(
   );
 }
 
+/** Admin gateway QR for one supermarket's public sign-in URL. */
+export async function fetchSupermarketLoginQr(
+  id: string,
+): Promise<{ url: string; svg: string }> {
+  return request<{ url: string; svg: string }>(
+    `/api/supermarkets/${encodeURIComponent(id)}/login-qr`,
+    { bypassCache: true },
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Products & Barcodes                                                */
 /* ------------------------------------------------------------------ */

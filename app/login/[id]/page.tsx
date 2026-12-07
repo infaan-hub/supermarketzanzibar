@@ -1,99 +1,121 @@
-"use client";
+// Per-supermarket sign-in page (`/login/<id>`).
+//
+// Server half: generates this supermarket's own Open Graph / Twitter tags
+// (name, location, and its photo) so links shared to WhatsApp and other
+// apps preview as that supermarket, then renders the client login form.
 
-import { Suspense, use, useEffect, useState } from "react";
-import Link from "next/link";
-import { LoginForm } from "@/components/auth/login-form";
-import { fetchPublicSupermarket, loginRequest } from "@/lib/api";
-import type { PublicSupermarket } from "@/types/api";
+import type { Metadata } from "next";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { supermarketLoginUrl } from "@/lib/supermarket-links";
+import StoreLoginPage from "./store-login";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "ready"; supermarket: PublicSupermarket }
-  | { status: "missing" }
-  | { status: "error" };
+export const dynamic = "force-dynamic";
 
-function StoreLogin({ supermarketId }: { supermarketId: string }) {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!/^\d+$/.test(supermarketId)) {
-      setState({ status: "missing" });
-      return;
-    }
-    fetchPublicSupermarket(supermarketId)
-      .then((res) => {
-        if (!cancelled) setState({ status: "ready", supermarket: res.supermarket });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : "";
-        setState({
-          status: /not found/i.test(message) ? "missing" : "error",
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [supermarketId]);
-
-  if (state.status === "loading") {
-    return (
-      <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
-        <p className="text-sm text-muted">Loading…</p>
-      </div>
-    );
+function parseSupermarketId(raw: string): bigint | null {
+  if (!/^\d+$/.test(raw)) return null;
+  try {
+    const parsed = BigInt(raw);
+    return parsed > 0n ? parsed : null;
+  } catch {
+    return null;
   }
-
-  if (state.status === "missing" || state.status === "error") {
-    return (
-      <div className="flex min-h-[84vh] items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[380px] space-y-5 rounded-lg border border-border bg-white p-6 text-center shadow-card">
-          <h1 className="text-base font-semibold text-foreground">
-            {state.status === "missing"
-              ? "Supermarket not found"
-              : "Unable to load this supermarket"}
-          </h1>
-          <p className="text-sm text-muted">
-            {state.status === "missing"
-              ? "This sign-in page does not belong to a registered supermarket. Choose your supermarket to continue."
-              : "Please check your connection and try again from the supermarket picker."}
-          </p>
-          <Link
-            href="/"
-            className="inline-block rounded-md bg-[#171717] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#262626]"
-          >
-            Choose your supermarket
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const { supermarket } = state;
-  const descriptionParts = [
-    supermarket.location || null,
-    "Managers and marketmasters assigned to this supermarket only.",
-  ].filter(Boolean);
-
-  return (
-    <LoginForm
-      heading={`Sign in to ${supermarket.name}`}
-      description={descriptionParts.join(" · ")}
-      submit={(username, password) => loginRequest(username, password, supermarket.id)}
-    />
-  );
 }
 
-export default function StoreLoginPage({
+async function loadSupermarketForMetadata(rawId: string) {
+  const supermarketId = parseSupermarketId(rawId);
+  if (!supermarketId) return null;
+  try {
+    return await prisma.supermarket.findUnique({
+      where: { id: supermarketId },
+      select: {
+        name: true,
+        location: true,
+        phone: true,
+        imageName: true,
+        imageContentType: true,
+        updatedAt: true,
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const origin = env.publicUrl;
+  const loginUrl = supermarketLoginUrl(origin, id);
+  const supermarket = await loadSupermarketForMetadata(id);
+
+  if (!supermarket) {
+    const title = "Supermarket sign in";
+    const description =
+      "Staff sign-in for your supermarket on Marketplace Zanzibar.";
+    return {
+      title,
+      description,
+      alternates: { canonical: loginUrl },
+      openGraph: {
+        type: "website",
+        siteName: "Marketplace Zanzibar",
+        url: loginUrl,
+        title,
+        description,
+        images: [{ url: `${origin}/icon-512.png`, alt: "Marketplace Zanzibar" }],
+      },
+      twitter: {
+        card: "summary",
+        title,
+        description,
+        images: [`${origin}/icon-512.png`],
+      },
+    };
+  }
+
+  const title = `${supermarket.name} | Staff Sign In`;
+  const placeParts = [supermarket.location, supermarket.phone].filter(Boolean);
+  const description =
+    `Sign in to ${supermarket.name}` +
+    (placeParts.length > 0 ? ` · ${placeParts.join(" · ")}` : "") +
+    ". Managers and marketmasters assigned to this supermarket only.";
+  const hasImage = Boolean(
+    supermarket.imageName || supermarket.imageContentType,
+  );
+  const image = hasImage
+    ? `${origin}/api/admin/supermarkets/${id}/image?v=${supermarket.updatedAt.getTime()}`
+    : `${origin}/icon-512.png`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: loginUrl },
+    openGraph: {
+      type: "website",
+      siteName: "Marketplace Zanzibar",
+      url: loginUrl,
+      title,
+      description,
+      images: [{ url: image, alt: supermarket.name }],
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description,
+      images: [image],
+    },
+  };
+}
+
+export default async function Page({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = use(params);
-  return (
-    <Suspense fallback={null}>
-      <StoreLogin supermarketId={id} />
-    </Suspense>
-  );
+  const { id } = await params;
+  return <StoreLoginPage id={id} />;
 }

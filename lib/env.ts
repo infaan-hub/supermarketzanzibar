@@ -29,6 +29,22 @@ export const env = {
   get appUrl(): string {
     return optional(process.env.NEXT_PUBLIC_APP_URL) || "http://localhost:3000";
   },
+  /** Public origin baked into QR codes, share links, and Open Graph URLs.
+   *  `NEXT_PUBLIC_APP_URL` wins unless it points at localhost (a common
+   *  local `.env` value); the production deployment URL is the fallback. */
+  get publicUrl(): string {
+    const configured = optional(process.env.NEXT_PUBLIC_APP_URL).replace(
+      /\/+$/,
+      "",
+    );
+    if (
+      configured &&
+      !/(^|\/\/)(localhost|127\.0\.0\.1)(:|\/|$)/.test(configured)
+    ) {
+      return configured;
+    }
+    return "https://infaanmarketplace.vercel.app";
+  },
   get nodeEnv(): string {
     return process.env.NODE_ENV ?? "development";
   },

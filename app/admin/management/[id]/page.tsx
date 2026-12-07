@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { SupermarketGateway } from "@/components/supermarkets/supermarket-gateway";
 import {
   ArrowRightIcon,
   BarcodeIcon,
@@ -204,6 +205,8 @@ export default function AdminManagementStorePage({
           icon={<BarcodeIcon className="h-4 w-4" />}
         />
       </div>
+
+      <SupermarketGateway supermarket={supermarket} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">

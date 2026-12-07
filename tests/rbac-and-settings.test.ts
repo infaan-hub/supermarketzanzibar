@@ -47,6 +47,11 @@ import {
 } from "../lib/push-client";
 import { env } from "../lib/env";
 import {
+  supermarketLoginPath,
+  supermarketLoginUrl,
+  whatsappShareUrl,
+} from "../lib/supermarket-links";
+import {
   clearFailedLoginAttempts,
   FAILED_LOGIN_WINDOW_MS,
   NOTIFICATION_TTL_MS,
@@ -504,5 +509,29 @@ describe("admin-set user login passwords", () => {
     expect(isUsablePassword(hashed)).toBe(true);
     expect(verifyPassword(raw, hashed)).toBe(true);
     expect(verifyPassword("WrongPassword1!", hashed)).toBe(false);
+  });
+});
+
+describe("supermarket login links", () => {
+  it("builds the per-supermarket login path and absolute URL", () => {
+    expect(supermarketLoginPath("1")).toBe("/login/1");
+    expect(
+      supermarketLoginUrl("https://infaanmarketplace.vercel.app", "1"),
+    ).toBe("https://infaanmarketplace.vercel.app/login/1");
+    expect(
+      supermarketLoginUrl("https://infaanmarketplace.vercel.app/", "12"),
+    ).toBe("https://infaanmarketplace.vercel.app/login/12");
+  });
+
+  it("builds a WhatsApp share link with the login URL ready to send", () => {
+    const url = whatsappShareUrl(
+      "https://infaanmarketplace.vercel.app/login/1",
+      "Infaan Supermarket",
+    );
+    expect(url.startsWith("https://wa.me/?text=")).toBe(true);
+    const text = decodeURIComponent(url.slice("https://wa.me/?text=".length));
+    expect(text).toBe(
+      "Sign in to Infaan Supermarket here: https://infaanmarketplace.vercel.app/login/1",
+    );
   });
 });
