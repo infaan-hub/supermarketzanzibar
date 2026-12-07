@@ -29,6 +29,7 @@ import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
 import {
+  formatBusinessDate,
   formatBusinessDateTime,
   formatMoney,
   paymentMethodLabel,
@@ -150,23 +151,23 @@ export default function SalesPage() {
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-          <Table className="min-w-[560px] text-xs sm:min-w-full sm:text-sm">
+          <Table className="min-w-[340px] text-[10px] sm:min-w-full sm:text-sm">
             <TableHeader>
               <TableRow>
-                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Order</TableHead>
-                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Customer</TableHead>
-                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Control #</TableHead>
-                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Total</TableHead>
-                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Payment</TableHead>
-                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Status</TableHead>
-                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Date</TableHead>
-                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Actions</TableHead>
+                <TableHead className="h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs">Order</TableHead>
+                <TableHead className="h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs">Customer</TableHead>
+                <TableHead className="hidden h-7 px-1.5 text-[9px] sm:table-cell sm:h-10 sm:px-4 sm:text-xs">Control #</TableHead>
+                <TableHead className="h-7 px-1.5 text-right text-[9px] sm:h-10 sm:px-4 sm:text-xs">Total</TableHead>
+                <TableHead className="h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs">Payment</TableHead>
+                <TableHead className="h-7 px-1.5 text-[9px] sm:h-10 sm:px-4 sm:text-xs">Status</TableHead>
+                <TableHead className="h-7 px-1.5 text-right text-[9px] sm:h-10 sm:px-4 sm:text-xs">Date</TableHead>
+                <TableHead className="h-7 px-1.5 text-right text-[9px] sm:h-10 sm:px-4 sm:text-xs">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sales.map((s) => (
                 <TableRow key={s.id}>
-                  <TableCell className="px-2 py-2 font-mono text-[11px] font-semibold whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm">
+                  <TableCell className="px-1.5 py-1.5 font-mono text-[10px] font-semibold whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm">
                     <Link
                       href={`/sales/${s.id}`}
                       className="text-primary hover:underline"
@@ -174,37 +175,38 @@ export default function SalesPage() {
                       #{s.id}
                     </Link>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-[11px] whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm">
+                  <TableCell className="max-w-[72px] truncate px-1.5 py-1.5 text-[10px] sm:max-w-none sm:px-4 sm:py-3 sm:text-sm">
                     {s.customerFullName || "Walk-in Customer"}
                   </TableCell>
-                  <TableCell className="px-2 py-2 font-mono text-[10px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
+                  <TableCell className="hidden px-2 py-2 font-mono text-[10px] whitespace-nowrap text-muted sm:table-cell sm:px-4 sm:py-3 sm:text-xs">
                     {s.controlNumber ?? "—"}
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right text-[11px] font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:py-3 sm:text-sm">
+                  <TableCell className="px-1.5 py-1.5 text-right text-[10px] font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:py-3 sm:text-sm">
                     {formatMoney(s.grandTotal)}
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-[11px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
+                  <TableCell className="px-1.5 py-1.5 text-[10px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
                     {paymentMethodLabel(s.paymentMethod)}
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-[11px] sm:px-4 sm:py-3 sm:text-sm">
+                  <TableCell className="px-1.5 py-1.5 text-[10px] sm:px-4 sm:py-3 sm:text-sm">
                     <Badge variant={saleStatusTone(s.status)}>
                       {statusLabel(s.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right text-[10px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
-                    {formatBusinessDateTime(s.createdAt)}
+                  <TableCell className="px-1.5 py-1.5 text-right text-[9px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
+                    <span className="sm:hidden">{formatBusinessDate(s.createdAt)}</span>
+                    <span className="hidden sm:inline">{formatBusinessDateTime(s.createdAt)}</span>
                   </TableCell>
-                  <TableCell className="px-2 py-2 text-right sm:px-4 sm:py-3">
-                    <div className="flex justify-end gap-1.5 sm:gap-2">
+                  <TableCell className="px-1.5 py-1.5 text-right sm:px-4 sm:py-3">
+                    <div className="flex justify-end gap-1 sm:gap-2">
                       <Link
                         href={`/sales/${s.id}`}
-                        className="text-[11px] font-medium whitespace-nowrap text-primary hover:underline sm:text-xs"
+                        className="text-[10px] font-medium whitespace-nowrap text-primary hover:underline sm:text-xs"
                       >
                         Details
                       </Link>
                       <Link
                         href={`/receipt/${s.id}`}
-                        className="text-[11px] font-medium whitespace-nowrap text-foreground hover:underline sm:text-xs"
+                        className="text-[10px] font-medium whitespace-nowrap text-foreground hover:underline sm:text-xs"
                       >
                         Receipt
                       </Link>
