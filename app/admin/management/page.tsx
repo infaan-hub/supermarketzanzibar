@@ -8,7 +8,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -104,7 +103,7 @@ export default function AdminManagementPage() {
           {visible.map((supermarket) => (
             <Card key={supermarket.id} className="overflow-hidden">
               {supermarket.image_url ? (
-                <div className="aspect-[4/3] w-full overflow-hidden bg-surface-subtle sm:aspect-[16/9]">
+                <div className="aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={supermarket.image_url}
@@ -113,37 +112,33 @@ export default function AdminManagementPage() {
                   />
                 </div>
               ) : (
-                <div className="flex aspect-[4/3] w-full items-center justify-center bg-surface-subtle text-muted sm:aspect-[16/9]">
+                <div className="flex aspect-[16/9] w-full items-center justify-center bg-surface-subtle text-muted">
                   <SupermarketLogoIcon className="h-12 w-12" />
                 </div>
               )}
-              <CardContent className="space-y-3 p-3 sm:p-4">
+              <CardContent className="space-y-2 p-3 sm:p-4">
                 <div>
-                  <p className="font-display text-sm font-semibold text-foreground sm:text-base">
+                  <p className="truncate font-display text-sm font-semibold text-foreground sm:text-base">
                     {supermarket.name}
                   </p>
-                  <p className="text-xs text-muted">
+                  <p className="truncate text-[11px] text-muted sm:text-xs">
                     {[supermarket.location, supermarket.phone]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="secondary">
-                    {formatCount(supermarket.productsCount)} products
-                  </Badge>
-                  <Badge variant="secondary">
-                    {formatCount(supermarket.salesOrders)} orders ·{" "}
-                    {formatMoney(supermarket.salesRevenue)}
-                  </Badge>
-                  <Badge variant="secondary">
-                    Managers {supermarket.managersCount}/
-                    {supermarket.managerLimit} · Marketmasters{" "}
-                    {supermarket.marketmastersCount}/
-                    {supermarket.marketmasterLimit}
-                  </Badge>
-                </div>
+                <p className="text-[11px] text-muted sm:text-xs">
+                  {formatCount(supermarket.productsCount)} products ·{" "}
+                  {formatCount(supermarket.salesOrders)} orders ·{" "}
+                  {formatMoney(supermarket.salesRevenue)}
+                </p>
+                <p className="text-[11px] text-muted sm:text-xs">
+                  Managers {supermarket.managersCount}/
+                  {supermarket.managerLimit} · Marketmasters{" "}
+                  {supermarket.marketmastersCount}/
+                  {supermarket.marketmasterLimit}
+                </p>
 
                 <Link href={`/admin/management/${supermarket.id}`}>
                   <Button size="sm" className="w-full">
