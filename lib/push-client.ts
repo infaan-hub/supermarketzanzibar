@@ -25,6 +25,12 @@ export function isIosDevice(): boolean {
   );
 }
 
+/** Android detection (for install guidance tailored to Android browsers). */
+export function isAndroidDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  return /android/i.test(window.navigator.userAgent);
+}
+
 /** True when running as an installed PWA (Home Screen / standalone display). */
 export function isStandaloneDisplay(): boolean {
   if (typeof window === "undefined") return false;

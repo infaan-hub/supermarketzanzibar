@@ -14,6 +14,7 @@ import {
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
 import { MarketplaceMark } from "@/components/ui/icons";
+import { DownloadAppButton } from "./download-app";
 
 type NavItem = {
   href: string;
@@ -275,6 +276,9 @@ export function Sidebar({
                 )}
               </button>
             </div>
+
+            {/* Download App button (opens the install bottom sheet) */}
+            <DownloadAppButton onNavigate={onNavigate} />
 
             {/* Inline Logout row matching the reference sidebar */}
             <div className="pt-1">
