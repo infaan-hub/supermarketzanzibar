@@ -108,6 +108,8 @@ export default function AdminManagementPage() {
                   <img
                     src={supermarket.image_url}
                     alt={supermarket.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 </div>

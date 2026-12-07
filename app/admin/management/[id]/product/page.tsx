@@ -486,6 +486,8 @@ export default function AdminManagementProductsPage({
                             <img
                               src={`/api/products/${product.id}/image?v=${encodeURIComponent(String(product.updatedAt ?? ""))}`}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className="h-9 w-9 shrink-0 rounded-md object-cover"
                             />
                           ) : (

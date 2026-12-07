@@ -119,7 +119,7 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="barcode-${safeValue}.pdf"`,
-        "Cache-Control": "no-store",
+        "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
       },
     });
   } catch (error) {

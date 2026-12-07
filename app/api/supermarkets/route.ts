@@ -41,7 +41,7 @@ export async function GET() {
           };
         }),
       },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     );
   } catch (error) {
     console.error("List supermarkets failed:", error);

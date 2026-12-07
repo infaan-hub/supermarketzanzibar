@@ -108,7 +108,14 @@ export async function GET(request: NextRequest) {
       prisma.stockMovement.findMany({
         where,
         include: {
-          product: { include: { category: true } },
+          product: {
+            select: {
+              name: true,
+              barcode: true,
+              price: true,
+              category: { select: { name: true } },
+            },
+          },
           saleItem: { select: { saleId: true } },
           performedBy: {
             select: {

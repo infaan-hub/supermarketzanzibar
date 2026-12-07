@@ -73,7 +73,13 @@ export async function GET(request: NextRequest) {
       prisma.sale.findMany({
         where,
         include: {
-          payment: true,
+          payment: {
+            select: {
+              paymentMethod: true,
+              status: true,
+              controlNumber: true,
+            },
+          },
           _count: { select: { items: true } },
         },
         orderBy: { createdAt: "desc" },

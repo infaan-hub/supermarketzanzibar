@@ -222,8 +222,13 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       isActive: true,
       ...(supermarketId ? { supermarketId } : {}),
     },
-    include: {
-      category: true,
+    select: {
+      id: true,
+      name: true,
+      barcode: true,
+      price: true,
+      quantity: true,
+      category: { select: { id: true, name: true } },
       supermarket: {
         select: {
           id: true,

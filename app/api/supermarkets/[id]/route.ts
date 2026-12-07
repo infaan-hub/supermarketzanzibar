@@ -59,7 +59,7 @@ export async function GET(
             : null,
         },
       },
-      { headers: { "Cache-Control": "no-store" } },
+      { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     );
   } catch (error) {
     console.error("Load supermarket failed:", error);

@@ -712,6 +712,8 @@ function ProductCard({
           <img
             src={`/api/products/${product.id}/image?v=${encodeURIComponent(imageVersion)}`}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             className="max-h-20 max-w-20 rounded-2xl object-contain drop-shadow-[0_14px_18px_rgba(0,0,0,0.68)] transition-transform duration-300 group-hover:scale-110 sm:max-h-28 sm:max-w-28"
           />

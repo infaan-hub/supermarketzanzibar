@@ -279,6 +279,8 @@ export default function ProductBarcodeDetailPage({
                     <img
                       src={labelSvgUrl(b.barcode)}
                       alt={`Barcode ${b.barcode}`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-full object-contain sm:h-14"
                     />
                   </div>

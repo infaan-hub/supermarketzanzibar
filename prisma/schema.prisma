@@ -48,6 +48,7 @@ model User {
   stockMovements   StockMovement[] @relation("StockMovementActor")
   auditLogs        AuditLog[]      @relation("AuditActor")
 
+  @@index([supermarketId, role])
   @@map("supermarketzanzibar_customuser")
 }
 
@@ -126,6 +127,8 @@ model Product {
   stockMovements     StockMovement[]
   barcodes           ProductBarcode[]
 
+  @@index([supermarketId, isActive])
+  @@index([categoryId])
   @@map("supermarketzanzibar_product")
 }
 
@@ -145,6 +148,7 @@ model ProductBarcode {
   sale    Sale?   @relation(fields: [saleId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([productId])
+  @@index([productId, soldAt])
   @@index([saleId])
   @@map("supermarketzanzibar_productbarcode")
 }
@@ -177,6 +181,8 @@ model Sale {
   payment        Payment?
   soldBarcodes   ProductBarcode[]
 
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
   @@map("supermarketzanzibar_sale")
 }
 
@@ -194,6 +200,8 @@ model SaleItem {
   product        Product         @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   stockMovements StockMovement[]
 
+  @@index([saleId])
+  @@index([productId])
   @@map("supermarketzanzibar_saleitem")
 }
 
@@ -216,6 +224,9 @@ model StockMovement {
   performedBy User?     @relation("StockMovementActor", fields: [performedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([productId, date])
+  @@index([date])
+  @@index([performedById, date])
+  @@index([movementType, date])
   @@map("supermarketzanzibar_stockmovement")
 }
 
@@ -235,6 +246,7 @@ model Payment {
   sale        Sale  @relation(fields: [saleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   confirmedBy User? @relation("ConfirmedBy", fields: [confirmedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@index([status, createdAt])
   @@map("supermarketzanzibar_payment")
 }
 
@@ -249,6 +261,8 @@ model RefreshToken {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
+  @@index([userId])
+  @@index([expiresAt])
   @@map("refresh_token")
 }
 
