@@ -1,6 +1,8 @@
 // Client-side Web Push helpers: service-worker registration and device
 // subscription against the server's VAPID public key.
 
+import { subscribePushDevice } from "@/lib/api";
+
 /** localStorage key recording when the permission sheet was last dismissed. */
 export const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
 
@@ -140,4 +142,36 @@ export async function unsubscribeDeviceFromPush(): Promise<string | null> {
   const endpoint = subscription.endpoint;
   await subscription.unsubscribe();
   return endpoint;
+}
+
+/** This browser's existing push subscription, if any (no registration). */
+export async function getExistingDeviceSubscription(): Promise<DevicePushSubscription | null> {
+  if (!isPushSupported()) return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) return null;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return null;
+  const json = subscription.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return null;
+  return {
+    endpoint: json.endpoint,
+    keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+  };
+}
+
+/**
+ * Full opt-in used by buttons (profile page, sheet): ask the browser for
+ * permission, subscribe this device, and register it with the server.
+ * Returns false when permission is denied/dismissed or push is unsupported.
+ */
+export async function enableDeviceNotifications(
+  publicKey: string,
+): Promise<boolean> {
+  if (!isPushSupported()) return false;
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") return false;
+  const subscription = await subscribeDeviceToPush(publicKey);
+  if (!subscription) return false;
+  await subscribePushDevice(subscription);
+  return true;
 }

@@ -12,9 +12,20 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import {
   deleteProfileImage,
+  fetchPushStatus,
+  unsubscribePushDevice,
   updateMe,
   uploadProfileImage,
 } from "@/lib/api";
+import {
+  enableDeviceNotifications,
+  getExistingDeviceSubscription,
+  isIosDevice,
+  isPushSupported,
+  isStandaloneDisplay,
+  unsubscribeDeviceFromPush,
+} from "@/lib/push-client";
+import type { PushStatusResponse } from "@/types/api";
 import { roleLabel } from "@/lib/auth/roles";
 import { formatBusinessDateTime } from "@/lib/format";
 
@@ -40,6 +51,78 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  // Device notifications (available to every signed-in role)
+  const [pushStatus, setPushStatus] = useState<PushStatusResponse | null>(null);
+  const [deviceSubscribed, setDeviceSubscribed] = useState(false);
+  const [devicePermission, setDevicePermission] = useState<
+    NotificationPermission | undefined
+  >(undefined);
+  const [iosInstallNeeded, setIosInstallNeeded] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  async function refreshPushState() {
+    try {
+      const status = await fetchPushStatus();
+      setPushStatus(status);
+      const subscription = await getExistingDeviceSubscription().catch(
+        () => null,
+      );
+      setDeviceSubscribed(Boolean(subscription));
+      setDevicePermission(
+        typeof Notification !== "undefined"
+          ? Notification.permission
+          : undefined,
+      );
+      setIosInstallNeeded(isIosDevice() && !isStandaloneDisplay());
+    } catch {
+      setPushStatus({ enabled: false, publicKey: null, subscribed: false });
+    }
+  }
+
+  useEffect(() => {
+    void refreshPushState();
+  }, []);
+
+  async function handleEnableNotifications() {
+    if (pushBusy || !pushStatus?.publicKey) return;
+    setPushBusy(true);
+    try {
+      const ok = await enableDeviceNotifications(pushStatus.publicKey);
+      if (ok) {
+        toast.success("Device notifications enabled on this device.");
+      } else if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "denied"
+      ) {
+        toast.error(
+          "Notifications are blocked in this browser's settings.",
+        );
+      }
+      await refreshPushState();
+    } catch {
+      toast.error("Unable to enable device notifications.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleDisableNotifications() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      const endpoint = await unsubscribeDeviceFromPush();
+      if (endpoint) {
+        await unsubscribePushDevice(endpoint).catch(() => undefined);
+      }
+      toast.success("Device notifications disabled on this device.");
+      await refreshPushState();
+    } catch {
+      toast.error("Unable to disable device notifications.");
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!user) return;
@@ -335,6 +418,80 @@ export default function ProfilePage() {
                 Update Password
               </Button>
             </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Device Notifications</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {pushStatus === null ? (
+              <p className="text-sm text-muted">
+                Checking notification settings…
+              </p>
+            ) : !pushStatus.enabled ? (
+              <p className="text-sm text-muted">
+                Device notifications aren't configured on this server yet.
+                You'll still receive alerts in the notifications inbox.
+              </p>
+            ) : iosInstallNeeded ? (
+              <p className="text-sm text-muted">
+                On iPhone, add this site to your Home Screen (Share → Add to
+                Home Screen), then open it from there and tap Enable
+                notifications.
+              </p>
+            ) : !isPushSupported() ? (
+              <p className="text-sm text-muted">
+                This browser doesn't support device notifications. Open this
+                site in Chrome, Edge, Firefox or Safari to enable them —
+                alerts still appear in your notifications inbox.
+              </p>
+            ) : deviceSubscribed ? (
+              <>
+                <p className="text-sm text-muted">
+                  Enabled on this device — you'll receive instant alerts
+                  here, even when this tab is closed.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  isLoading={pushBusy}
+                  onClick={() => void handleDisableNotifications()}
+                >
+                  Disable on this device
+                </Button>
+              </>
+            ) : devicePermission === "denied" ? (
+              <>
+                <p className="text-sm text-muted">
+                  Notifications are blocked in this browser's settings. Allow
+                  them in your browser's site settings, then tap Check again.
+                </p>
+                <Button
+                  type="button"
+                  isLoading={pushBusy}
+                  onClick={() => void handleEnableNotifications()}
+                >
+                  Check again
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted">
+                  Get instant alerts on this device for low stock, pending
+                  payments, and other important updates — even when this tab
+                  is closed.
+                </p>
+                <Button
+                  type="button"
+                  isLoading={pushBusy}
+                  onClick={() => void handleEnableNotifications()}
+                >
+                  Enable notifications
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
