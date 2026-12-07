@@ -672,6 +672,45 @@ export interface DashboardStockMovement {
   date: string;
 }
 
+export interface DashboardProductProfitItem {
+  productId: string;
+  name: string;
+  barcode: string;
+  category: string | null;
+  /** Current stock units on hand. */
+  quantity: number;
+  /** Selling price. */
+  price: number;
+  /** Unit cost. */
+  costPrice: number;
+  /** Selling price minus cost, per unit. */
+  marginPerUnit: number;
+  marginPercent: number;
+  /** Units sold in the selected period. */
+  unitsSold: number;
+  /** Revenue from those sales (period). */
+  revenue: number;
+  /** Profit earned in the period (units sold × current margin). */
+  profitEarned: number;
+  /** Stock value at cost (quantity × cost). */
+  stockCostValue: number;
+  /** Profit if all current stock sells (quantity × margin). */
+  potentialProfit: number;
+}
+
+export interface DashboardProductProfitability {
+  /** Top active products by potential profit. */
+  items: DashboardProductProfitItem[];
+  totals: {
+    productsCount: number;
+    stockUnits: number;
+    stockCostValue: number;
+    retailValue: number;
+    potentialProfit: number;
+    profitEarned: number;
+  };
+}
+
 export interface DashboardMetrics {
   revenue: DashboardMetricDelta;
   orders: DashboardMetricDelta;
@@ -710,6 +749,8 @@ export interface DashboardOverview {
   recentSales: DashboardRecentSale[];
   topSellers: DashboardTopSeller[];
   stockMovements: DashboardStockMovement[];
+  /** Per-product selling price/cost/profit and stock values (manager view). */
+  productProfitability?: DashboardProductProfitability;
   /** Per-supermarket breakdown for the all-supermarkets admin view. */
   supermarkets?: DashboardSupermarketBreakdown[];
 }

@@ -20,6 +20,7 @@ import type {
   DashboardLowStockItem,
   DashboardOverview,
   DashboardPaymentMethod,
+  DashboardProductProfitability,
   DashboardRange,
   DashboardRecentSale,
   DashboardStats,
@@ -32,6 +33,7 @@ const RECENT_SALES_LIMIT = 6;
 const LOW_STOCK_LIMIT = 6;
 const TOP_SELLERS_LIMIT = 5;
 const STOCK_MOVEMENT_LIMIT = 4;
+const PRODUCT_PROFITABILITY_LIMIT = 10;
 
 function toNumber(
   value: Prisma.Decimal | number | string | null | undefined,
@@ -155,6 +157,8 @@ export async function getDashboardOverview(
     topSellerRows,
     stockMovementRows,
     supermarketBreakdown,
+    profitabilityProducts,
+    periodSalesByProduct,
   ] = await Promise.all([
     prisma.$queryRaw<TrendRow[]>`
       SELECT
@@ -269,6 +273,26 @@ export async function getDashboardOverview(
       : options.includeSupermarketBreakdown
         ? getDashboardSupermarketBreakdown(period, buckets)
         : Promise.resolve([]),
+    prisma.product.findMany({
+      where: {
+        isActive: true,
+        ...(supermarketId ? { supermarketId } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        barcode: true,
+        quantity: true,
+        price: true,
+        costPrice: true,
+        category: { select: { name: true } },
+      },
+    }),
+    prisma.saleItem.groupBy({
+      by: ["productId"],
+      where: { sale: revenueWhere(period.start, period.end, supermarketId) },
+      _sum: { quantity: true, total: true },
+    }),
   ]);
 
   const revenueByBucket = new Map<
@@ -362,6 +386,68 @@ export async function getDashboardOverview(
     revenue: toNumber(row._sum.total),
   }));
 
+  // Per-product profitability: selling price vs cost, current stock value,
+  // and profit earned in the selected period. Totals cover every active
+  // product in scope; the list shows the top products by potential profit.
+  const soldByProduct = new Map(
+    periodSalesByProduct.map((row) => [
+      row.productId.toString(),
+      {
+        quantity: row._sum.quantity ?? 0,
+        revenue: toNumber(row._sum.total),
+      },
+    ]),
+  );
+  const profitabilityItems = profitabilityProducts.map((product) => {
+    const price = toNumber(product.price);
+    const costPrice = toNumber(product.costPrice);
+    const marginPerUnit = price - costPrice;
+    const sold = soldByProduct.get(product.id.toString()) ?? {
+      quantity: 0,
+      revenue: 0,
+    };
+    return {
+      productId: product.id.toString(),
+      name: product.name,
+      barcode: product.barcode,
+      category: product.category?.name ?? null,
+      quantity: product.quantity,
+      price,
+      costPrice,
+      marginPerUnit,
+      marginPercent: price > 0 ? (marginPerUnit / price) * 100 : 0,
+      unitsSold: sold.quantity,
+      revenue: sold.revenue,
+      profitEarned: sold.quantity * marginPerUnit,
+      stockCostValue: product.quantity * costPrice,
+      potentialProfit: product.quantity * marginPerUnit,
+    };
+  });
+  profitabilityItems.sort((a, b) => b.potentialProfit - a.potentialProfit);
+  const productProfitability: DashboardProductProfitability = {
+    items: profitabilityItems.slice(0, PRODUCT_PROFITABILITY_LIMIT),
+    totals: {
+      productsCount: profitabilityItems.length,
+      stockUnits: profitabilityItems.reduce((sum, item) => sum + item.quantity, 0),
+      stockCostValue: profitabilityItems.reduce(
+        (sum, item) => sum + item.stockCostValue,
+        0,
+      ),
+      retailValue: profitabilityItems.reduce(
+        (sum, item) => sum + item.quantity * item.price,
+        0,
+      ),
+      potentialProfit: profitabilityItems.reduce(
+        (sum, item) => sum + item.potentialProfit,
+        0,
+      ),
+      profitEarned: profitabilityItems.reduce(
+        (sum, item) => sum + item.profitEarned,
+        0,
+      ),
+    },
+  };
+
   const stockMovements: DashboardStockMovement[] = stockMovementRows.map(
     (movement) => ({
       id: movement.id.toString(),
@@ -410,6 +496,7 @@ export async function getDashboardOverview(
     recentSales,
     topSellers,
     stockMovements,
+    productProfitability,
     supermarkets: supermarketBreakdown,
   };
 }

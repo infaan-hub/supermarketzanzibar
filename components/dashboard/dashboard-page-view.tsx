@@ -9,6 +9,7 @@ import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { DashboardError } from "@/components/dashboard/dashboard-error";
 import { DashboardNotice } from "@/components/dashboard/dashboard-notice";
 import { MetricStrip } from "@/components/dashboard/metric-strip";
+import { ProductProfitability } from "@/components/dashboard/product-profitability";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
@@ -92,6 +93,13 @@ export function DashboardPageView({
         {variant === "admin" && <SupermarketSummary />}
 
         <MetricStrip data={data} />
+
+        {variant === "manager" && data.productProfitability ? (
+          <ProductProfitability
+            profitability={data.productProfitability}
+            rangeLabel={data.range.label}
+          />
+        ) : null}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
           <SalesChart
