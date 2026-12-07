@@ -79,7 +79,7 @@ export function DashboardPageView({
         refreshing={refreshing}
         onRefresh={refresh}
         userName={userName}
-        hideActivitySummary={hideActivitySections}
+        hideIntro={hideActivitySections}
       />
 
       {refreshError ? (

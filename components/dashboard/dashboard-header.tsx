@@ -28,7 +28,7 @@ export function DashboardHeader({
   refreshing,
   onRefresh,
   userName,
-  hideActivitySummary = false,
+  hideIntro = false,
 }: {
   data: DashboardOverview;
   lastUpdated: Date | null;
@@ -37,7 +37,7 @@ export function DashboardHeader({
   refreshing: boolean;
   onRefresh: () => void;
   userName: string | null;
-  hideActivitySummary?: boolean;
+  hideIntro?: boolean;
 }) {
   const now = useNow(30_000);
   const generatedAt = data.generatedAt;
@@ -57,16 +57,15 @@ export function DashboardHeader({
           >
             Marketplace Overview
           </h1>
-          <p className="text-sm text-muted">
-            <span className="font-semibold text-[#4CAF50]">
-              {greetingFor(generatedAt)}
-              {userName ? `, ${userName}` : ""}
-              {hideActivitySummary ? "" : " · "}
-            </span>
-            {hideActivitySummary
-              ? null
-              : "Live Marketplace orders, popular products, and stock activity."}
-          </p>
+          {hideIntro ? null : (
+            <p className="text-sm text-muted">
+              <span className="font-semibold text-[#4CAF50]">
+                {greetingFor(generatedAt)}
+                {userName ? `, ${userName}` : ""} ·{" "}
+              </span>
+              Live Marketplace orders, popular products, and stock activity.
+            </p>
+          )}
         </div>
 
         <div className="shrink-0 text-left sm:text-right">
