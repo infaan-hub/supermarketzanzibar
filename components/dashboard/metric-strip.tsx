@@ -97,15 +97,15 @@ function KpiCard({
   footer: React.ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-4">
-      <dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+    <div className="flex h-full flex-col rounded-2xl border border-white/[0.07] bg-[#2a2a2e] p-3 sm:p-4">
+      <dt className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
         {label}
       </dt>
 
       <dd className="mt-2 flex flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
-            className="font-display text-2xl font-semibold leading-none tracking-tight text-white tabular-nums"
+            className="font-display text-lg font-semibold leading-none tracking-tight text-white tabular-nums sm:text-2xl"
             title={title}
           >
             {value}
@@ -113,9 +113,9 @@ function KpiCard({
           {delta ? <DeltaPill delta={delta} /> : null}
         </div>
 
-        <div className="mt-3 flex-1">{chart}</div>
+        <div className="mt-2 flex-1 sm:mt-3">{chart}</div>
 
-        <div className="mt-2.5 text-[11px] text-muted">{footer}</div>
+        <div className="mt-2 text-[10px] leading-snug text-muted sm:mt-2.5 sm:text-[11px]">{footer}</div>
       </dd>
     </div>
   );
@@ -163,7 +163,7 @@ function MetricCards({
   const scopedPrefix = scopeLabel ? `${scopeLabel}: ` : "";
 
   return (
-    <dl className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
       <KpiCard
         label="Net sales"
         value={formatMoneyAdaptive(metrics.revenue.current)}
