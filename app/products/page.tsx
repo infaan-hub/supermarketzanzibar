@@ -485,14 +485,15 @@ export default function ProductsPage() {
         </Card>
       )}
 
-      {/* Keep the search and filters easy to scan on narrow screens. */}
-      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_11rem_11rem] lg:items-end">
+      {/* Search and filters in one bar: on phones the selects sit inside
+          the bar under the search field; on desktop they join the row. */}
+      <div className="rounded-[26px] border border-white/10 bg-[#141416] p-2 sm:rounded-full sm:p-1.5 lg:flex lg:items-center lg:gap-2">
         <div className="relative flex min-w-0 flex-1 items-center">
           <Input
             placeholder="Search Marketplace products, categories, or barcode…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-11 w-full rounded-full border-white/10 bg-[#141416] pr-12 pl-5 text-base text-white placeholder:text-[#71717a] sm:text-sm"
+            className="h-11 w-full border-transparent bg-transparent pl-4 pr-11 text-base text-white shadow-none placeholder:text-[#71717a] focus-visible:border-transparent focus-visible:ring-0 sm:text-sm"
           />
           <span
             aria-hidden="true"
@@ -512,71 +513,73 @@ export default function ProductsPage() {
             </svg>
           </span>
         </div>
-        <div className="min-w-0">
-          <label
-            htmlFor="product-category-filter"
-            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
-          >
-            Category
-          </label>
-          <Select
-            id="product-category-filter"
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="h-11 w-full text-sm"
-            aria-label="Filter by category"
-          >
-            <option value="">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.productCount})
+        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-2 lg:contents lg:mt-0 lg:border-0 lg:pt-0">
+          <div className="min-w-0 lg:w-56 lg:shrink-0">
+            <label
+              htmlFor="product-category-filter"
+              className="sr-only"
+            >
+              Category
+            </label>
+            <Select
+              id="product-category-filter"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="h-10 w-full pl-2.5 pr-7 text-xs sm:h-11 sm:pl-4 sm:pr-9 sm:text-sm"
+              aria-label="Filter by category"
+            >
+              <option value="">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.productCount})
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="min-w-0 lg:w-44 lg:shrink-0">
+            <label
+              htmlFor="product-stock-filter"
+              className="sr-only"
+            >
+              Stock level
+            </label>
+            <Select
+              id="product-stock-filter"
+              value={stockFilter}
+              onChange={(e) =>
+                setStockFilter(e.target.value as "all" | "low" | "out")
+              }
+              className="h-10 w-full pl-2.5 pr-7 text-xs sm:h-11 sm:pl-4 sm:pr-9 sm:text-sm"
+              aria-label="Filter by stock level"
+            >
+              <option value="all">All Stock Levels</option>
+              <option value="low">
+                Low Stock (≤ {settings.lowStockThreshold})
               </option>
-            ))}
-          </Select>
-        </div>
-        <div className="min-w-0">
-          <label
-            htmlFor="product-stock-filter"
-            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
-          >
-            Stock level
-          </label>
-          <Select
-            id="product-stock-filter"
-            value={stockFilter}
-            onChange={(e) =>
-              setStockFilter(e.target.value as "all" | "low" | "out")
-            }
-            className="h-11 w-full text-sm"
-            aria-label="Filter by stock level"
-          >
-            <option value="all">All Stock Levels</option>
-            <option value="low">
-              Low Stock (≤ {settings.lowStockThreshold})
-            </option>
-            <option value="out">Out of Stock (0)</option>
-          </Select>
-        </div>
-        <div className="min-w-0">
-          <label
-            htmlFor="product-sort"
-            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
-          >
-            Sort
-          </label>
-          <Select
-            id="product-sort"
-            value={sort}
-            onChange={(e) =>
-              setSort(e.target.value as "name" | "newest" | "updated")
-            }
-            className="h-11 w-full text-sm"
-            aria-label="Sort products"
-          >
-            <option value="name">Name A–Z</option>
-            <option value="newest">Newest first</option>
-            <option value="updated">Recently updated</option>
-          </Select>
+              <option value="out">Out of Stock (0)</option>
+            </Select>
+          </div>
+          <div className="min-w-0 lg:w-44 lg:shrink-0">
+            <label
+              htmlFor="product-sort"
+              className="sr-only"
+            >
+              Sort
+            </label>
+            <Select
+              id="product-sort"
+              value={sort}
+              onChange={(e) =>
+                setSort(e.target.value as "name" | "newest" | "updated")
+              }
+              className="h-10 w-full pl-2.5 pr-7 text-xs sm:h-11 sm:pl-4 sm:pr-9 sm:text-sm"
+              aria-label="Sort products"
+            >
+              <option value="name">Name A–Z</option>
+              <option value="newest">Newest first</option>
+              <option value="updated">Recently updated</option>
+            </Select>
+          </div>
         </div>
       </div>
 
