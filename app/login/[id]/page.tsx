@@ -3,6 +3,7 @@
 import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
+import { MarketplaceMark } from "@/components/ui/icons";
 import { fetchPublicSupermarket, loginRequest } from "@/lib/api";
 import type { PublicSupermarket } from "@/types/api";
 
@@ -82,14 +83,20 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
       description={descriptionParts.join(" · ")}
       submit={(username, password) => loginRequest(username, password, supermarket.id)}
       extra={
-        supermarket.image_available && supermarket.image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={supermarket.image_url}
-            alt={supermarket.name}
-            className="mb-4 h-28 w-full rounded-md object-cover"
-          />
-        ) : null
+        <div className="mb-4 flex justify-center">
+          {supermarket.image_available && supermarket.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={supermarket.image_url}
+              alt={supermarket.name}
+              className="h-11 w-11 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FCFAEE]">
+              <MarketplaceMark className="h-6 w-auto max-w-[80%]" />
+            </span>
+          )}
+        </div>
       }
     />
   );
