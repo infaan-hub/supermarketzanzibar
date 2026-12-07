@@ -216,6 +216,10 @@ export async function PATCH(
     data.failedLoginAttempts = 0;
   }
 
+  if (body.lockAccount === true) {
+    data.loginLockedAt = new Date();
+  }
+
   if (typeof body.password === "string" && body.password.length > 0) {
     if (body.password.length < 8) {
       return badRequest("Password must be at least 8 characters.");
@@ -269,7 +273,7 @@ export async function PATCH(
       action: passwordChanged ? "USER_PASSWORD_RESET" : "USER_UPDATED",
       entityType: "USER",
       entityId: updated.id.toString(),
-      summary: `Updated user @${updated.username} (${updated.role})${passwordChanged ? " with new login password" : ""}.`,
+      summary: `Updated user @${updated.username} (${updated.role})${passwordChanged ? " with new login password" : ""}${body.lockAccount === true ? " (blocked)" : body.unlockAccount === true ? " (unblocked)" : ""}.`,
     });
 
     // Other administrators are notified when an account is disabled or its

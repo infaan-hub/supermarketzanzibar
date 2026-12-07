@@ -651,6 +651,7 @@ export async function updateUser(
     role?: string;
     is_active?: boolean;
     unlockAccount?: boolean;
+    lockAccount?: boolean;
     full_name?: string;
     password?: string;
     supermarketId?: string | null;

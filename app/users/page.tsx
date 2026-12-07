@@ -324,6 +324,22 @@ export default function UsersPage() {
     }
   };
 
+  const handleBlockUser = async (userId: string) => {
+    setBusyId(userId);
+    setFormError(null);
+    try {
+      await updateUser(userId, { lockAccount: true });
+      toast.success("Account blocked.");
+      refresh();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Unable to block account.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDeleteUser = async (target: User) => {
     if (currentUser?.id === target.id) return;
     if (
@@ -959,7 +975,7 @@ export default function UsersPage() {
                         >
                           Edit
                         </Button>
-                        {u.loginLockedAt && (
+                        {u.loginLockedAt ? (
                           <Button
                             size="sm"
                             variant="success"
@@ -968,6 +984,17 @@ export default function UsersPage() {
                             onClick={() => void handleUnblockUser(u.id)}
                           >
                             Unblock
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-danger hover:text-danger"
+                            disabled={isSelf || busyId === u.id}
+                            isLoading={busyId === u.id}
+                            onClick={() => void handleBlockUser(u.id)}
+                          >
+                            Block
                           </Button>
                         )}
                         <Button
