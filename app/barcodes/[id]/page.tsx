@@ -111,7 +111,7 @@ export default function ProductBarcodeDetailPage({
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
+    <div className="mx-auto max-w-[1400px] space-y-3 sm:space-y-6">
       <div className="flex items-center justify-between gap-3">
         <Link href={backHref} className="text-sm font-medium text-primary hover:underline">
           <ArrowLeftIcon className="h-3 w-3" />
@@ -128,10 +128,10 @@ export default function ProductBarcodeDetailPage({
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-3 pb-1.5 sm:p-5">
           <CardTitle>{product.name}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-2.5 p-3 pt-0 sm:space-y-4 sm:p-5">
           {primaryBarcode && (
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
@@ -201,21 +201,21 @@ export default function ProductBarcodeDetailPage({
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="p-3 pb-1.5 sm:p-5">
           <CardTitle>Stock Barcodes ({stockLabels.length})</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-3 pt-0 sm:p-5">
           {stockLabels.length === 0 ? (
             <EmptyState
               title="No stock barcodes yet"
               description="Add stock to this product to generate one unique barcode per unit."
             />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               {stockLabels.map((b) => (
                 <div
                   key={b.id}
-                  className="flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md"
+                  className="flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-2.5 shadow-sm transition-all hover:border-primary/40 hover:shadow-md sm:p-3.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] font-semibold uppercase tracking-widest text-muted">
@@ -224,25 +224,25 @@ export default function ProductBarcodeDetailPage({
                     {b.isPrimary && <Badge variant="success">Primary</Badge>}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-center rounded-lg bg-white p-3">
+                  <div className="mt-2 flex items-center justify-center rounded-lg bg-white p-2 sm:mt-3 sm:p-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={labelSvgUrl(b.barcode)}
                       alt={`Barcode ${b.barcode}`}
-                      className="max-h-14 w-auto max-w-full"
+                      className="max-h-10 w-auto max-w-full sm:max-h-14"
                     />
                   </div>
 
-                  <p className="mt-3 truncate text-center font-mono text-xs font-semibold text-foreground">
+                  <p className="mt-1.5 truncate text-center font-mono text-[10px] font-semibold text-foreground sm:mt-3 sm:text-xs">
                     {b.barcode}
                   </p>
 
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-2 flex items-center gap-2 sm:mt-3">
                     <Button
                       type="button"
                       size="sm"
                       variant="secondary"
-                      className="flex-1"
+                      className="flex-1 px-2 text-[10px] sm:px-3.5 sm:text-xs"
                       onClick={() => openPreview(b.barcode)}
                     >
                       Preview
@@ -250,7 +250,7 @@ export default function ProductBarcodeDetailPage({
                     <Button
                       type="button"
                       size="sm"
-                      className="flex-1"
+                      className="flex-1 px-2 text-[10px] sm:px-3.5 sm:text-xs"
                       onClick={() => downloadPdf(b.barcode)}
                     >
                       Download PDF
