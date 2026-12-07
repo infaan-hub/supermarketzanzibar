@@ -1,7 +1,9 @@
-// GET /login/<id>/manifest.webmanifest - Install manifest scoped to one
-// supermarket. Installing the app from that supermarket's gateway link
-// (`/login/<id>`) launches straight back to its onboarding/login instead
-// of the root picker, under that supermarket's own name.
+// GET /login/<id>/manifest.webmanifest - Install manifest for installs
+// made from one supermarket's gateway link (`/login/<id>`). The app
+// identity is always the system Marketplace branding (name + logo
+// icons); only the launch target is per-supermarket, so the installed
+// app opens straight on that supermarket's onboarding/login instead of
+// the root picker.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -36,18 +38,14 @@ export async function GET(
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
 
-  let name = "Marketplace Zanzibar";
   let found = false;
   if (supermarketId) {
     try {
       const supermarket = await prisma.supermarket.findUnique({
         where: { id: supermarketId },
-        select: { name: true },
+        select: { id: true },
       });
-      if (supermarket?.name.trim()) {
-        name = supermarket.name.trim();
-        found = true;
-      }
+      found = Boolean(supermarket);
     } catch {
       // fall through to the generic manifest below
     }
@@ -55,9 +53,10 @@ export async function GET(
 
   const scoped = found;
   const body = {
-    name,
-    short_name: name.length > 18 ? `${name.slice(0, 17).trimEnd()}…` : name,
-    description: `Staff POS and inventory for ${name} on Marketplace Zanzibar`,
+    name: "Marketplace Zanzibar",
+    short_name: "Marketplace",
+    description:
+      "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
     id: scoped ? `/login/${id}` : "/",
     start_url: scoped ? `/login/${id}` : "/",
     scope: "/",
