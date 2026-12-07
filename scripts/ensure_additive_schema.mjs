@@ -112,7 +112,10 @@ async function main() {
   }
 
   const statements = migrationPaths.flatMap((migrationPath) =>
-    splitSqlStatements(fs.readFileSync(migrationPath, "utf8")),
+    splitSqlStatements(fs.readFileSync(migrationPath, "utf8")).map((sql) => ({
+      sql,
+      source: path.basename(path.dirname(migrationPath)),
+    })),
   );
   const prisma = new PrismaClient();
 
@@ -120,12 +123,28 @@ async function main() {
     console.log(
       `[ensure-schema] Applying ${statements.length} idempotent schema statements...`,
     );
-    for (const stmt of statements) {
-      await prisma.$executeRawUnsafe(stmt);
+    let failures = 0;
+    for (const [index, statement] of statements.entries()) {
+      try {
+        await prisma.$executeRawUnsafe(statement.sql);
+      } catch (error) {
+        // Keep going: one failed statement must never block later,
+        // independent migrations (this masked the notifications tables
+        // when the supplier cleanup hit a dependent-FK error).
+        failures += 1;
+        console.warn(
+          `[ensure-schema] WARNING statement ${index + 1}/${statements.length} from ${statement.source} failed; continuing.`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
     }
-    console.log(
-      "[ensure-schema] Tables & columns are up to date.",
-    );
+    if (failures > 0) {
+      console.warn(
+        `[ensure-schema] Finished with ${failures} failed statement(s) — see warnings above. Tables & columns may be incomplete until the failing migration is fixed.`,
+      );
+    } else {
+      console.log("[ensure-schema] Tables & columns are up to date.");
+    }
   } catch (error) {
     console.warn(
       "[ensure-schema] Warning: could not reach database during build; runtime auto-bootstrap will retry on first request.",

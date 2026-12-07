@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { usePayments } from "@/hooks/usePayments";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { isPosRole } from "@/lib/auth/roles";
 import { updatePaymentStatus } from "@/lib/api";
 import {
@@ -37,6 +38,7 @@ import {
 
 export default function PaymentsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const canManage = isPosRole(user?.role);
 
   const [search, setSearch] = useState("");
@@ -59,7 +61,7 @@ export default function PaymentsPage() {
     setFeedback(null);
     try {
       await updatePaymentStatus(id, nextStatus);
-      setFeedback(`Payment marked as ${nextStatus}.`);
+      toast.success(`Payment marked as ${nextStatus}.`);
       refresh();
     } catch (err) {
       setFeedback(

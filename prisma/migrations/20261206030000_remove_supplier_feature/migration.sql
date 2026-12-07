@@ -95,14 +95,10 @@ BEGIN
   END IF;
 END $$;
 
-DROP TABLE IF EXISTS "supermarketzanzibar_goodsreceipt";
-
-DROP TABLE IF EXISTS "supermarketzanzibar_purchaseorderitem";
-
-DROP TABLE IF EXISTS "supermarketzanzibar_purchaseorder";
-
-DROP TABLE IF EXISTS "supermarketzanzibar_supplier";
-
+-- Drop the Product -> Supplier column (and its FK) BEFORE the supplier
+-- table: the FK depends on the supplier table, so dropping the table first
+-- fails with "other objects depend on it" (2BP01) and would block every
+-- later migration in the deploy applier.
 DO $$
 BEGIN
   IF to_regclass('public.supermarketzanzibar_product') IS NOT NULL THEN
@@ -118,3 +114,35 @@ BEGIN
       DROP COLUMN IF EXISTS "access_window_end";
   END IF;
 END $$;
+
+DROP TABLE IF EXISTS "supermarketzanzibar_goodsreceipt";
+
+DROP TABLE IF EXISTS "supermarketzanzibar_purchaseorderitem";
+
+DROP TABLE IF EXISTS "supermarketzanzibar_purchaseorder";
+
+-- Legacy tables outside the Prisma schema may still hold FKs to the supplier
+-- table (e.g. marketplace_order_item.seller_id). Drop those dependent FK
+-- constraints (only the constraints, not the tables) so the drop can proceed.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  IF to_regclass('public.supermarketzanzibar_supplier') IS NOT NULL THEN
+    FOR r IN
+      SELECT c.conname AS constraint_name, rel.relname AS table_name
+      FROM pg_constraint c
+      JOIN pg_class rel ON rel.oid = c.conrelid
+      WHERE c.contype = 'f'
+        AND c.confrelid = 'public.supermarketzanzibar_supplier'::regclass
+    LOOP
+      EXECUTE format(
+        'ALTER TABLE %I DROP CONSTRAINT %I',
+        r.table_name,
+        r.constraint_name
+      );
+    END LOOP;
+  END IF;
+END $$;
+
+DROP TABLE IF EXISTS "supermarketzanzibar_supplier";
