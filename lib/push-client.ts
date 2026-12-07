@@ -102,6 +102,20 @@ export async function subscribeDeviceToPush(
     applicationServerKey: urlBase64ToUint8Array(publicKey),
   });
 
+  // Fresh subscription: show an immediate on-device confirmation so the
+  // user can instantly verify notifications reach this device's
+  // notification bar (especially important on iOS installed apps).
+  if (!existing) {
+    await registration
+      .showNotification("Notifications enabled", {
+        body: "You'll receive instant alerts on this device.",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: "push-enabled",
+      })
+      .catch(() => undefined);
+  }
+
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
     return null;
