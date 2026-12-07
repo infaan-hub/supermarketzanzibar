@@ -24,15 +24,14 @@ export function Header({
 }) {
   const { user } = useAuth();
   const pathname = usePathname();
-  // The bell and Cart/POS shortcuts are shown only inside portal pages
-  // (/admin/*, /manager/*, /market/*), not on root operational pages.
-  const inPortal =
+  // The bell and Cart/POS shortcuts are shown only on the exact portal home
+  // pages (/admin, /manager, /market) — not inside their sub-pages and not
+  // on any other routes. (The sidebar Notifications button stays available
+  // everywhere.)
+  const onPortalHome =
     pathname === "/admin" ||
-    pathname.startsWith("/admin/") ||
     pathname === "/manager" ||
-    pathname.startsWith("/manager/") ||
-    pathname === "/market" ||
-    pathname.startsWith("/market/");
+    pathname === "/market";
   const { settings } = useStoreSettings();
   const [cartCount, setCartCount] = useState(0);
 
@@ -84,7 +83,7 @@ export function Header({
         </div>
 
         <div className="flex items-center gap-2">
-          {inPortal && <NotificationsBellButton />}
+          {onPortalHome && <NotificationsBellButton />}
 
           <Link
             href="/"
@@ -93,7 +92,7 @@ export function Header({
             Marketplace
           </Link>
 
-          {inPortal && isPosRole(user?.role) && (
+          {onPortalHome && isPosRole(user?.role) && (
             <Link
               href={portalHref(user?.role, "/pos")}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4CAF50] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#43A047]"

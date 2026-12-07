@@ -5,8 +5,8 @@ import { BellIcon } from "@/components/ui/icons";
 
 /**
  * Header bell button. Opens the shared bottom-sheet notifications panel
- * (rendered by NotificationsProvider). Rendered by the header only on
- * portal pages (/admin/*, /manager/*, /market/*).
+ * (rendered by NotificationsProvider). Rendered by the header only on the
+ * exact portal home pages (/admin, /manager, /market).
  */
 export function NotificationsBellButton() {
   const { unreadCount, open, setOpen } = useNotifications();
