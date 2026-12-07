@@ -48,6 +48,8 @@ import {
 } from "../lib/push-client";
 import { env } from "../lib/env";
 import {
+  recallLastSupermarketGateway,
+  rememberSupermarketGateway,
   supermarketLoginPath,
   supermarketLoginUrl,
   whatsappShareUrl,
@@ -539,6 +541,13 @@ describe("supermarket login links", () => {
     expect(text).toBe(
       "Sign in to Infaan Supermarket here: https://infaanmarketplace.vercel.app/login/1",
     );
+  });
+
+  it("recalls no gateway outside a browser (SSR safe)", () => {
+    expect(recallLastSupermarketGateway()).toBeNull();
+    expect(() => rememberSupermarketGateway("1")).not.toThrow();
+    expect(() => rememberSupermarketGateway("not-a-number")).not.toThrow();
+    expect(recallLastSupermarketGateway()).toBeNull();
   });
 });
 

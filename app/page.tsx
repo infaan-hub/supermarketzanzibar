@@ -8,6 +8,8 @@ import { AppLoading } from "@/components/ui/app-loading";
 import { MarketplaceMark } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { fetchPublicSupermarkets } from "@/lib/api";
+import { isStandaloneDisplay } from "@/lib/push-client";
+import { recallLastSupermarketGateway } from "@/lib/supermarket-links";
 import { consumeSessionEndedMessage } from "@/lib/auth/client";
 import { ADMIN_LOGIN_PATH, defaultHomeForRole } from "@/lib/auth/roles";
 import type { PublicSupermarket } from "@/types/api";
@@ -45,6 +47,19 @@ function HomeInner() {
       router.replace(defaultHomeForRole(user.role));
     }
   }, [loading, router, user]);
+
+  // Installed-app launches that land on `/` (e.g. iOS ignoring the
+  // per-supermarket manifest start_url) go straight to the last
+  // supermarket gateway opened on this device — its onboarding/login —
+  // instead of stopping at this picker.
+  useEffect(() => {
+    if (loading || user) return;
+    if (!isStandaloneDisplay()) return;
+    const lastGateway = recallLastSupermarketGateway();
+    if (lastGateway) {
+      router.replace(`/login/${lastGateway}${nextQuery}`);
+    }
+  }, [loading, nextQuery, router, user]);
 
   useEffect(() => {
     if (loading || user) return;

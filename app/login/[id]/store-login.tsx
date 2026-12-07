@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
 import { SupermarketOnboarding } from "@/components/onboarding/supermarket-onboarding";
+import { rememberSupermarketGateway } from "@/lib/supermarket-links";
 import { fetchPublicSupermarket, loginRequest } from "@/lib/api";
 import type { PublicSupermarket } from "@/types/api";
 
@@ -19,6 +20,13 @@ type LoadState =
 
 function StoreLogin({ supermarketId }: { supermarketId: string }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  // Remember this gateway so the installed app launching at `/` (notably
+  // iOS, which may ignore the per-supermarket manifest start_url) goes
+  // straight back to this supermarket's onboarding/login.
+  useEffect(() => {
+    rememberSupermarketGateway(supermarketId);
+  }, [supermarketId]);
 
   useEffect(() => {
     let cancelled = false;

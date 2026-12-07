@@ -23,3 +23,31 @@ export function whatsappShareUrl(
   const text = `Sign in to ${supermarketName} here: ${loginUrl}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/** localStorage key for the supermarket gateway last opened on this device. */
+export const LAST_SUPERMARKET_GATEWAY_KEY = "sz-last-supermarket-gateway";
+
+/**
+ * Remember the supermarket gateway (`/login/<id>`) opened on this device,
+ * so the installed app launching at `/` can go straight back to it.
+ */
+export function rememberSupermarketGateway(supermarketId: string): void {
+  if (typeof window === "undefined") return;
+  if (!/^\d+$/.test(supermarketId)) return;
+  try {
+    window.localStorage.setItem(LAST_SUPERMARKET_GATEWAY_KEY, supermarketId);
+  } catch {
+    // Storage unavailable (private mode) — redirect fallback just skips.
+  }
+}
+
+/** The last supermarket gateway opened here, or null when none/unknown. */
+export function recallLastSupermarketGateway(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.localStorage.getItem(LAST_SUPERMARKET_GATEWAY_KEY);
+    return value && /^\d+$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}

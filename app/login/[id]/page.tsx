@@ -90,6 +90,14 @@ export async function generateMetadata({
   return {
     title,
     description,
+    // Installing from this gateway link launches straight back here
+    // (per-supermarket manifest), under this supermarket's own name.
+    manifest: `${origin}/login/${id}/manifest.webmanifest`,
+    appleWebApp: {
+      capable: true,
+      title: supermarket.name,
+      statusBarStyle: "default",
+    },
     alternates: { canonical: loginUrl },
     openGraph: {
       type: "website",
