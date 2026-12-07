@@ -89,7 +89,7 @@ function ReceiptPrinterRoot({
         aria-label={ariaLabel}
         data-stage={stage}
         className={cn(
-          "relative isolate flex w-full max-w-[340px] flex-col items-center sm:max-w-sm",
+          "relative isolate flex w-full max-w-[320px] flex-col items-center sm:max-w-sm",
           className,
         )}
         {...props}
@@ -108,7 +108,7 @@ function ReceiptPrinterMachine({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden rounded-3xl border border-white/[0.08] bg-[#2a2a2e] p-3 pb-8 shadow-[0_20px_36px_-20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] print:hidden",
+        "relative w-full overflow-hidden rounded-3xl border border-white/[0.08] bg-[#2a2a2e] p-2.5 pb-7 shadow-[0_20px_36px_-20px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] sm:p-3 sm:pb-8 print:hidden",
         className,
       )}
       {...props}
@@ -145,7 +145,7 @@ function ReceiptPrinterScreen({
   return (
     <div
       className={cn(
-        "relative z-10 isolate overflow-hidden rounded-xl border border-white/10 bg-[#141416] p-4 text-white shadow-[inset_0_0_24px_4px_rgba(0,0,0,0.55)]",
+        "relative z-10 isolate overflow-hidden rounded-xl border border-white/10 bg-[#141416] p-3 text-white shadow-[inset_0_0_24px_4px_rgba(0,0,0,0.55)] sm:p-4",
         className,
       )}
       {...props}
@@ -219,10 +219,15 @@ function ReceiptPrinterPaper({
   return (
     <article
       className={cn(
-        "relative z-10 min-h-64 bg-white px-4 pt-5 pb-6 font-mono text-[13px] leading-snug text-black [print-color-adjust:exact] sm:min-h-80 sm:px-6 sm:pt-7 sm:pb-8 sm:text-sm",
+        "relative z-10 min-h-56 bg-white px-3.5 pt-4 pb-5 font-mono text-[12px] leading-snug text-black [print-color-adjust:exact] sm:min-h-80 sm:px-6 sm:pt-7 sm:pb-8 sm:text-[13px] lg:text-sm",
         className,
       )}
-      style={{ clipPath: receiptClipPath, ...style }}
+      style={{
+        backgroundColor: "#ffffff",
+        color: "#000000",
+        clipPath: receiptClipPath,
+        ...style,
+      }}
       {...props}
     >
       {children}
@@ -243,7 +248,7 @@ function ReceiptPrinterOutput({
   return (
     <div
       className={cn(
-        "relative z-10 -mt-4 w-full max-w-full overflow-hidden px-4 print:h-auto print:w-full print:overflow-visible print:px-0 sm:w-[calc(80%+3rem)] sm:px-6",
+        "relative z-10 -mt-4 w-full max-w-full overflow-hidden px-3 print:h-auto print:w-full print:overflow-visible print:px-0 sm:w-[calc(80%+3rem)] sm:px-6",
         className,
       )}
       {...props}
