@@ -6,6 +6,7 @@ import type { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { AuthError, loginUser } from "@/services/auth.service";
 import { REFRESH_TOKEN_TTL_SECONDS, env } from "@/lib/env";
+import { extractClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
 
     const result = await loginUser(body.username ?? "", body.password ?? "", {
       adminOnly: true,
+      ip: extractClientIp(request),
     });
 
     const res = json({

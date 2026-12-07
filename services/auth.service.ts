@@ -34,6 +34,11 @@ import {
   recordFailedLoginAttempt,
   sweepSubscriptionExpiry,
 } from "@/lib/notifications";
+import {
+  checkLoginRateLimit,
+  clearLoginFailures,
+  recordLoginFailure,
+} from "@/lib/rate-limit";
 import { formatBusinessDateTime } from "@/lib/format";
 import {
   effectiveSubscriptionEnd,
@@ -50,6 +55,7 @@ export class AuthError extends Error {
       | "forbidden"
       | "not_found"
       | "conflict"
+      | "rate_limited"
       | "bad_request" = "bad_request",
   ) {
     super(message);
@@ -154,6 +160,8 @@ export interface LoginScope {
   supermarketId?: bigint | null;
   /** Administrator login: only `admin` accounts. */
   adminOnly?: boolean;
+  /** Client IP for per-IP rate limiting (from proxy headers). */
+  ip?: string | null;
 }
 
 /** Login denial message when the supermarket subscription window is not
@@ -205,6 +213,18 @@ export async function loginUser(
     throw new AuthError("Username and password are required.", 400, "bad_request");
   }
 
+  // Rate limit before any credential work: too many recent failures for
+  // this identifier/IP blocks further attempts until the window passes.
+  const rateLimit = checkLoginRateLimit(identifier, scope.ip ?? null);
+  if (rateLimit.blocked) {
+    const minutes = Math.max(1, Math.ceil(rateLimit.retryAfterSeconds / 60));
+    throw new AuthError(
+      `Too many failed sign-in attempts. Please try again in ${minutes} minute(s).`,
+      429,
+      "rate_limited",
+    );
+  }
+
   const user = await prisma.user.findFirst({
     where: {
       OR: [
@@ -219,6 +239,7 @@ export async function loginUser(
     !isUsablePassword(user.password) ||
     !verifyPassword(password, user.password)
   ) {
+    recordLoginFailure(identifier, scope.ip ?? null);
     if (recordFailedLoginAttempt(identifier)) {
       await notifyAdmins({
         type: "FAILED_LOGIN_BURST",
@@ -245,6 +266,7 @@ export async function loginUser(
   // - viewer accounts can sign in nowhere.
   if (scope.adminOnly) {
     if (!canSignInAtAdminLogin(user.role)) {
+      recordLoginFailure(identifier, scope.ip ?? null);
       if (recordFailedLoginAttempt(identifier)) {
         await notifyAdmins({
           type: "WRONG_LOGIN_PAGE",
@@ -266,6 +288,7 @@ export async function loginUser(
     if (
       !canSignInAtStoreLogin(user.role, user.supermarketId, scope.supermarketId)
     ) {
+      recordLoginFailure(identifier, scope.ip ?? null);
       if (recordFailedLoginAttempt(identifier)) {
         await notifyAdmins({
           type: "WRONG_LOGIN_PAGE",
@@ -300,6 +323,7 @@ export async function loginUser(
   }
 
   clearFailedLoginAttempts(identifier);
+  clearLoginFailures(identifier, scope.ip ?? null);
 
   // Surface any due subscription expiry notice in the inbox right away.
   await sweepSubscriptionExpiry(user).catch(() => undefined);
