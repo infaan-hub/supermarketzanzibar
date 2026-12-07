@@ -57,7 +57,7 @@ export async function generateMetadata({
     const description =
       "Staff sign-in for your supermarket on Marketplace Zanzibar.";
     return {
-      title,
+      title: "Marketplace",
       description,
       alternates: { canonical: loginUrl },
       openGraph: {
@@ -88,12 +88,15 @@ export async function generateMetadata({
   const image = `${origin}/api/supermarkets/${id}/og-image?v=${supermarket.updatedAt.getTime()}`;
 
   return {
-    title,
+    // Document title stays the system name so iOS pre-fills the
+    // home-screen app name as "Marketplace"; the supermarket name
+    // lives only in the Open Graph/Twitter titles below.
+    title: "Marketplace",
     description,
     // Installing from this gateway link launches straight back here
     // (per-supermarket manifest start_url), always under the system
     // Marketplace name and logo.
-    manifest: `${origin}/login/${id}/manifest.webmanifest`,
+    manifest: `${origin}/login/${id}/manifest.webmanifest?v=2`,
     appleWebApp: {
       capable: true,
       title: "Marketplace",

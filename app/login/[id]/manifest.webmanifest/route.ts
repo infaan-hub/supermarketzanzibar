@@ -69,7 +69,7 @@ export async function GET(
   return new NextResponse(JSON.stringify(body), {
     headers: {
       "Content-Type": "application/manifest+json",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }

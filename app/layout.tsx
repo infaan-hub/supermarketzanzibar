@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
   description:
     "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
-  applicationName: "Marketplace Zanzibar",
+  applicationName: "Marketplace",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "Marketplace Zanzibar",
+    title: "Marketplace",
     statusBarStyle: "default",
   },
   openGraph: {
