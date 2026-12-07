@@ -53,6 +53,10 @@ export const env = {
     const value = optional(process.env.NOTIFICATION_TEST_ENABLED).toLowerCase();
     return value === "true" || value === "1";
   },
+  /** Shared secret Vercel Cron presents to /api/cron/* routes. */
+  get cronSecret(): string {
+    return optional(process.env.CRON_SECRET);
+  },
   /** VAPID public key for Web Push (safe to expose to clients). */
   get vapidPublicKey(): string {
     return optional(process.env.VAPID_PUBLIC_KEY);
