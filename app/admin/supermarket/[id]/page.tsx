@@ -591,12 +591,27 @@ export default function AdminSupermarketDetailPage({
             </div>
           </form>
 
-          <p className="text-xs leading-relaxed text-muted">
-            Managers and marketmasters can sign in only between the start
-            date and the end date plus bonus days. They are notified 3 days
-            and 24 hours before access ends; after it ends, sign-in shows
-            the subscription has ended until you set a new window here.
-          </p>
+          <div className="space-y-1 border-t border-border/70 pt-3 text-sm">
+            <p className="flex flex-wrap gap-x-2">
+              <span className="text-muted">End of subscription:</span>
+              <span className="font-medium text-foreground">
+                {subscriptionWindow.endAt
+                  ? formatBusinessDateTime(subscriptionWindow.endAt)
+                  : "Not set"}
+              </span>
+            </p>
+            <p className="flex flex-wrap gap-x-2">
+              <span className="text-muted">End of bonus:</span>
+              <span className="font-medium text-foreground">
+                {subEffectiveEnd
+                  ? formatBusinessDateTime(subEffectiveEnd)
+                  : "Not set"}
+                {supermarket.subscriptionBonusDays > 0
+                  ? ` (+${supermarket.subscriptionBonusDays} bonus day(s))`
+                  : ""}
+              </span>
+            </p>
+          </div>
         </CardContent>
       </Card>
 
