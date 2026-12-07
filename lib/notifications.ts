@@ -39,10 +39,11 @@ function isMissingNotificationTable(error: unknown): boolean {
   );
 }
 
-/** Create one notification row. Duplicate unread dedupe keys are skipped. */
+/** Create one notification row. Duplicate unread dedupe keys are skipped.
+ * Returns the number of devices the Web Push was delivered to. */
 export async function createNotification(
   input: NotificationInput,
-): Promise<void> {
+): Promise<number> {
   try {
     if (input.dedupeKey) {
       const existing = await prisma.notification.findFirst({
@@ -53,7 +54,7 @@ export async function createNotification(
         },
         select: { id: true },
       });
-      if (existing) return;
+      if (existing) return 0;
     }
     await prisma.notification.create({
       data: {
@@ -72,20 +73,21 @@ export async function createNotification(
 
     // Mirror to the recipient's devices via Web Push (no-op unless VAPID
     // is configured). Bounded by the push timeout in lib/push.ts.
-    await sendPushToUser(input.recipientId, {
+    return await sendPushToUser(input.recipientId, {
       title: input.title,
       body: input.body ?? "",
       url: input.linkPath ?? "/",
     }).catch(() => 0);
   } catch (error) {
-    if (isMissingNotificationTable(error)) return;
+    if (isMissingNotificationTable(error)) return 0;
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      return; // concurrent duplicate suppressed by the unique dedupe key
+      return 0; // concurrent duplicate suppressed by the unique dedupe key
     }
     console.error("Notification write failed:", error);
+    return 0;
   }
 }
 
@@ -93,15 +95,16 @@ type NotificationPayload = Omit<NotificationInput, "recipientId"> & {
   dedupeKeyBase?: string | null;
 };
 
-/** Create the same notification for several recipients (deduped per user). */
+/** Create the same notification for several recipients (deduped per user).
+ * Returns the total number of device pushes delivered. */
 export async function notifyUsers(
   recipientIds: readonly bigint[],
   payload: NotificationPayload,
-): Promise<void> {
+): Promise<number> {
   const unique = [...new Set(recipientIds.map((id) => id.toString()))].map(
     (id) => BigInt(id),
   );
-  await Promise.all(
+  const results = await Promise.all(
     unique.map((recipientId) =>
       createNotification({
         ...payload,
@@ -112,6 +115,7 @@ export async function notifyUsers(
       }),
     ),
   );
+  return results.reduce((sum, delivered) => sum + delivered, 0);
 }
 
 /** Notify every active administrator (optionally excluding the actor). */

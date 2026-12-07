@@ -387,8 +387,11 @@ export async function fetchNotificationTestStatus(): Promise<{
   });
 }
 
-export async function sendTestNotification(): Promise<{ recipients: number }> {
-  return request<{ ok: boolean; recipients: number }>(
+export async function sendTestNotification(): Promise<{
+  recipients: number;
+  pushSent?: number;
+}> {
+  return request<{ ok: boolean; recipients: number; pushSent?: number }>(
     "/api/notifications/test",
     {
       method: "POST",

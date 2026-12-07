@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
 
-    await notifyUsers(
+    const pushSent = await notifyUsers(
       recipients.map((user) => user.id),
       {
         type: "TEST_NOTIFICATION",
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
       },
     );
 
-    return json({ ok: true, recipients: recipients.length });
+    return json({ ok: true, recipients: recipients.length, pushSent });
   } catch (error) {
     console.error("Send test notification failed:", error);
     return serverError("Unable to send test notification.");

@@ -38,7 +38,7 @@ export default function AdminNotificationTestPage() {
       const res = await sendTestNotification();
       setSentTo(res.recipients);
       toast.success(
-        `Test notification sent to ${res.recipients} active account(s).`,
+        `Test notification sent to ${res.recipients} account(s)${typeof res.pushSent === "number" ? ` — ${res.pushSent} device push(es) delivered` : ""}.`,
       );
     } catch (err) {
       toast.error(
