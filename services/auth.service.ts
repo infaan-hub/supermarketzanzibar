@@ -32,7 +32,13 @@ import {
   clearFailedLoginAttempts,
   notifyAdmins,
   recordFailedLoginAttempt,
+  sweepSubscriptionExpiry,
 } from "@/lib/notifications";
+import { formatBusinessDateTime } from "@/lib/format";
+import {
+  effectiveSubscriptionEnd,
+  subscriptionStatus,
+} from "@/lib/subscription";
 import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
 
 export class AuthError extends Error {
@@ -150,6 +156,40 @@ export interface LoginScope {
   adminOnly?: boolean;
 }
 
+/** Login denial message when the supermarket subscription window is not
+ *  active (not started yet, or ended including bonus days); null allows. */
+async function subscriptionBlockMessage(
+  supermarketId: bigint,
+): Promise<string | null> {
+  const supermarket = await prisma.supermarket.findUnique({
+    where: { id: supermarketId },
+    select: {
+      subscriptionStartAt: true,
+      subscriptionEndAt: true,
+      subscriptionBonusDays: true,
+    },
+  });
+  if (!supermarket) return null;
+
+  const window = {
+    startAt: supermarket.subscriptionStartAt,
+    endAt: supermarket.subscriptionEndAt,
+    bonusDays: supermarket.subscriptionBonusDays,
+  };
+  const status = subscriptionStatus(window);
+  if (status === "scheduled" && window.startAt) {
+    return `This supermarket subscription has not started yet. It starts on ${formatBusinessDateTime(window.startAt)}.`;
+  }
+  if (status === "ended") {
+    const effectiveEnd = effectiveSubscriptionEnd(
+      window.endAt,
+      window.bonusDays,
+    );
+    return `Subscription ended${effectiveEnd ? ` on ${formatBusinessDateTime(effectiveEnd)}` : ""}. This account cannot sign in until an administrator renews the subscription.`;
+  }
+  return null;
+}
+
 export async function loginUser(
   identifierRaw: string,
   passwordRaw: string,
@@ -240,6 +280,14 @@ export async function loginUser(
         "forbidden",
       );
     }
+
+    const blockMessage = await subscriptionBlockMessage(scope.supermarketId);
+    if (blockMessage) {
+      // Records the ended notice once (deduped) so it waits in the inbox
+      // after renewal; scheduled windows record nothing.
+      await sweepSubscriptionExpiry(user).catch(() => undefined);
+      throw new AuthError(blockMessage, 403, "forbidden");
+    }
   } else {
     throw new AuthError(
       "Select your supermarket or administrator login to sign in.",
@@ -249,6 +297,9 @@ export async function loginUser(
   }
 
   clearFailedLoginAttempts(identifier);
+
+  // Surface any due subscription expiry notice in the inbox right away.
+  await sweepSubscriptionExpiry(user).catch(() => undefined);
 
   await prisma.user
     .update({
@@ -333,6 +384,22 @@ export async function refreshTokens(refreshToken: string) {
       401,
       "invalid_credentials",
     );
+  }
+
+  const refreshedRole = normalizeRole(user.role);
+  if (
+    (refreshedRole === "manager" || refreshedRole === "marketmaster") &&
+    user.supermarketId
+  ) {
+    const blockMessage = await subscriptionBlockMessage(user.supermarketId);
+    if (blockMessage) {
+      await sweepSubscriptionExpiry(user).catch(() => undefined);
+      throw new AuthError(
+        "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+        401,
+        "invalid_credentials",
+      );
+    }
   }
 
   const newJti = randomJti();

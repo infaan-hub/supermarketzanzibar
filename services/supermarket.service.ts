@@ -75,6 +75,9 @@ export function serializeSupermarket(
     imageName: string;
     imageContentType: string;
     imageData?: Uint8Array | Buffer | null;
+    subscriptionStartAt?: Date | null;
+    subscriptionEndAt?: Date | null;
+    subscriptionBonusDays?: number | null;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -98,5 +101,8 @@ export function serializeSupermarket(
     marketmastersCount: counts?.marketmasters ?? 0,
     managerLimit: SUPERMARKET_MANAGER_LIMIT,
     marketmasterLimit: SUPERMARKET_MARKETMASTER_LIMIT,
+    subscriptionStartAt: supermarket.subscriptionStartAt ?? null,
+    subscriptionEndAt: supermarket.subscriptionEndAt ?? null,
+    subscriptionBonusDays: supermarket.subscriptionBonusDays ?? 0,
   };
 }

@@ -708,7 +708,14 @@ export async function createSupermarket(input: {
 
 export async function updateSupermarket(
   id: string,
-  input: { name?: string; location?: string; phone?: string },
+  input: {
+    name?: string;
+    location?: string;
+    phone?: string;
+    subscriptionStartAt?: string | null;
+    subscriptionEndAt?: string | null;
+    subscriptionBonusDays?: number | null;
+  },
 ): Promise<Supermarket> {
   return request<Supermarket>(
     `/api/admin/supermarkets/${encodeURIComponent(id)}`,

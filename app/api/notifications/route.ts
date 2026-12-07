@@ -11,6 +11,7 @@ import { requireStaff } from "@/lib/auth/request";
 import {
   deleteExpiredNotifications,
   sweepOverduePendingPayments,
+  sweepSubscriptionExpiry,
 } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
 
     await deleteExpiredNotifications(guard.user.id);
     await sweepOverduePendingPayments(guard.user);
+    await sweepSubscriptionExpiry(guard.user);
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({

@@ -23,6 +23,11 @@ import {
   updateUser,
 } from "@/lib/api";
 import type { Supermarket, SupermarketStaffMember } from "@/types/api";
+import { formatBusinessDateTime } from "@/lib/format";
+import {
+  effectiveSubscriptionEnd,
+  subscriptionStatus,
+} from "@/lib/subscription";
 
 function StaffSection({
   title,
@@ -215,6 +220,14 @@ function StaffSection({
   );
 }
 
+function toDateTimeLocalValue(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function AdminSupermarketDetailPage({
   params,
 }: {
@@ -235,6 +248,12 @@ export default function AdminSupermarketDetailPage({
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
+  const [subStart, setSubStart] = useState("");
+  const [subEnd, setSubEnd] = useState("");
+  const [subBonus, setSubBonus] = useState("0");
+  const [subSaving, setSubSaving] = useState(false);
+  const [subError, setSubError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -246,6 +265,9 @@ export default function AdminSupermarketDetailPage({
       setEditName(detail.supermarket.name);
       setEditLocation(detail.supermarket.location);
       setEditPhone(detail.supermarket.phone);
+      setSubStart(toDateTimeLocalValue(detail.supermarket.subscriptionStartAt));
+      setSubEnd(toDateTimeLocalValue(detail.supermarket.subscriptionEndAt));
+      setSubBonus(String(detail.supermarket.subscriptionBonusDays ?? 0));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load supermarket.",
@@ -280,6 +302,65 @@ export default function AdminSupermarketDetailPage({
     }
   }
 
+  async function handleSaveSubscription(event: React.FormEvent) {
+    event.preventDefault();
+    if (subSaving || !supermarket) return;
+
+    const bonus = Number(subBonus || "0");
+    if (!subStart || !subEnd) {
+      setSubError("Set both the subscription start and end dates.");
+      return;
+    }
+    if (!Number.isInteger(bonus) || bonus < 0 || bonus > 3650) {
+      setSubError("Bonus days must be a whole number between 0 and 3650.");
+      return;
+    }
+
+    setSubSaving(true);
+    setSubError(null);
+    try {
+      await updateSupermarket(supermarket.id, {
+        subscriptionStartAt: new Date(subStart).toISOString(),
+        subscriptionEndAt: new Date(subEnd).toISOString(),
+        subscriptionBonusDays: bonus,
+      });
+      await load();
+    } catch (err) {
+      setSubError(
+        err instanceof Error ? err.message : "Unable to save subscription.",
+      );
+    } finally {
+      setSubSaving(false);
+    }
+  }
+
+  async function handleClearSubscription() {
+    if (!supermarket || subSaving) return;
+    if (
+      !window.confirm(
+        "Remove the subscription window? Managers and marketmasters will be able to sign in without a subscription limit.",
+      )
+    ) {
+      return;
+    }
+    setSubSaving(true);
+    setSubError(null);
+    try {
+      await updateSupermarket(supermarket.id, {
+        subscriptionStartAt: null,
+        subscriptionEndAt: null,
+        subscriptionBonusDays: 0,
+      });
+      await load();
+    } catch (err) {
+      setSubError(
+        err instanceof Error ? err.message : "Unable to remove subscription.",
+      );
+    } finally {
+      setSubSaving(false);
+    }
+  }
+
   if (loading && !supermarket) {
     return (
       <div className="mx-auto w-full max-w-[1000px] space-y-4">
@@ -305,6 +386,40 @@ export default function AdminSupermarketDetailPage({
       </div>
     );
   }
+
+  const subscriptionWindow = {
+    startAt: supermarket.subscriptionStartAt
+      ? new Date(supermarket.subscriptionStartAt)
+      : null,
+    endAt: supermarket.subscriptionEndAt
+      ? new Date(supermarket.subscriptionEndAt)
+      : null,
+    bonusDays: supermarket.subscriptionBonusDays,
+  };
+  const subStatus = subscriptionStatus(subscriptionWindow);
+  const subEffectiveEnd = effectiveSubscriptionEnd(
+    subscriptionWindow.endAt,
+    subscriptionWindow.bonusDays,
+  );
+  const subDaysLeft = subEffectiveEnd
+    ? Math.ceil((subEffectiveEnd.getTime() - Date.now()) / 86_400_000)
+    : null;
+  const subStatusLabel =
+    subStatus === "active"
+      ? "Active"
+      : subStatus === "scheduled"
+        ? "Not started"
+        : subStatus === "ended"
+          ? "Ended"
+          : "Not set";
+  const subBadgeVariant =
+    subStatus === "active"
+      ? "success"
+      : subStatus === "scheduled"
+        ? "warning"
+        : subStatus === "ended"
+          ? "danger"
+          : "secondary";
 
   return (
     <div className="mx-auto w-full max-w-[1000px] space-y-6">
@@ -377,6 +492,111 @@ export default function AdminSupermarketDetailPage({
               )}
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Staff subscription</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={subBadgeVariant}>{subStatusLabel}</Badge>
+            {subEffectiveEnd && (
+              <span className="text-sm text-muted">
+                Access until {formatBusinessDateTime(subEffectiveEnd)}
+                {supermarket.subscriptionBonusDays > 0
+                  ? ` (includes ${supermarket.subscriptionBonusDays} bonus day(s))`
+                  : ""}
+                {subStatus === "active" && subDaysLeft !== null
+                  ? ` · ${subDaysLeft} day(s) left`
+                  : ""}
+              </span>
+            )}
+            {subStatus === "not-set" && (
+              <span className="text-sm text-muted">
+                No window set — managers and marketmasters can sign in.
+              </span>
+            )}
+            {subStatus === "scheduled" && subscriptionWindow.startAt && (
+              <span className="text-sm text-muted">
+                Starts {formatBusinessDateTime(subscriptionWindow.startAt)}
+              </span>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleSaveSubscription}
+            className="grid gap-3 border-t border-border/70 pt-4 sm:grid-cols-3"
+          >
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">
+                Subscription start
+              </span>
+              <Input
+                type="datetime-local"
+                value={subStart}
+                onChange={(event) => setSubStart(event.target.value)}
+                aria-label="Subscription start date"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">
+                Subscription end
+              </span>
+              <Input
+                type="datetime-local"
+                value={subEnd}
+                onChange={(event) => setSubEnd(event.target.value)}
+                aria-label="Subscription end date"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-muted">
+                Bonus days (offer)
+              </span>
+              <Input
+                type="number"
+                min={0}
+                max={3650}
+                step={1}
+                value={subBonus}
+                onChange={(event) => setSubBonus(event.target.value)}
+                aria-label="Bonus days after subscription end"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+              <Button type="submit" size="sm" isLoading={subSaving}>
+                Save subscription
+              </Button>
+              {(supermarket.subscriptionStartAt ||
+                supermarket.subscriptionEndAt) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={subSaving}
+                  onClick={() => void handleClearSubscription()}
+                >
+                  Remove subscription
+                </Button>
+              )}
+              {subError && (
+                <p role="alert" className="text-sm text-danger">
+                  {subError}
+                </p>
+              )}
+            </div>
+          </form>
+
+          <p className="text-xs leading-relaxed text-muted">
+            Managers and marketmasters can sign in only between the start
+            date and the end date plus bonus days. They are notified 3 days
+            and 24 hours before access ends; after it ends, sign-in shows
+            the subscription has ended until you set a new window here.
+          </p>
         </CardContent>
       </Card>
 

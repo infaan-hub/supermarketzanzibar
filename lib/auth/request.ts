@@ -14,6 +14,7 @@ import {
   normalizeRole,
 } from "@/lib/auth/roles";
 import { forbidden, unauthorized } from "@/lib/http";
+import { subscriptionStatus } from "@/lib/subscription";
 
 export interface CurrentUser {
   id: bigint;
@@ -74,7 +75,18 @@ export async function authenticateTokenString(
     return { ok: false, error: "Invalid token.", expired: false };
   }
 
-  const user = await prisma.user.findUnique({ where: { id } });
+  const user = await prisma.user.findUnique({
+    where: { id },
+    include: {
+      supermarket: {
+        select: {
+          subscriptionStartAt: true,
+          subscriptionEndAt: true,
+          subscriptionBonusDays: true,
+        },
+      },
+    },
+  });
   if (!user || !user.isActive) {
     return { ok: false, error: "User not found or inactive.", expired: false };
   }
@@ -86,6 +98,29 @@ export async function authenticateTokenString(
       error: "Your account role has changed. Please sign in again.",
       expired: true,
     };
+  }
+
+  // Store staff whose supermarket subscription is not active (not started
+  // or ended incl. bonus days) lose access immediately; the client refresh
+  // also rejects, ending the session at the sign-in page.
+  const activeRole = normalizeRole(user.role);
+  if (
+    (activeRole === "manager" || activeRole === "marketmaster") &&
+    user.supermarketId
+  ) {
+    const status = subscriptionStatus({
+      startAt: user.supermarket?.subscriptionStartAt ?? null,
+      endAt: user.supermarket?.subscriptionEndAt ?? null,
+      bonusDays: user.supermarket?.subscriptionBonusDays ?? 0,
+    });
+    if (status === "scheduled" || status === "ended") {
+      return {
+        ok: false,
+        error:
+          "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+        expired: true,
+      };
+    }
   }
 
   return { ok: true, user: toCurrentUser(user) };

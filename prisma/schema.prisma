@@ -63,6 +63,11 @@ model Supermarket {
   imageData        Bytes?   @map("image_data")
   imageName        String   @default("") @map("image_name") @db.VarChar(255)
   imageContentType String   @default("") @map("image_content_type") @db.VarChar(100)
+  // Staff subscription window (admin-managed): managers/marketmasters can
+  // sign in only while active; bonus days extend the effective end.
+  subscriptionStartAt   DateTime? @map("subscription_start_at") @db.Timestamptz(6)
+  subscriptionEndAt     DateTime? @map("subscription_end_at") @db.Timestamptz(6)
+  subscriptionBonusDays Int       @default(0) @map("subscription_bonus_days")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

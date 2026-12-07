@@ -254,6 +254,9 @@ export interface Supermarket {
   marketmastersCount: number;
   managerLimit: number;
   marketmasterLimit: number;
+  subscriptionStartAt: string | null;
+  subscriptionEndAt: string | null;
+  subscriptionBonusDays: number;
 }
 
 export interface SupermarketsResponse {

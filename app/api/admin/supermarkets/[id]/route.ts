@@ -120,7 +120,14 @@ export async function PATCH(
     return badRequest("A JSON body is required.");
   }
 
-  const data: { name?: string; location?: string; phone?: string } = {};
+  const data: {
+    name?: string;
+    location?: string;
+    phone?: string;
+    subscriptionStartAt?: Date | null;
+    subscriptionEndAt?: Date | null;
+    subscriptionBonusDays?: number;
+  } = {};
   if (body.name !== undefined) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return badRequest("Supermarket name cannot be empty.");
@@ -140,6 +147,73 @@ export async function PATCH(
     data.phone = phone;
   }
 
+  // Staff subscription window: null dates clear it (unrestricted), bonus
+  // days extend the effective end. Validated against the resulting window.
+  const current = await prisma.supermarket.findUnique({
+    where: { id: supermarketId },
+    select: {
+      subscriptionStartAt: true,
+      subscriptionEndAt: true,
+      subscriptionBonusDays: true,
+    },
+  });
+  if (!current) return notFound("Supermarket not found.");
+
+  let subscriptionStart = current.subscriptionStartAt;
+  let subscriptionEnd = current.subscriptionEndAt;
+  let subscriptionBonusDays = current.subscriptionBonusDays;
+  let subscriptionTouched = false;
+
+  if (body.subscriptionStartAt !== undefined) {
+    subscriptionTouched = true;
+    if (body.subscriptionStartAt === null) {
+      subscriptionStart = null;
+    } else {
+      const parsed = new Date(String(body.subscriptionStartAt));
+      if (Number.isNaN(parsed.getTime())) {
+        return badRequest("Subscription start date is invalid.");
+      }
+      subscriptionStart = parsed;
+    }
+    data.subscriptionStartAt = subscriptionStart;
+  }
+  if (body.subscriptionEndAt !== undefined) {
+    subscriptionTouched = true;
+    if (body.subscriptionEndAt === null) {
+      subscriptionEnd = null;
+    } else {
+      const parsed = new Date(String(body.subscriptionEndAt));
+      if (Number.isNaN(parsed.getTime())) {
+        return badRequest("Subscription end date is invalid.");
+      }
+      subscriptionEnd = parsed;
+    }
+    data.subscriptionEndAt = subscriptionEnd;
+  }
+  if (body.subscriptionBonusDays !== undefined) {
+    subscriptionTouched = true;
+    if (body.subscriptionBonusDays === null) {
+      subscriptionBonusDays = 0;
+    } else {
+      const parsed = Number(body.subscriptionBonusDays);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 3650) {
+        return badRequest(
+          "Bonus days must be a whole number between 0 and 3650.",
+        );
+      }
+      subscriptionBonusDays = parsed;
+    }
+    data.subscriptionBonusDays = subscriptionBonusDays;
+  }
+  if (
+    subscriptionTouched &&
+    subscriptionStart &&
+    subscriptionEnd &&
+    subscriptionEnd.getTime() <= subscriptionStart.getTime()
+  ) {
+    return badRequest("Subscription end date must be after the start date.");
+  }
+
   try {
     const updated = await prisma.supermarket.update({
       where: { id: supermarketId },
@@ -151,7 +225,9 @@ export async function PATCH(
       action: "SUPERMARKET_UPDATED",
       entityType: "SUPERMARKET",
       entityId: updated.id.toString(),
-      summary: `Updated supermarket "${updated.name}".`,
+      summary: subscriptionTouched
+        ? `Updated supermarket "${updated.name}" subscription (start ${subscriptionStart ? subscriptionStart.toISOString().slice(0, 16).replace("T", " ") : "not set"}, end ${subscriptionEnd ? subscriptionEnd.toISOString().slice(0, 16).replace("T", " ") : "not set"}, bonus ${subscriptionBonusDays} day(s)).`
+        : `Updated supermarket "${updated.name}".`,
     });
 
     return json(

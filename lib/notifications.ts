@@ -11,6 +11,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
+import { formatBusinessDateTime } from "@/lib/format";
+import {
+  subscriptionNotice,
+  subscriptionNoticeDedupeKey,
+} from "@/lib/subscription";
 import { normalizeRole } from "@/lib/auth/roles";
 import { startOfZonedDay } from "@/lib/timezone";
 
@@ -379,6 +384,80 @@ export async function sweepOverduePendingPayments(user: {
   } catch (error) {
     if (!isMissingNotificationTable(error)) {
       console.error("Overdue pending payment sweep failed:", error);
+    }
+  }
+}
+
+/**
+ * Subscription expiry notices for a manager/marketmaster: one at 3 days
+ * before access ends, one at 24 hours, and one once it has ended (the
+ * ended row waits in their inbox for after renewal). Runs lazily from
+ * GET /api/notifications and on successful sign-in; dedupe keys keep it
+ * to one notice per threshold per effective end date.
+ */
+export async function sweepSubscriptionExpiry(user: {
+  id: bigint;
+  role: string;
+  supermarketId: bigint | null;
+}): Promise<void> {
+  const role = normalizeRole(user.role);
+  if (role !== "manager" && role !== "marketmaster") return;
+  if (!user.supermarketId) return;
+
+  try {
+    const supermarket = await prisma.supermarket.findUnique({
+      where: { id: user.supermarketId },
+      select: {
+        id: true,
+        name: true,
+        subscriptionStartAt: true,
+        subscriptionEndAt: true,
+        subscriptionBonusDays: true,
+      },
+    });
+    if (!supermarket) return;
+
+    const notice = subscriptionNotice({
+      startAt: supermarket.subscriptionStartAt,
+      endAt: supermarket.subscriptionEndAt,
+      bonusDays: supermarket.subscriptionBonusDays,
+    });
+    if (!notice) return;
+
+    const ended = notice.threshold === "ENDED";
+    const endsOn = formatBusinessDateTime(notice.effectiveEnd);
+    const bonusNote =
+      supermarket.subscriptionBonusDays > 0
+        ? ` (including ${supermarket.subscriptionBonusDays} bonus day(s))`
+        : "";
+
+    await createNotification({
+      recipientId: user.id,
+      supermarketId: supermarket.id,
+      type: ended ? "SUBSCRIPTION_ENDED" : "SUBSCRIPTION_EXPIRING",
+      severity: ended ? "critical" : "warning",
+      title: ended
+        ? "Subscription ended"
+        : notice.threshold === "24H"
+          ? "Subscription ends in less than 24 hours"
+          : "Subscription ends in 3 days",
+      body: ended
+        ? `Your ${supermarket.name} subscription ended on ${endsOn}. Contact your administrator to renew access.`
+        : `Your ${supermarket.name} subscription ends on ${endsOn}${bonusNote}. Ask your administrator to renew before then.`,
+      linkPath: `/login/${supermarket.id.toString()}`,
+      entityType: "SUPERMARKET",
+      entityId: supermarket.id.toString(),
+      dedupeKey: subscriptionNoticeDedupeKey(
+        supermarket.id,
+        user.id,
+        notice.effectiveEnd,
+        notice.threshold,
+      ),
+      dedupeOnce: true,
+    });
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Subscription expiry sweep failed:", error);
     }
   }
 }
