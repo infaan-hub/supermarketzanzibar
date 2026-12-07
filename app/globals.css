@@ -84,7 +84,7 @@ body {
    Marketplace dark obsidian & slate palette while keeping printable barcode
    surfaces crisp and scannable. */
 @media screen {
-  .bg-white:not(.barcode-paper) {
+  .bg-white:not(.barcode-paper):not(.receipt-paper) {
     background-color: #2a2a2e !important;
   }
   .bg-white\/90,
@@ -108,6 +108,13 @@ body {
   .border-teal-300 {
     border-color: rgba(76, 175, 80, 0.45) !important;
   }
+}
+
+/* POS receipt paper stays pure white with black text on screen and in print,
+   exempt from the dark harmonization above. */
+.receipt-paper {
+  background-color: #ffffff !important;
+  color: #000000 !important;
 }
 
 /* Scannable white paper backing for 1D/2D barcode & QR images */

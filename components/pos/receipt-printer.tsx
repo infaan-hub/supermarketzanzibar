@@ -219,7 +219,7 @@ function ReceiptPrinterPaper({
   return (
     <article
       className={cn(
-        "relative z-10 min-h-56 bg-white px-3.5 pt-4 pb-5 font-mono text-[12px] leading-snug text-black [print-color-adjust:exact] sm:min-h-80 sm:px-6 sm:pt-7 sm:pb-8 sm:text-[13px] lg:text-sm",
+        "receipt-paper relative z-10 min-h-56 bg-white px-3.5 pt-4 pb-5 font-mono text-[12px] leading-snug text-black [print-color-adjust:exact] sm:min-h-80 sm:px-6 sm:pt-7 sm:pb-8 sm:text-[13px] lg:text-sm",
         className,
       )}
       style={{
