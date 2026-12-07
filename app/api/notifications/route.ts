@@ -10,6 +10,7 @@ import { badRequest, json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
 import {
   deleteExpiredNotifications,
+  sweepDailySalesDigest,
   sweepOverduePendingPayments,
   sweepSubscriptionExpiry,
 } from "@/lib/notifications";
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
     await deleteExpiredNotifications(guard.user.id);
     await sweepOverduePendingPayments(guard.user);
     await sweepSubscriptionExpiry(guard.user);
+    await sweepDailySalesDigest(guard.user);
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({

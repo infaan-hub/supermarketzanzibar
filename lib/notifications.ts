@@ -11,7 +11,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { formatBusinessDateTime } from "@/lib/format";
+import { formatBusinessDate, formatBusinessDateTime } from "@/lib/format";
 import {
   subscriptionNotice,
   subscriptionNoticeDedupeKey,
@@ -458,6 +458,108 @@ export async function sweepSubscriptionExpiry(user: {
   } catch (error) {
     if (!isMissingNotificationTable(error)) {
       console.error("Subscription expiry sweep failed:", error);
+    }
+  }
+}
+
+/**
+ * Previous-day sales digest for managers: yesterday's sale count,
+ * confirmed revenue, top seller, and low-stock count, delivered to the
+ * manager's inbox (and devices via Web Push) the next time they sign in
+ * or open notifications. Deduped once per manager per supermarket-day.
+ */
+export async function sweepDailySalesDigest(user: {
+  id: bigint;
+  role: string;
+  supermarketId: bigint | null;
+}): Promise<void> {
+  if (normalizeRole(user.role) !== "manager" || !user.supermarketId) return;
+
+  try {
+    const supermarketId = user.supermarketId;
+    const todayStart = startOfZonedDay(new Date());
+    const yesterdayStart = startOfZonedDay(
+      new Date(todayStart.getTime() - 1000),
+    );
+    const saleScope = { user: { is: { supermarketId } } };
+
+    const [salesCount, revenueAgg, topRows, lowStockCount, supermarket] =
+      await Promise.all([
+        prisma.sale.count({
+          where: {
+            createdAt: { gte: yesterdayStart, lt: todayStart },
+            status: { not: "cancelled" },
+            ...saleScope,
+          },
+        }),
+        prisma.sale.aggregate({
+          where: {
+            createdAt: { gte: yesterdayStart, lt: todayStart },
+            status: { not: "cancelled" },
+            payment: { is: { status: "confirmed" } },
+            ...saleScope,
+          },
+          _sum: { finalAmount: true },
+        }),
+        prisma.saleItem.groupBy({
+          by: ["productId"],
+          where: {
+            sale: {
+              createdAt: { gte: yesterdayStart, lt: todayStart },
+              status: { not: "cancelled" },
+              ...saleScope,
+            },
+          },
+          _sum: { quantity: true },
+          orderBy: { _sum: { quantity: "desc" } },
+          take: 1,
+        }),
+        prisma.product.count({
+          where: {
+            supermarketId,
+            isActive: true,
+            quantity: { lte: LOW_STOCK_THRESHOLD },
+          },
+        }),
+        prisma.supermarket.findUnique({
+          where: { id: supermarketId },
+          select: { name: true },
+        }),
+      ]);
+
+    if (salesCount === 0) return;
+
+    const revenue = revenueAgg._sum.finalAmount
+      ? Number(revenueAgg._sum.finalAmount)
+      : 0;
+    let topText = "";
+    const top = topRows[0];
+    if (top) {
+      const product = await prisma.product.findUnique({
+        where: { id: top.productId },
+        select: { name: true },
+      });
+      if (product) {
+        topText = ` Top seller: ${product.name} (${top._sum.quantity ?? 0} sold).`;
+      }
+    }
+
+    await createNotification({
+      recipientId: user.id,
+      supermarketId,
+      type: "DAILY_SALES_DIGEST",
+      severity: "info",
+      title: "Yesterday's sales summary",
+      body: `${supermarket?.name ?? "Your supermarket"} — ${formatBusinessDate(yesterdayStart)}: ${salesCount} sale(s), TZS ${revenue.toLocaleString()} confirmed.${topText} ${lowStockCount} product(s) at low-stock level.`,
+      linkPath: "/manager",
+      entityType: "SUPERMARKET",
+      entityId: supermarketId.toString(),
+      dedupeKey: `DAILY_SALES_DIGEST:${supermarketId.toString()}:${yesterdayStart.getTime()}:${user.id.toString()}`,
+      dedupeOnce: true,
+    });
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Daily sales digest sweep failed:", error);
     }
   }
 }

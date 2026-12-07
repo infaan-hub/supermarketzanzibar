@@ -46,7 +46,11 @@ export default function MarketPosCartPage() {
   const handleConfirm = async () => {
     const receipt = await checkout();
     if (receipt) {
-      toast.success("Sale completed — receipt ready.");
+      if (receipt.offline) {
+        toast.toast("Saved offline — will sync when back online.", "info");
+      } else {
+        toast.success("Sale completed — receipt ready.");
+      }
       router.push("/market/pos/receipt");
     }
   };

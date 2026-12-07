@@ -32,6 +32,7 @@ import {
   clearFailedLoginAttempts,
   notifyAdmins,
   recordFailedLoginAttempt,
+  sweepDailySalesDigest,
   sweepSubscriptionExpiry,
 } from "@/lib/notifications";
 import {
@@ -369,6 +370,7 @@ export async function loginUser(
 
   // Surface any due subscription expiry notice in the inbox right away.
   await sweepSubscriptionExpiry(user).catch(() => undefined);
+  await sweepDailySalesDigest(user).catch(() => undefined);
 
   await prisma.user
     .update({

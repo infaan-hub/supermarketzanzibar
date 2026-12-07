@@ -10,6 +10,7 @@ import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { AppNavBar, useAppNavBarShown } from "./app-nav-bar";
 import { IosInstallGuard } from "./ios-install-guard";
+import { OfflineQueueSync } from "@/components/pos/offline-queue-sync";
 
 export interface ShellProps {
   title: string;
@@ -108,6 +109,7 @@ export function Shell({ title, children }: ShellProps) {
           if (!isDesktop) setSidebarOpen(false);
         }}
       />
+      <OfflineQueueSync />
       <IosInstallGuard />
     </div>
   );
