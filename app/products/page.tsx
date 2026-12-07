@@ -30,9 +30,11 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, isProductRole, portalHref } from "@/lib/auth/roles";
-import { formatMoney } from "@/lib/format";
+import { formatCount, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Product, SupermarketSummaryRow } from "@/types/api";
+
+const PAGE_SIZE = 24;
 
 export default function ProductsPage() {
   const { user } = useAuth();
@@ -47,8 +49,11 @@ export default function ProductsPage() {
         : undefined;
   const { settings } = useStoreSettings();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "out">("all");
+  const [sort, setSort] = useState<"name" | "newest" | "updated">("name");
+  const [page, setPage] = useState(1);
 
   // Register Product state
   const [showCreate, setShowCreate] = useState(false);
@@ -77,10 +82,22 @@ export default function ProductsPage() {
     error: catsError,
   } = useCategories();
   const { data, loading, error, refresh } = useProducts({
+    search: debouncedSearch.trim() || undefined,
     categoryId: categoryId || undefined,
     supermarketId: scopedSupermarketId,
-    take: 200,
+    stock: stockFilter === "all" ? undefined : stockFilter,
+    maxQuantity:
+      stockFilter === "low" ? settings.lowStockThreshold : undefined,
+    sort,
+    page,
+    take: PAGE_SIZE,
   });
+
+  // Server-side search: wait for typing to settle before fetching.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Admins must choose the owning supermarket for a new product (each
   // product belongs to exactly one supermarket). Default to the current
@@ -178,6 +195,14 @@ export default function ProductsPage() {
       setNewDescription("");
       handleSelectNewImage(null);
       setShowCreate(false);
+      // Clear filters and show newest first so the just-created product is
+      // always visible even when the store has many products.
+      setSearch("");
+      setDebouncedSearch("");
+      setCategoryId("");
+      setStockFilter("all");
+      setSort("newest");
+      setPage(1);
       setCreateNotice(
         `Product "${created.name}" registered${imageUploaded ? " with photo" : ""} (Barcode: ${created.barcode ?? "assigned"}).`,
       );
@@ -213,24 +238,35 @@ export default function ProductsPage() {
     }
   };
 
-  const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return allProducts.filter((p) => {
-      if (stockFilter === "low" && p.quantity > settings.lowStockThreshold) {
-        return false;
-      }
-      if (stockFilter === "out" && p.quantity > 0) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.barcode ?? "").toLowerCase().includes(q) ||
-        (p.category?.name ?? "").toLowerCase().includes(q) ||
-        (p.supplier?.companyName ?? "").toLowerCase().includes(q)
-      );
-    });
-  }, [allProducts, search, stockFilter, settings.lowStockThreshold]);
+  const visibleProducts = allProducts;
+  const pagination = data?.pagination;
+  const totalProducts = pagination?.total ?? 0;
+  const firstVisible =
+    pagination && visibleProducts.length > 0
+      ? (pagination.page - 1) * pagination.take + 1
+      : 0;
+  const lastVisible =
+    visibleProducts.length > 0
+      ? firstVisible + visibleProducts.length - 1
+      : 0;
+  const hasFilters = Boolean(
+    debouncedSearch.trim() || categoryId || stockFilter !== "all",
+  );
+  const storeStaffUnassigned =
+    (isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role)) &&
+    !user?.supermarket_id;
+
+  // Any change to the query resets to the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [
+    debouncedSearch,
+    categoryId,
+    stockFilter,
+    sort,
+    scopedSupermarketId,
+    settings.lowStockThreshold,
+  ]);
 
   if ((loading || catsLoading) && !data) {
     return (
@@ -274,7 +310,11 @@ export default function ProductsPage() {
 
       <PageHeader
         title="Products"
-        description={`${filteredProducts.length} of ${allProducts.length} active products.`}
+        description={
+          totalProducts === 0
+            ? "No active products."
+            : `Showing ${formatCount(firstVisible)}–${formatCount(lastVisible)} of ${formatCount(totalProducts)} active products.`
+        }
         actions={
           canManageProducts ? (
             <>
@@ -452,7 +492,7 @@ export default function ProductsPage() {
       )}
 
       {/* Keep the search and filters easy to scan on narrow screens. */}
-      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_11rem] lg:items-end">
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_11rem_11rem] lg:items-end">
         <div className="relative flex min-w-0 flex-1 items-center">
           <Input
             placeholder="Search Marketplace products, categories, or barcode…"
@@ -523,6 +563,27 @@ export default function ProductsPage() {
             <option value="out">Out of Stock (0)</option>
           </Select>
         </div>
+        <div className="min-w-0">
+          <label
+            htmlFor="product-sort"
+            className="mb-1 block text-xs font-medium text-muted lg:sr-only"
+          >
+            Sort
+          </label>
+          <Select
+            id="product-sort"
+            value={sort}
+            onChange={(e) =>
+              setSort(e.target.value as "name" | "newest" | "updated")
+            }
+            className="h-11 w-full text-sm"
+            aria-label="Sort products"
+          >
+            <option value="name">Name A–Z</option>
+            <option value="newest">Newest first</option>
+            <option value="updated">Recently updated</option>
+          </Select>
+        </div>
       </div>
 
 
@@ -534,23 +595,27 @@ export default function ProductsPage() {
           </h2>
           <p className="text-xs text-muted">
             <span className="font-semibold text-[#4CAF50]">
-              {filteredProducts.length}+ New
+              {formatCount(totalProducts)}
             </span>{" "}
             products stocked across Marketplace shelves
           </p>
         </div>
       </div>
 
-      {filteredProducts.length === 0 ? (
+      {visibleProducts.length === 0 ? (
         <EmptyState
-          title="No products match"
+          title={hasFilters ? "No products match" : "No products yet"}
           description={
-            canManageProducts
-              ? "Try adjusting your search or filter, or register a new product."
-              : "Try adjusting your search or category filter."
+            storeStaffUnassigned
+              ? "Your account is not assigned to a supermarket yet. Ask an administrator to assign one."
+              : hasFilters
+                ? "Try adjusting your search, category, or stock filter."
+                : canManageProducts
+                  ? "Register the first product for this supermarket."
+                  : "No products have been registered for this supermarket yet."
           }
           action={
-            canManageProducts ? (
+            canManageProducts && !storeStaffUnassigned ? (
               <Button size="sm" onClick={() => setShowCreate(true)}>
                 Register Product
               </Button>
@@ -559,7 +624,7 @@ export default function ProductsPage() {
         />
       ) : (
         <div className="grid grid-cols-2 gap-x-3 gap-y-12 pt-10 sm:gap-x-5 sm:gap-y-14 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredProducts.map((p) => (
+          {visibleProducts.map((p) => (
             <ProductCard
               key={p.id}
               product={p}
@@ -572,6 +637,33 @@ export default function ProductsPage() {
               onUploadImage={(file) => void handleCardImageUpload(p, file)}
             />
           ))}
+        </div>
+      )}
+
+      {pagination && pagination.pages > 1 && (
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+          <p className="text-xs text-muted">
+            Page {pagination.page} of {pagination.pages} ·{" "}
+            {formatCount(pagination.total)} products
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={page >= pagination.pages || loading}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -841,6 +841,9 @@ export interface ListOptions {
   role?: string;
   productId?: string;
   lowStock?: boolean;
+  stock?: "low" | "out" | "in";
+  maxQuantity?: number;
+  sort?: "name" | "newest" | "oldest" | "updated";
   includeInactive?: boolean;
   start?: string;
   end?: string;

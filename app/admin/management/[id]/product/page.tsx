@@ -31,8 +31,10 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
-import type { Category, Product, Supermarket } from "@/types/api";
+import type { Category, Pagination, Product, Supermarket } from "@/types/api";
 import { ManagementStoreHeader } from "../../management-header";
+
+const PAGE_SIZE = 50;
 
 export default function AdminManagementProductsPage({
   params,
@@ -44,23 +46,31 @@ export default function AdminManagementProductsPage({
   const [storeError, setStoreError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   // Local list state: a failed refetch keeps the last good products on
   // screen instead of replacing the table with an error.
   const [products, setProducts] = useState<Product[]>([]);
+  const [pagination, setPagination] = useState<Pagination | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadProducts = useCallback(
-    async (searchValue: string) => {
+    async (searchValue: string, pageValue: number) => {
       setLoading(true);
       try {
         const response = await fetchProducts({
           supermarketId: id,
           search: searchValue.trim() || undefined,
-          take: 200,
+          // Newest first: a freshly registered product is always at the top
+          // of the first page, never past an alphabetical 200-row cutoff.
+          sort: "newest",
+          page: pageValue,
+          take: PAGE_SIZE,
         });
         setProducts(response.products ?? []);
+        setPagination(response.pagination ?? null);
         setLoadError(null);
       } catch (err) {
         setLoadError(
@@ -73,9 +83,15 @@ export default function AdminManagementProductsPage({
     [id],
   );
 
+  // Debounce typing so we do not fire a request per keystroke.
   useEffect(() => {
-    void loadProducts(search);
-  }, [loadProducts, search]);
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    void loadProducts(debouncedSearch, page);
+  }, [loadProducts, debouncedSearch, page]);
 
   // Add-product form state
   const [name, setName] = useState("");
@@ -175,8 +191,10 @@ export default function AdminManagementProductsPage({
       setDescription("");
       handleSelectCreateImage(null);
       // Show the new product immediately (clearing any active search
-      // filter), then reconcile with the server list.
+      // filter), then reconcile with the server's newest-first list.
       setSearch("");
+      setDebouncedSearch("");
+      setPage(1);
       setProducts((prev) => [
         created,
         ...prev.filter((p) => p.id !== created.id),
@@ -184,7 +202,7 @@ export default function AdminManagementProductsPage({
       setNotice(
         `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
       );
-      void loadProducts("");
+      void loadProducts("", 1);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to add this product.",
@@ -210,7 +228,7 @@ export default function AdminManagementProductsPage({
       setNotice(
         `Added ${formatCount(result.quantity)} unit(s); ${formatCount(result.barcodesGenerated)} barcode label(s) generated.`,
       );
-      void loadProducts(search);
+      void loadProducts(debouncedSearch, page);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to add stock.",
@@ -237,7 +255,7 @@ export default function AdminManagementProductsPage({
         ),
       );
       setNotice("Product photo updated.");
-      void loadProducts(search);
+      void loadProducts(debouncedSearch, page);
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to upload photo.",
@@ -394,7 +412,10 @@ export default function AdminManagementProductsPage({
       <div className="space-y-3">
         <Input
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
           placeholder="Search this supermarket's products…"
           aria-label="Search products"
           className="max-w-md"
@@ -406,7 +427,7 @@ export default function AdminManagementProductsPage({
             <button
               type="button"
               className="font-medium underline"
-              onClick={() => void loadProducts(search)}
+              onClick={() => void loadProducts(debouncedSearch, page)}
             >
               Retry
             </button>
@@ -421,7 +442,7 @@ export default function AdminManagementProductsPage({
               <p className="text-sm text-danger">{loadError}</p>
               <Button
                 variant="secondary"
-                onClick={() => void loadProducts(search)}
+                onClick={() => void loadProducts(debouncedSearch, page)}
               >
                 Try again
               </Button>
@@ -429,8 +450,14 @@ export default function AdminManagementProductsPage({
           </Card>
         ) : products.length === 0 ? (
           <EmptyState
-            title="No products yet"
-            description="Add the first product above — it will belong only to this supermarket."
+            title={
+              debouncedSearch.trim() ? "No products match" : "No products yet"
+            }
+            description={
+              debouncedSearch.trim()
+                ? "Try a different product name or barcode."
+                : "Add the first product above — it will belong only to this supermarket."
+            }
           />
         ) : (
           <Card>
@@ -543,6 +570,33 @@ export default function AdminManagementProductsPage({
               </Table>
             </CardContent>
           </Card>
+        )}
+
+        {pagination && pagination.pages > 1 && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted">
+              Page {pagination.page} of {pagination.pages} ·{" "}
+              {formatCount(pagination.total)} products
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page >= pagination.pages || loading}
+                onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         )}
       </div>
     </div>

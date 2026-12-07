@@ -1,4 +1,5 @@
-// GET  /api/products - List products with search, category, supplier, and stock filters.
+// GET  /api/products - List products with search, category, supplier, stock,
+//                       sort, and pagination filters.
 // POST /api/products - Register a product from the inventory terminal.
 
 import { randomUUID } from "node:crypto";
@@ -125,6 +126,10 @@ export async function GET(request: NextRequest) {
     const supermarketId = searchParams.get("supermarketId")?.trim();
     const lowStock = searchParams.get("lowStock") === "true";
     const includeInactive = searchParams.get("includeInactive") === "true";
+    const stock = searchParams.get("stock")?.trim();
+    const maxQuantityRaw = searchParams.get("maxQuantity");
+    const maxQuantityParam = maxQuantityRaw ? Number(maxQuantityRaw) : Number.NaN;
+    const sort = searchParams.get("sort")?.trim();
     const take = searchParams.get("take");
     const page = searchParams.get("page");
 
@@ -151,16 +156,55 @@ export async function GET(request: NextRequest) {
     if (lowStock) {
       where.quantity = { lte: LOW_STOCK_THRESHOLD };
     }
+    if (stock === "out") {
+      where.quantity = { lte: 0 };
+    } else if (stock === "low") {
+      where.quantity = {
+        lte: Number.isFinite(maxQuantityParam)
+          ? Math.max(Math.trunc(maxQuantityParam), 0)
+          : LOW_STOCK_THRESHOLD,
+      };
+    } else if (stock === "in") {
+      where.quantity = { gt: LOW_STOCK_THRESHOLD };
+    }
     if (search) {
       where.OR = [
         { name: { contains: search, mode: "insensitive" } },
         { barcode: { contains: search, mode: "insensitive" } },
         { description: { contains: search, mode: "insensitive" } },
+        {
+          category: {
+            is: { name: { contains: search, mode: "insensitive" } },
+          },
+        },
+        {
+          supplier: {
+            is: { companyName: { contains: search, mode: "insensitive" } },
+          },
+        },
       ];
     }
 
-    const takeNum = take ? Math.min(Math.max(Number(take), 1), 200) : 50;
-    const pageNum = page ? Math.max(Number(page), 1) : 1;
+    const takeParam = Number(take);
+    const takeNum = Number.isFinite(takeParam)
+      ? Math.min(Math.max(Math.trunc(takeParam), 1), 200)
+      : 50;
+    const pageParam = Number(page);
+    const pageNum = Number.isFinite(pageParam)
+      ? Math.max(Math.trunc(pageParam), 1)
+      : 1;
+
+    // Deterministic ordering keeps pagination stable. "newest" is used by
+    // management screens so a freshly registered product is always on the
+    // first page instead of disappearing past a name-sorted cutoff.
+    const orderBy: Prisma.ProductOrderByWithRelationInput[] =
+      sort === "newest"
+        ? [{ createdAt: "desc" }, { id: "desc" }]
+        : sort === "oldest"
+          ? [{ createdAt: "asc" }, { id: "asc" }]
+          : sort === "updated"
+            ? [{ updatedAt: "desc" }, { id: "desc" }]
+            : [{ name: "asc" }, { id: "asc" }];
 
     const [products, total] = await Promise.all([
       prisma.product
@@ -184,7 +228,7 @@ export async function GET(request: NextRequest) {
             supplier: { select: { id: true, companyName: true } },
             supermarketId: true,
           },
-          orderBy: { name: "asc" },
+          orderBy,
           take: takeNum,
           skip: pageNum > 1 ? (pageNum - 1) * takeNum : undefined,
         }),

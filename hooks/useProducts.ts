@@ -10,6 +10,9 @@ export function useProducts({
   supplierId,
   supermarketId,
   lowStock,
+  stock,
+  maxQuantity,
+  sort,
   includeInactive,
   page = 1,
   take = 100,
@@ -19,6 +22,9 @@ export function useProducts({
   supplierId?: string;
   supermarketId?: string;
   lowStock?: boolean;
+  stock?: "low" | "out" | "in";
+  maxQuantity?: number;
+  sort?: "name" | "newest" | "oldest" | "updated";
   includeInactive?: boolean;
   page?: number;
   take?: number;
@@ -40,6 +46,9 @@ export function useProducts({
           supplierId,
           supermarketId,
           lowStock,
+          stock,
+          maxQuantity,
+          sort,
           includeInactive,
           page,
           take,
@@ -61,6 +70,9 @@ export function useProducts({
     supplierId,
     supermarketId,
     lowStock,
+    stock,
+    maxQuantity,
+    sort,
     includeInactive,
     page,
     take,

@@ -134,9 +134,14 @@ interface RequestConfig extends RequestInit {
 const GET_CACHE_TTL_MS = 8_000;
 const getResponseCache = new Map<string, { expiresAt: number; data: unknown }>();
 const getInFlight = new Map<string, Promise<unknown>>();
+// Bumped on every write so a GET that started before the write can never
+// repopulate the cache with pre-write data when it resolves later.
+let cacheEpoch = 0;
 
 export function invalidateApiCache() {
+  cacheEpoch += 1;
   getResponseCache.clear();
+  getInFlight.clear();
 }
 
 async function performRequest<T>(path: string, init?: RequestConfig): Promise<T> {
@@ -194,7 +199,9 @@ async function request<T>(path: string, init?: RequestConfig): Promise<T> {
   const isGet = method === "GET";
 
   if (!isGet) {
+    cacheEpoch += 1;
     getResponseCache.clear();
+    getInFlight.clear();
     return performRequest<T>(path, init);
   }
 
@@ -209,9 +216,10 @@ async function request<T>(path: string, init?: RequestConfig): Promise<T> {
     }
   }
 
+  const epoch = cacheEpoch;
   const promise = performRequest<T>(path, init)
     .then((data) => {
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" && epoch === cacheEpoch) {
         getResponseCache.set(path, {
           expiresAt: Date.now() + GET_CACHE_TTL_MS,
           data,
@@ -220,7 +228,9 @@ async function request<T>(path: string, init?: RequestConfig): Promise<T> {
       return data;
     })
     .finally(() => {
-      getInFlight.delete(path);
+      if (getInFlight.get(path) === promise) {
+        getInFlight.delete(path);
+      }
     });
 
   if (typeof window !== "undefined") {
@@ -242,6 +252,10 @@ function queryString(options?: ListOptions): string {
   if (options?.role) params.set("role", options.role);
   if (options?.productId) params.set("productId", options.productId);
   if (options?.lowStock) params.set("lowStock", "true");
+  if (options?.stock) params.set("stock", options.stock);
+  if (options?.maxQuantity !== undefined)
+    params.set("maxQuantity", String(options.maxQuantity));
+  if (options?.sort) params.set("sort", options.sort);
   if (options?.includeInactive) params.set("includeInactive", "true");
   if (options?.start) params.set("start", options.start);
   if (options?.end) params.set("end", options.end);

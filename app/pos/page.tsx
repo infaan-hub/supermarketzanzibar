@@ -46,11 +46,22 @@ export default function PosPage() {
   // the dedicated shopping-cart page for these roles.
   const hideOrderTicket =
     isViewOnly || normalizeRole(user?.role) === "manager";
-  const { data, loading, error, refresh } = useProducts({ take: 200 });
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const { data, loading, error, refresh } = useProducts({
+    search: debouncedSearch.trim() || undefined,
+    take: 200,
+  });
   const { data: categoriesData } = useCategories();
   const cart = usePosCart();
 
-  const [search, setSearch] = useState("");
+  // Server-side search so a product outside the first loaded page is still
+  // findable by name, barcode, category, or supplier.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const [selectedCategory, setSelectedCategory] = useState("");
   const [fulfillmentMode, setFulfillmentMode] =
     useState<OrderFulfillmentMode>("delivery");
@@ -137,17 +148,11 @@ export default function PosPage() {
     [categoriesData],
   );
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (selectedCategory && p.category?.id !== selectedCategory) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.barcode ?? "").toLowerCase().includes(q) ||
-        (p.category?.name ?? "").toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [products, search, selectedCategory]);
+  }, [products, selectedCategory]);
 
   const handleScanSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {

@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
         address: true,
         role: true,
         isActive: true,
+        supermarketId: true,
         lastLogin: true,
         createdAt: true,
         updatedAt: true,
