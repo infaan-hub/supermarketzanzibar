@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { isAdminRole, isInventoryRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import {
   addProductStock,
@@ -45,6 +46,7 @@ export default function ProductDetailPage({
   const { id } = use(params);
   const router = useRouter();
   const { user } = useAuth();
+  const toast = useToast();
   const isAdmin = isAdminRole(user?.role);
   const canEdit = isProductRole(user?.role);
   const canDelete = isProductRole(user?.role);
@@ -166,7 +168,7 @@ export default function ProductDetailPage({
       setImgFailed(false);
       clearStagedImage();
       await load();
-      setSaveMessage("Product image uploaded.");
+      toast.success("Product image uploaded.");
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : "Unable to upload product image.",
@@ -184,7 +186,7 @@ export default function ProductDetailPage({
     try {
       await deleteProductImage(product.id);
       await load();
-      setSaveMessage("Product image removed.");
+      toast.success("Product image removed.");
     } catch (err) {
       setSaveError(
         err instanceof Error ? err.message : "Unable to remove product image.",
@@ -225,7 +227,7 @@ export default function ProductDetailPage({
       }
 
       await load();
-      setSaveMessage(
+      toast.success(
         photoUploaded
           ? "Product information & photo updated."
           : "Product information updated.",
@@ -258,6 +260,7 @@ export default function ProductDetailPage({
           },
         }),
       );
+      toast.success(`Product "${product.name}" deleted.`);
       router.push(productsHref);
     } catch (err) {
       setSaveError(
@@ -278,7 +281,7 @@ export default function ProductDetailPage({
     setSaveMessage(null);
     try {
       const result = await addProductStock(product.id, { quantity: parsedQuantity });
-      setSaveMessage(
+      toast.success(
         `Added ${result.quantity} unit(s) of "${product.name}" to stock with unique barcodes.`,
       );
       await load();

@@ -8,6 +8,7 @@ import { AppLoading } from "@/components/ui/app-loading";
 import { MarketplaceMark } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { fetchPublicSupermarkets } from "@/lib/api";
+import { consumeSessionEndedMessage } from "@/lib/auth/client";
 import { ADMIN_LOGIN_PATH, defaultHomeForRole } from "@/lib/auth/roles";
 import type { PublicSupermarket } from "@/types/api";
 
@@ -27,6 +28,11 @@ function HomeInner() {
   );
   const [loadError, setLoadError] = useState(false);
   const [tick, setTick] = useState(0);
+  const [sessionEnded, setSessionEnded] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSessionEnded(consumeSessionEndedMessage());
+  }, []);
 
   const rawNext = searchParams.get("next") || "";
   const safeNext =
@@ -82,6 +88,15 @@ function HomeInner() {
             </p>
           </div>
         </div>
+
+        {sessionEnded && (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-center text-sm text-danger"
+          >
+            {sessionEnded}
+          </div>
+        )}
 
         {loadError ? (
           <div className="rounded-lg border border-border bg-white p-6 text-center shadow-card">

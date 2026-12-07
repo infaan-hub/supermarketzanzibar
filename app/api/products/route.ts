@@ -21,6 +21,8 @@ import {
   productScopeWhere,
 } from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
+import { normalizeRole } from "@/lib/auth/roles";
+import { notifySupermarketUsers } from "@/lib/notifications";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import {
   BarcodeError,
@@ -523,6 +525,26 @@ export async function POST(request: NextRequest) {
     });
     if (!fullProduct) {
       return serverError("The product was created but could not be loaded.");
+    }
+
+    // Managers of the product's supermarket are notified when an admin or a
+    // marketmaster adds a new product to their store.
+    const actorRole = normalizeRole(guard.user.role);
+    if (
+      fullProduct.supermarketId &&
+      (actorRole === "admin" || actorRole === "marketmaster")
+    ) {
+      await notifySupermarketUsers(fullProduct.supermarketId, ["manager"], {
+        type: "PRODUCT_ADDED",
+        severity: "info",
+        title: "New product added",
+        body: `${guard.user.fullName || guard.user.username} added "${fullProduct.name}" (${fullProduct.quantity} unit(s)) to your supermarket.`,
+        linkPath: `/products/${fullProduct.id.toString()}`,
+        entityType: "PRODUCT",
+        entityId: fullProduct.id.toString(),
+        dedupeKeyBase: `PRODUCT_ADDED:${fullProduct.id.toString()}`,
+        excludeUserId: guard.user.id,
+      });
     }
 
     return created({

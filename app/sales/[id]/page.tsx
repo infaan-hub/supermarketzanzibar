@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { isPosRole } from "@/lib/auth/roles";
 import {
   fetchSaleDetail,
@@ -46,13 +47,13 @@ export default function SaleDetailPage({
 }) {
   const { id } = use(params);
   const { user } = useAuth();
+  const toast = useToast();
   const canManage = isPosRole(user?.role);
 
   const [sale, setSale] = useState<SaleDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -81,11 +82,10 @@ export default function SaleDetailPage({
       return;
     }
     setActionBusy(true);
-    setNotice(null);
     try {
       const updated = await updateSaleStatus(sale.id, "cancelled");
       setSale(updated);
-      setNotice("Sale cancelled and items have been returned to stock.");
+      toast.success("Sale cancelled and items have been returned to stock.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to cancel sale.");
     } finally {
@@ -96,11 +96,10 @@ export default function SaleDetailPage({
   const handleConfirmPayment = async () => {
     if (!sale?.payment || actionBusy) return;
     setActionBusy(true);
-    setNotice(null);
     try {
       await updatePaymentStatus(sale.payment.id, "confirmed");
       await load();
-      setNotice("Payment confirmed.");
+      toast.success("Payment confirmed.");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to confirm payment.",
@@ -196,15 +195,6 @@ export default function SaleDetailPage({
           )}
         </div>
       </div>
-
-      {notice && (
-        <div
-          role="status"
-          className="rounded-lg border border-success/25 bg-success/10 px-4 py-3 text-sm text-success"
-        >
-          {notice}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

@@ -31,6 +31,28 @@ export interface LoginResponse {
   user: AuthUser;
 }
 
+// ---- Notifications -----------------------------------------------------------
+
+export interface AppNotification {
+  id: string;
+  supermarketId: string | null;
+  type: string;
+  severity: string;
+  title: string;
+  body: string;
+  linkPath: string | null;
+  entityType: string | null;
+  entityId: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unreadCount: number;
+}
+
 // ---- Products --------------------------------------------------------------
 
 export interface ProductCategory {

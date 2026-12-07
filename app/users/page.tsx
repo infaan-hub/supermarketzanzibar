@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { useUsers } from "@/hooks/useUsers";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import {
   createUser,
   deleteUser,
@@ -61,6 +62,7 @@ function generateStrongPassword(): string {
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
+  const toast = useToast();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const { data, loading, error, refresh } = useUsers({
@@ -112,23 +114,22 @@ export default function UsersPage() {
     };
   }, []);
 
-  // Row-level busy & page notifications
+  // Row-level busy state (confirmations go through the toast system)
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const openCreateWithRole = (targetRole: string) => {
     setEditingUser(null);
     setRole(targetRole);
     setFormError(null);
-    setNotice(null);
+    
     setShowCreate(true);
   };
 
   const openEditForUser = (target: User) => {
     setShowCreate(false);
     setFormError(null);
-    setNotice(null);
+    
     const normalized = normalizeRole(target.role);
     const isKnown = (ALL_ROLES as readonly string[]).includes(normalized);
     setEditingUser(target);
@@ -152,7 +153,7 @@ export default function UsersPage() {
     e.preventDefault();
     if (creating) return;
     setFormError(null);
-    setNotice(null);
+    
 
     if (password.length < 8) {
       setFormError("Login password must be at least 8 characters.");
@@ -200,7 +201,7 @@ export default function UsersPage() {
           : created.supermarketId
             ? `/login/${created.supermarketId}`
             : null;
-      setNotice(
+      toast.success(
         loginHint
           ? `${roleLabel(created.role)} account @${created.username} created. The user can now sign in at ${loginHint} using their username or email and the password you set.`
           : `${roleLabel(created.role)} account @${created.username} created. Viewer accounts cannot sign in.`,
@@ -219,7 +220,7 @@ export default function UsersPage() {
     e.preventDefault();
     if (!editingUser || savingEdit) return;
     setFormError(null);
-    setNotice(null);
+    
 
     if (editPassword.length > 0) {
       if (editPassword.length < 8) {
@@ -258,7 +259,7 @@ export default function UsersPage() {
       setEditingUser(null);
       setEditPassword("");
       setEditConfirmPassword("");
-      setNotice(
+      toast.success(
         editPassword.length > 0
           ? `Updated @${updated.username} and set a new login password.`
           : `Updated user @${updated.username}.`,
@@ -275,11 +276,11 @@ export default function UsersPage() {
 
   const handleRoleUpdate = async (userId: string, nextRole: string) => {
     setBusyId(userId);
-    setNotice(null);
+    
     setFormError(null);
     try {
       await updateUser(userId, { role: nextRole });
-      setNotice("User role updated.");
+      toast.success("User role updated.");
       refresh();
     } catch (err) {
       setFormError(
@@ -292,11 +293,11 @@ export default function UsersPage() {
 
   const handleToggleActive = async (userId: string, currentActive: boolean) => {
     setBusyId(userId);
-    setNotice(null);
+    
     setFormError(null);
     try {
       await updateUser(userId, { is_active: !currentActive });
-      setNotice(currentActive ? "Account disabled." : "Account activated.");
+      toast.success(currentActive ? "Account disabled." : "Account activated.");
       refresh();
     } catch (err) {
       setFormError(
@@ -318,14 +319,14 @@ export default function UsersPage() {
     }
 
     setBusyId(target.id);
-    setNotice(null);
+    
     setFormError(null);
     try {
       const res = await deleteUser(target.id);
       if (editingUser?.id === target.id) {
         setEditingUser(null);
       }
-      setNotice(res.detail || `Deleted user @${target.username}.`);
+      toast.success(res.detail || `Deleted user @${target.username}.`);
       refresh();
     } catch (err) {
       setFormError(
@@ -408,11 +409,6 @@ export default function UsersPage() {
         }
       />
 
-      {notice && (
-        <div className="rounded-lg border border-success/25 bg-success/10 px-4 py-2.5 text-sm text-success">
-          {notice}
-        </div>
-      )}
       {formError && (
         <div className="rounded-lg border border-danger/25 bg-danger/10 px-4 py-2.5 text-sm text-danger">
           {formError}

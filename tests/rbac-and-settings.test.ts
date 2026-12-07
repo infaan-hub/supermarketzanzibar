@@ -39,6 +39,12 @@ import {
   verifyPassword,
 } from "../lib/auth/password";
 import { generateReceipt } from "../lib/receipt";
+import {
+  clearFailedLoginAttempts,
+  FAILED_LOGIN_WINDOW_MS,
+  recordFailedLoginAttempt,
+  stockCrossing,
+} from "../lib/notifications";
 
 describe("RBAC path and role guards", () => {
   it("registers manager and marketmaster while removing cashier, inventory_staff, and driver", () => {
@@ -381,6 +387,46 @@ describe("text receipt formatting", () => {
     expect(output).toContain("Discount");
     expect(output).not.toContain("Tax");
     expect(output).not.toContain("$");
+  });
+});
+
+describe("notification trigger helpers", () => {
+  it("fires stock alerts only on crossing into low or out of stock", () => {
+    expect(stockCrossing(15, 10)?.type).toBe("LOW_STOCK");
+    expect(stockCrossing(15, 11)).toBeNull();
+    expect(stockCrossing(10, 5)).toBeNull();
+    expect(stockCrossing(15, 0)?.type).toBe("OUT_OF_STOCK");
+    expect(stockCrossing(5, 0)?.type).toBe("OUT_OF_STOCK");
+    expect(stockCrossing(0, 0)).toBeNull();
+    expect(stockCrossing(20, 15)).toBeNull();
+    expect(stockCrossing(15, 0)?.severity).toBe("critical");
+    expect(stockCrossing(15, 10)?.severity).toBe("warning");
+  });
+
+  it("alerts admins at the fifth failed login within the window, then resets", () => {
+    const id = "burst-alerts@test.local";
+    const t0 = 1_700_000_000_000;
+    clearFailedLoginAttempts(id);
+    expect(recordFailedLoginAttempt(id, t0)).toBe(false);
+    expect(recordFailedLoginAttempt(id, t0 + 1_000)).toBe(false);
+    expect(recordFailedLoginAttempt(id, t0 + 2_000)).toBe(false);
+    expect(recordFailedLoginAttempt(id, t0 + 3_000)).toBe(false);
+    expect(recordFailedLoginAttempt(id, t0 + 4_000)).toBe(true);
+    // Counter reset after alerting.
+    expect(recordFailedLoginAttempt(id, t0 + 5_000)).toBe(false);
+    clearFailedLoginAttempts(id);
+
+    // Attempts older than the window no longer count.
+    const id2 = "burst-window@test.local";
+    clearFailedLoginAttempts(id2);
+    expect(recordFailedLoginAttempt(id2, t0)).toBe(false);
+    const later = t0 + FAILED_LOGIN_WINDOW_MS + 1;
+    expect(recordFailedLoginAttempt(id2, later)).toBe(false);
+    expect(recordFailedLoginAttempt(id2, later + 1)).toBe(false);
+    expect(recordFailedLoginAttempt(id2, later + 2)).toBe(false);
+    expect(recordFailedLoginAttempt(id2, later + 3)).toBe(false);
+    expect(recordFailedLoginAttempt(id2, later + 4)).toBe(true);
+    clearFailedLoginAttempts(id2);
   });
 });
 

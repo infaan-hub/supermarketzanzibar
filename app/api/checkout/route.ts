@@ -17,6 +17,11 @@ import { generateReceipt } from "@/lib/receipt";
 import { sendOrderEmail } from "@/lib/mail";
 import { isEmailValid, text as cleanText } from "@/lib/validation";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  createNotification,
+  notifyStockLevelCrossing,
+  notifySupermarketUsers,
+} from "@/lib/notifications";
 
 import {
   BarcodeSaleError,
@@ -377,6 +382,14 @@ export async function POST(request: NextRequest) {
         payment,
         lines,
         scannedCount: scannedLines.length,
+        stockChanges: products.map((product) => ({
+          productId: product.id,
+          productName: product.name,
+          supermarketId: product.supermarketId,
+          previousQuantity: product.quantity,
+          newQuantity:
+            product.quantity - (requestedQuantities.get(product.id.toString()) ?? 0),
+        })),
       };
     });
 
@@ -389,6 +402,46 @@ export async function POST(request: NextRequest) {
       entityId: sale.id.toString(),
       summary: `POS sale #${sale.id.toString()} completed (${totalSoldUnits} unit(s), ${sale.paymentMethod}).`,
     });
+
+    // Notifications (best-effort): low/out-of-stock crossings for the
+    // selling supermarket's staff, and pending-payment alerts if this sale
+    // is awaiting confirmation.
+    for (const change of sale.stockChanges) {
+      await notifyStockLevelCrossing({
+        productId: change.productId,
+        productName: change.productName,
+        supermarketId: change.supermarketId,
+        previousQuantity: change.previousQuantity,
+        newQuantity: change.newQuantity,
+        excludeUserId: guard.user.id,
+      });
+    }
+    if (sale.payment.status === "pending") {
+      const saleSupermarketId =
+        guard.user.supermarketId ?? sale.stockChanges[0]?.supermarketId ?? null;
+      await notifySupermarketUsers(saleSupermarketId, ["manager"], {
+        type: "PAYMENT_PENDING",
+        severity: "warning",
+        title: "Payment pending confirmation",
+        body: `Sale #${sale.id.toString()} (${sale.payment.controlNumber}) is awaiting payment confirmation.`,
+        linkPath: "/payments",
+        entityType: "SALE",
+        entityId: sale.id.toString(),
+        dedupeKeyBase: `PAYMENT_PENDING:${sale.id.toString()}`,
+      });
+      await createNotification({
+        recipientId: guard.user.id,
+        supermarketId: saleSupermarketId,
+        type: "PAYMENT_PENDING",
+        severity: "warning",
+        title: "Payment pending confirmation",
+        body: `Sale #${sale.id.toString()} (${sale.payment.controlNumber}) is awaiting payment confirmation.`,
+        linkPath: "/payments",
+        entityType: "SALE",
+        entityId: sale.id.toString(),
+        dedupeKey: `PAYMENT_PENDING:${sale.id.toString()}:${guard.user.id.toString()}`,
+      });
+    }
 
     const subtotal = Number(sale.totalAmount);
     const discount = Number(sale.discount);

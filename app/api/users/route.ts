@@ -14,6 +14,7 @@ import {
 import { requireAdmin } from "@/lib/auth/request";
 import { isEmailValid } from "@/lib/validation";
 import { AuthError, adminCreateUser } from "@/services/auth.service";
+import { notifyAdmins } from "@/lib/notifications";
 import { parseSupermarketId } from "@/services/supermarket.service";
 
 export async function GET(request: NextRequest) {
@@ -143,6 +144,18 @@ export async function POST(request: NextRequest) {
       { username, email, fullName, phone, address, password, supermarketId },
       role,
     );
+
+    await notifyAdmins({
+      type: "USER_CREATED",
+      severity: "info",
+      title: "New staff account created",
+      body: `${user.full_name || user.username} (@${user.username}, ${user.role}) was created by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/users",
+      entityType: "USER",
+      entityId: user.id,
+      supermarketId: supermarketId ?? null,
+      excludeUserId: guard.user.id,
+    });
     return created({
       id: user.id,
       username: user.username,

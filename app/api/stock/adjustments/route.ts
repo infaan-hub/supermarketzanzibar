@@ -19,6 +19,11 @@ import {
   isStoreStaffRole,
 } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
+import { normalizeRole } from "@/lib/auth/roles";
+import {
+  notifyStockLevelCrossing,
+  notifySupermarketUsers,
+} from "@/lib/notifications";
 
 const adjustmentSchema = z.object({
   productId: z.string().trim().regex(/^\d+$/, "Select a valid product."),
@@ -143,6 +148,47 @@ export async function POST(request: NextRequest) {
       entityId: productId.toString(),
       summary: `${reason} adjustment on ${result.finalProduct.name}: delta ${result.delta >= 0 ? "+" : ""}${result.delta}, new stock ${result.finalProduct.quantity}.`,
     });
+
+    // Notifications (best-effort): write-offs inform the store's manager(s);
+    // stock added by an admin informs managers; decreases may cross a
+    // low/out-of-stock threshold for store staff.
+    if (reason === "DAMAGED" || reason === "LOST" || reason === "EXPIRED") {
+      await notifySupermarketUsers(existing.supermarketId, ["manager"], {
+        type: "STOCK_WRITEOFF",
+        severity: "warning",
+        title: "Stock write-off",
+        body: `${reason} adjustment by ${guard.user.fullName || guard.user.username}: "${result.finalProduct.name}" reduced by ${Math.abs(result.delta)} unit(s) (now ${result.finalProduct.quantity}).`,
+        linkPath: `/products/${productId.toString()}`,
+        entityType: "PRODUCT",
+        entityId: productId.toString(),
+        excludeUserId: guard.user.id,
+      });
+    }
+    if (
+      result.delta > 0 &&
+      normalizeRole(guard.user.role) === "admin"
+    ) {
+      await notifySupermarketUsers(existing.supermarketId, ["manager"], {
+        type: "STOCK_ADDED",
+        severity: "info",
+        title: "Stock added",
+        body: `${guard.user.fullName || guard.user.username} added ${result.delta} unit(s) of "${result.finalProduct.name}" (now ${result.finalProduct.quantity}).`,
+        linkPath: `/products/${productId.toString()}`,
+        entityType: "PRODUCT",
+        entityId: productId.toString(),
+        excludeUserId: guard.user.id,
+      });
+    }
+    if (result.delta < 0) {
+      await notifyStockLevelCrossing({
+        productId,
+        productName: result.finalProduct.name,
+        supermarketId: existing.supermarketId,
+        previousQuantity: result.finalProduct.quantity - result.delta,
+        newQuantity: result.finalProduct.quantity,
+        excludeUserId: guard.user.id,
+      });
+    }
 
     return json({
       product: {

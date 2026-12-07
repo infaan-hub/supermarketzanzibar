@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { submitStockAdjustment } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 import type { StockItem } from "@/types/api";
 
 type AdjustmentReason =
@@ -23,6 +24,7 @@ export function StockAdjustments({
   stockItems: StockItem[];
   onInventoryChanged: () => void;
 }) {
+  const toast = useToast();
   const [adjProductId, setAdjProductId] = React.useState("");
   const [adjReason, setAdjReason] =
     React.useState<AdjustmentReason>("DAMAGED");
@@ -30,14 +32,12 @@ export function StockAdjustments({
   const [adjNotes, setAdjNotes] = React.useState("");
   const [submittingAdj, setSubmittingAdj] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [message, setMessage] = React.useState<string | null>(null);
 
   const handleAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjProductId) return;
     setSubmittingAdj(true);
     setError(null);
-    setMessage(null);
     try {
       const res = await submitStockAdjustment({
         productId: adjProductId,
@@ -45,7 +45,7 @@ export function StockAdjustments({
         quantity: Number(adjQty),
         notes: adjNotes.trim() || undefined,
       });
-      setMessage(
+      toast.success(
         `${res.reason} recorded for ${res.product.name} (new stock: ${res.product.quantity}).`,
       );
       setAdjNotes("");
@@ -67,14 +67,6 @@ export function StockAdjustments({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {message && (
-          <p
-            role="status"
-            className="rounded-md border border-success/20 bg-success/10 p-2.5 text-sm text-success"
-          >
-            {message}
-          </p>
-        )}
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}

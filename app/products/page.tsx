@@ -17,6 +17,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArrowRightIcon, StarIcon } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { useProducts } from "@/hooks/useProducts";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
@@ -38,6 +39,7 @@ const PAGE_SIZE = 24;
 
 export default function ProductsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const canManageProducts = isProductRole(user?.role);
   const isAdmin = isAdminRole(user?.role);
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
@@ -70,7 +72,6 @@ export default function ProductsPage() {
 
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [createNotice, setCreateNotice] = useState<string | null>(null);
   const [uploadingCardId, setUploadingCardId] = useState<string | null>(null);
   const [imageBustByProductId, setImageBustByProductId] = useState<
     Record<string, string>
@@ -156,7 +157,6 @@ export default function ProductsPage() {
     }
     setCreating(true);
     setCreateError(null);
-    setCreateNotice(null);
     try {
       const created = await createProduct({
         name: newName.trim(),
@@ -203,7 +203,7 @@ export default function ProductsPage() {
       setStockFilter("all");
       setSort("newest");
       setPage(1);
-      setCreateNotice(
+      toast.success(
         `Product "${created.name}" registered${imageUploaded ? " with photo" : ""} (Barcode: ${created.barcode ?? "assigned"}).`,
       );
       refresh();
@@ -220,14 +220,13 @@ export default function ProductsPage() {
     if (!canManageProducts) return;
     setUploadingCardId(product.id);
     setCreateError(null);
-    setCreateNotice(null);
     try {
       const res = await uploadProductImage(product.id, file);
       setImageBustByProductId((prev) => ({
         ...prev,
         [product.id]: res.updatedAt || String(Date.now()),
       }));
-      setCreateNotice(`Photo updated for "${product.name}".`);
+      toast.success(`Photo updated for "${product.name}".`);
       refresh();
     } catch (err) {
       setCreateError(
@@ -338,11 +337,6 @@ export default function ProductsPage() {
         }
       />
 
-      {createNotice && (
-        <div className="rounded-lg border border-success/25 bg-success/10 px-4 py-2.5 text-sm text-success">
-          {createNotice}
-        </div>
-      )}
       {createError && (
         <div className="rounded-lg border border-danger/25 bg-danger/10 px-4 py-2.5 text-sm text-danger">
           {createError}

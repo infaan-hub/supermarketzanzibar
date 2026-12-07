@@ -1,0 +1,40 @@
+// POST /api/settings/changed - Report a store/POS settings change to other
+// administrators. Settings themselves are stored client-side (localStorage);
+// this endpoint only fans out the admin notification.
+
+import type { NextRequest } from "next/server";
+import { badRequest, json } from "@/lib/http";
+import { requireAdmin } from "@/lib/auth/request";
+import { notifyAdmins } from "@/lib/notifications";
+import { parseSupermarketId } from "@/services/supermarket.service";
+
+export async function POST(request: NextRequest) {
+  const guard = await requireAdmin(request);
+  if (!guard.ok) return guard.response;
+
+  const body = (await request.json().catch(() => null)) as {
+    summary?: unknown;
+    supermarketId?: unknown;
+  } | null;
+
+  const summary =
+    typeof body?.summary === "string" ? body.summary.trim().slice(0, 400) : "";
+  if (!summary) return badRequest("A change summary is required.");
+
+  const supermarketId = parseSupermarketId(body?.supermarketId);
+  if (supermarketId === undefined) {
+    return badRequest("Invalid supermarket ID.");
+  }
+
+  await notifyAdmins({
+    type: "SETTINGS_CHANGED",
+    severity: "info",
+    title: "Store settings changed",
+    body: summary,
+    linkPath: "/settings",
+    supermarketId,
+    excludeUserId: guard.user.id,
+  });
+
+  return json({ ok: true });
+}

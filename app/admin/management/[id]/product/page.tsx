@@ -31,6 +31,7 @@ import {
   uploadProductImage,
 } from "@/lib/api";
 import { formatCount, formatMoney } from "@/lib/format";
+import { useToast } from "@/components/ui/toast";
 import type { Category, Pagination, Product, Supermarket } from "@/types/api";
 import { ManagementStoreHeader } from "../../management-header";
 
@@ -42,6 +43,7 @@ export default function AdminManagementProductsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const toast = useToast();
   const [supermarket, setSupermarket] = useState<Supermarket | null>(null);
   const [storeError, setStoreError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -104,7 +106,6 @@ export default function AdminManagementProductsPage({
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Per-row add-stock state
   const [stockQtyByProduct, setStockQtyByProduct] = useState<
@@ -159,7 +160,7 @@ export default function AdminManagementProductsPage({
     if (creating) return;
     setCreating(true);
     setFormError(null);
-    setNotice(null);
+    
     try {
       const created = await createProduct({
         name: name.trim(),
@@ -199,7 +200,7 @@ export default function AdminManagementProductsPage({
         created,
         ...prev.filter((p) => p.id !== created.id),
       ]);
-      setNotice(
+      toast.success(
         `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
       );
       void loadProducts("", 1);
@@ -221,11 +222,11 @@ export default function AdminManagementProductsPage({
     }
     setStockBusyId(productId);
     setFormError(null);
-    setNotice(null);
+    
     try {
       const result = await addProductStock(productId, { quantity: qty });
       setStockQtyByProduct((current) => ({ ...current, [productId]: "" }));
-      setNotice(
+      toast.success(
         `Added ${formatCount(result.quantity)} unit(s); ${formatCount(result.barcodesGenerated)} barcode label(s) generated.`,
       );
       void loadProducts(debouncedSearch, page);
@@ -244,7 +245,7 @@ export default function AdminManagementProductsPage({
     if (!file || !productId || photoBusyId) return;
     setPhotoBusyId(productId);
     setFormError(null);
-    setNotice(null);
+    
     try {
       await uploadProductImage(productId, file);
       setProducts((prev) =>
@@ -254,7 +255,7 @@ export default function AdminManagementProductsPage({
             : p,
         ),
       );
-      setNotice("Product photo updated.");
+      toast.success("Product photo updated.");
       void loadProducts(debouncedSearch, page);
     } catch (err) {
       setFormError(
@@ -289,14 +290,6 @@ export default function AdminManagementProductsPage({
         <SkeletonText lines={3} />
       )}
 
-      {notice && (
-        <p
-          role="status"
-          className="rounded-md border border-success/20 bg-success/10 p-2.5 text-sm text-success"
-        >
-          {notice}
-        </p>
-      )}
       {formError && (
         <p role="alert" className="text-sm text-danger">
           {formError}

@@ -7,6 +7,7 @@ import {
   AUTH_CHANGE_EVENT,
   clearAccessToken,
   getAccessToken,
+  markSessionEnded,
   setAccessToken,
 } from "@/lib/auth/client";
 import {
@@ -63,6 +64,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { user: me } = await fetchMe();
       setUser(me);
     } catch {
+      // A previously signed-in session that no longer validates (account
+      // disabled or role changed) gets an explanation on the sign-in page.
+      if (getAccessToken()) markSessionEnded();
       clearAccessToken();
       setUser(null);
     } finally {

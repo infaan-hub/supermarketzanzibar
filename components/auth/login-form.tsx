@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MarketplaceMark } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
+import { consumeSessionEndedMessage } from "@/lib/auth/client";
 import {
   canAccessPath,
   defaultHomeForRole,
@@ -38,6 +39,11 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSessionEnded(consumeSessionEndedMessage());
+  }, []);
 
   const rawNext = searchParams.get("next") || "";
   const safeNext =
@@ -106,6 +112,14 @@ export function LoginForm({
 
         <div className="rounded-lg border border-border bg-white p-6 shadow-card">
           {extra}
+          {sessionEnded && (
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger"
+            >
+              {sessionEnded}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {error && (
               <div

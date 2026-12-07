@@ -13,6 +13,7 @@ All protected API routes require a valid JWT access token (`Authorization: Beare
 
 All existing routes remain intact and operational:
 - Auth: `/api/auth/login` (supermarket-scoped), `/api/auth/admin-login` (admin only), `/api/auth/logout`, `/api/auth/refresh`, `/api/auth/me`, `/api/auth/change-password`
+- Notifications: `/api/notifications` (list mine + unread count; managers/admins also get the overdue-pending-payment escalation sweep), `/api/notifications/read` (mark one/all read), `/api/settings/changed` (admin: report a settings change to other admins)
 - Public supermarkets (sign-in picker & per-supermarket login pages): `/api/supermarkets`, `/api/supermarkets/[id]`
 - Catalog & Barcodes: `/api/products`, `/api/products/[id]`, `/api/products/[id]/image`, `/api/products/[id]/barcodes`, `/api/barcodes/all`, `/api/barcodes/label`, `/api/barcodes/[code]`, `/api/categories`, `/api/categories/[id]`
 - Stock & Operations: `/api/stock`, `/api/stock/movements`, `/api/stock/adjustments`, `/api/users`, `/api/users/[id]`

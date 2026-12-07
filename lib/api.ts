@@ -16,6 +16,7 @@ import type {
   DashboardRange,
   ListOptions,
   LoginResponse,
+  NotificationsResponse,
   Payment,
   PaymentsResponse,
   Product,
@@ -346,6 +347,48 @@ export async function deleteProfileImage(): Promise<{
 
 export async function fetchPublicSupermarkets(): Promise<PublicSupermarketsResponse> {
   return request<PublicSupermarketsResponse>("/api/supermarkets", { skipAuth: true });
+}
+
+/* ------------------------------------------------------------------ */
+/* Notifications                                                      */
+/* ------------------------------------------------------------------ */
+
+export async function fetchNotifications(
+  limit = 30,
+): Promise<NotificationsResponse> {
+  return request<NotificationsResponse>(
+    `/api/notifications?limit=${limit}`,
+    { bypassCache: true },
+  );
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  await request("/api/notifications/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await request("/api/notifications/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ all: true }),
+  });
+}
+
+/** Tell other administrators that store/POS settings changed (settings are
+ * stored client-side; this reports the change for the admin bell). */
+export async function reportSettingsChanged(input: {
+  summary: string;
+  supermarketId?: string | null;
+}): Promise<void> {
+  await request("/api/settings/changed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
 }
 
 export async function fetchPublicSupermarket(

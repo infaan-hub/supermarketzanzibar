@@ -48,3 +48,4 @@
 1. **Database Single Source of Truth:** `Product.quantity` is the stock figure; every sale, receipt, and adjustment writes through Prisma transactions.
 2. **Supermarket Isolation:** every product belongs to exactly one supermarket, and store staff are scoped to their assigned supermarket server-side.
 3. **Transactional Writes:** stock mutations commit atomically with their audit/movement records.
+4. **Notifications:** business events persist per-recipient bell notifications (`lib/notifications.ts`) scoped to the owning supermarket; the actor's own confirmations are transient toasts only.

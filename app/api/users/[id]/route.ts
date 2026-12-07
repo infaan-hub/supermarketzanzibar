@@ -21,6 +21,7 @@ import {
 } from "@/services/supermarket.service";
 import { storeAssignmentError } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
+import { notifyAdmins } from "@/lib/notifications";
 
 function isMissingOptionalTable(error: unknown): boolean {
   return (
@@ -219,6 +220,10 @@ export async function PATCH(
   }
 
   try {
+    const roleChanged =
+      nextRole !== undefined &&
+      normalizeRole(nextRole) !== normalizeRole(existing.role);
+    const disabledNow = existing.isActive && !willBeActive;
     const updated = await prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: targetId },
@@ -238,7 +243,7 @@ export async function PATCH(
         },
       });
 
-      if (passwordChanged || disabledAccount) {
+      if (passwordChanged || disabledAccount || roleChanged) {
         try {
           await tx.refreshToken.updateMany({
             where: { userId: targetId, revokedAt: null },
@@ -259,6 +264,35 @@ export async function PATCH(
       entityId: updated.id.toString(),
       summary: `Updated user @${updated.username} (${updated.role})${passwordChanged ? " with new login password" : ""}.`,
     });
+
+    // Other administrators are notified when an account is disabled or its
+    // role changes (the affected user's session ends via token checks).
+    if (disabledNow) {
+      await notifyAdmins({
+        type: "USER_DISABLED",
+        severity: "warning",
+        title: "Staff account disabled",
+        body: `@${updated.username} (${updated.role}) was disabled by ${guard.user.fullName || guard.user.username}.`,
+        linkPath: "/users",
+        entityType: "USER",
+        entityId: updated.id.toString(),
+        supermarketId: updated.supermarketId,
+        excludeUserId: guard.user.id,
+      });
+    }
+    if (roleChanged) {
+      await notifyAdmins({
+        type: "USER_ROLE_CHANGED",
+        severity: "warning",
+        title: "Staff role changed",
+        body: `@${updated.username} role changed from ${existing.role} to ${updated.role} by ${guard.user.fullName || guard.user.username}.`,
+        linkPath: "/users",
+        entityType: "USER",
+        entityId: updated.id.toString(),
+        supermarketId: updated.supermarketId,
+        excludeUserId: guard.user.id,
+      });
+    }
 
     return json({
       id: updated.id.toString(),
@@ -359,6 +393,18 @@ export async function DELETE(
       entityType: "USER",
       entityId: targetId.toString(),
       summary: `Deleted user @${existing.username} (${existing.fullName}, role: ${existing.role}).`,
+    });
+
+    await notifyAdmins({
+      type: "USER_DELETED",
+      severity: "warning",
+      title: "Staff account deleted",
+      body: `@${existing.username} (${existing.role}) was deleted by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/users",
+      entityType: "USER",
+      entityId: targetId.toString(),
+      supermarketId: existing.supermarketId,
+      excludeUserId: guard.user.id,
     });
 
     return json({ detail: `User @${existing.username} deleted.` });

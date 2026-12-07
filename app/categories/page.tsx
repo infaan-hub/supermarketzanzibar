@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useCategories } from "@/hooks/useCategories";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { isProductRole } from "@/lib/auth/roles";
 import {
   createCategory,
@@ -26,6 +27,7 @@ import type { Category } from "@/types/api";
 
 export default function CategoriesPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const canManage = isProductRole(user?.role);
 
   const [search, setSearch] = useState("");
@@ -59,16 +61,19 @@ export default function CategoriesPage() {
     setSaving(true);
     setFormError(null);
     try {
+      const categoryName = name.trim();
       if (editingId) {
         await updateCategory(editingId, {
-          name: name.trim(),
+          name: categoryName,
           description: description.trim(),
         });
+        toast.success(`Category renamed to "${categoryName}".`);
       } else {
         await createCategory({
-          name: name.trim(),
+          name: categoryName,
           description: description.trim(),
         });
+        toast.success(`Category "${categoryName}" created.`);
       }
       resetForm();
       refresh();
@@ -92,6 +97,7 @@ export default function CategoriesPage() {
     }
     try {
       await deleteCategory(cat.id);
+      toast.success(`Category "${cat.name}" deleted.`);
       if (editingId === cat.id) resetForm();
       refresh();
     } catch (err) {

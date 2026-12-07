@@ -1,0 +1,350 @@
+// Persisted per-user notifications for the header bell.
+//
+// Business events create rows here (stock levels, pending payments, account
+// and supermarket administration, security); the /api/notifications routes
+// serve them to the signed-in recipient. Creation is best-effort: failures
+// (including a database where the notification table is not migrated yet)
+// are logged and swallowed so a notification can never break the underlying
+// business transaction, mirroring recordAuditLog.
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
+import { normalizeRole } from "@/lib/auth/roles";
+import { startOfZonedDay } from "@/lib/timezone";
+
+export type NotificationSeverity = "critical" | "warning" | "info" | "success";
+
+export interface NotificationInput {
+  recipientId: bigint;
+  supermarketId?: bigint | null;
+  type: string;
+  severity?: NotificationSeverity;
+  title: string;
+  body?: string;
+  linkPath?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  dedupeKey?: string | null;
+  /** When true, an existing row with the dedupe key suppresses creation even
+   * after it has been read (used by the overdue-payment sweep). */
+  dedupeOnce?: boolean;
+}
+
+function isMissingNotificationTable(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+}
+
+/** Create one notification row. Duplicate unread dedupe keys are skipped. */
+export async function createNotification(
+  input: NotificationInput,
+): Promise<void> {
+  try {
+    if (input.dedupeKey) {
+      const existing = await prisma.notification.findFirst({
+        where: {
+          recipientId: input.recipientId,
+          dedupeKey: input.dedupeKey,
+          ...(input.dedupeOnce ? {} : { isRead: false }),
+        },
+        select: { id: true },
+      });
+      if (existing) return;
+    }
+    await prisma.notification.create({
+      data: {
+        recipientId: input.recipientId,
+        supermarketId: input.supermarketId ?? null,
+        type: input.type,
+        severity: input.severity ?? "info",
+        title: input.title.slice(0, 160),
+        body: (input.body ?? "").slice(0, 500),
+        linkPath: input.linkPath ?? null,
+        entityType: input.entityType ?? null,
+        entityId: input.entityId ?? null,
+        dedupeKey: input.dedupeKey ?? null,
+      },
+    });
+  } catch (error) {
+    if (isMissingNotificationTable(error)) return;
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return; // concurrent duplicate suppressed by the unique dedupe key
+    }
+    console.error("Notification write failed:", error);
+  }
+}
+
+type NotificationPayload = Omit<NotificationInput, "recipientId"> & {
+  dedupeKeyBase?: string | null;
+};
+
+/** Create the same notification for several recipients (deduped per user). */
+export async function notifyUsers(
+  recipientIds: readonly bigint[],
+  payload: NotificationPayload,
+): Promise<void> {
+  const unique = [...new Set(recipientIds.map((id) => id.toString()))].map(
+    (id) => BigInt(id),
+  );
+  await Promise.all(
+    unique.map((recipientId) =>
+      createNotification({
+        ...payload,
+        recipientId,
+        dedupeKey: payload.dedupeKeyBase
+          ? `${payload.dedupeKeyBase}:${recipientId.toString()}`
+          : payload.dedupeKey ?? null,
+      }),
+    ),
+  );
+}
+
+/** Notify every active administrator (optionally excluding the actor). */
+export async function notifyAdmins(
+  payload: NotificationPayload & { excludeUserId?: bigint | null },
+): Promise<void> {
+  try {
+    const admins = await prisma.user.findMany({
+      where: {
+        role: "admin",
+        isActive: true,
+        ...(payload.excludeUserId ? { id: { not: payload.excludeUserId } } : {}),
+      },
+      select: { id: true },
+    });
+    await notifyUsers(
+      admins.map((admin) => admin.id),
+      payload,
+    );
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Admin notification dispatch failed:", error);
+    }
+  }
+}
+
+/**
+ * Notify active users with the given roles assigned to one supermarket
+ * (strict per-supermarket isolation). `supermarketId: null` notifies nobody.
+ */
+export async function notifySupermarketUsers(
+  supermarketId: bigint | null | undefined,
+  roles: readonly string[],
+  payload: NotificationPayload & { excludeUserId?: bigint | null },
+): Promise<void> {
+  if (!supermarketId) return;
+  try {
+    const users = await prisma.user.findMany({
+      where: {
+        supermarketId,
+        role: { in: [...roles] },
+        isActive: true,
+        ...(payload.excludeUserId ? { id: { not: payload.excludeUserId } } : {}),
+      },
+      select: { id: true },
+    });
+    await notifyUsers(
+      users.map((user) => user.id),
+      { ...payload, supermarketId },
+    );
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Supermarket notification dispatch failed:", error);
+    }
+  }
+}
+
+export interface StockCrossing {
+  type: "OUT_OF_STOCK" | "LOW_STOCK";
+  severity: NotificationSeverity;
+  title: string;
+}
+
+/**
+ * Classify a quantity change for notification purposes. Fires only on the
+ * crossing into out-of-stock (new quantity 0) or into low stock (new
+ * quantity at/below the threshold from above it), so repeated sales while
+ * already low do not spam recipients.
+ */
+export function stockCrossing(
+  previousQuantity: number,
+  newQuantity: number,
+  threshold: number = LOW_STOCK_THRESHOLD,
+): StockCrossing | null {
+  if (newQuantity <= 0 && previousQuantity > 0) {
+    return {
+      type: "OUT_OF_STOCK",
+      severity: "critical",
+      title: "Product out of stock",
+    };
+  }
+  if (
+    newQuantity > 0 &&
+    newQuantity <= threshold &&
+    previousQuantity > threshold
+  ) {
+    return {
+      type: "LOW_STOCK",
+      severity: "warning",
+      title: "Low stock",
+    };
+  }
+  return null;
+}
+
+/**
+ * Notify a supermarket's managers and marketmasters when a product's stock
+ * crosses into low/out-of-stock due to a decrease.
+ */
+export async function notifyStockLevelCrossing(params: {
+  productId: bigint;
+  productName: string;
+  supermarketId: bigint | null;
+  previousQuantity: number;
+  newQuantity: number;
+  excludeUserId?: bigint | null;
+  linkPath?: string;
+}): Promise<void> {
+  const crossing = stockCrossing(
+    params.previousQuantity,
+    params.newQuantity,
+  );
+  if (!crossing) return;
+  const body =
+    crossing.type === "OUT_OF_STOCK"
+      ? `"${params.productName}" has reached 0 units.`
+      : `"${params.productName}" is at ${params.newQuantity} units (low-stock threshold ${LOW_STOCK_THRESHOLD}).`;
+  await notifySupermarketUsers(params.supermarketId, ["manager", "marketmaster"], {
+    type: crossing.type,
+    severity: crossing.severity,
+    title: crossing.title,
+    body,
+    linkPath: params.linkPath ?? `/products/${params.productId.toString()}`,
+    entityType: "PRODUCT",
+    entityId: params.productId.toString(),
+    supermarketId: params.supermarketId,
+    dedupeKeyBase: `${crossing.type}:${params.productId.toString()}`,
+    excludeUserId: params.excludeUserId ?? null,
+  });
+}
+
+/** Repeated sign-in failures that trigger an administrator alert. */
+export const FAILED_LOGIN_THRESHOLD = 5;
+export const FAILED_LOGIN_WINDOW_MS = 10 * 60 * 1000;
+
+const failedLoginAttempts = new Map<string, number[]>();
+
+/**
+ * Record a failed sign-in attempt for an identifier (username/email as
+ * typed). Returns true exactly when the threshold is reached within the
+ * window — the caller should then alert administrators; the counter resets
+ * so the next burst alerts again.
+ */
+export function recordFailedLoginAttempt(
+  identifier: string,
+  now: number = Date.now(),
+): boolean {
+  const key = identifier.trim().toLowerCase();
+  if (!key) return false;
+  const recent = (failedLoginAttempts.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < FAILED_LOGIN_WINDOW_MS,
+  );
+  recent.push(now);
+  if (recent.length >= FAILED_LOGIN_THRESHOLD) {
+    failedLoginAttempts.delete(key);
+    return true;
+  }
+  failedLoginAttempts.set(key, recent);
+  return false;
+}
+
+export function clearFailedLoginAttempts(identifier: string): void {
+  failedLoginAttempts.delete(identifier.trim().toLowerCase());
+}
+
+/**
+ * End-of-day escalation: payments still pending since before today
+ * (business timezone) create a critical notification for the calling
+ * manager/admin. Runs lazily from GET /api/notifications; dedupe keys keep
+ * it to one unread row per sale per recipient.
+ */
+export async function sweepOverduePendingPayments(user: {
+  id: bigint;
+  role: string;
+  supermarketId: bigint | null;
+}): Promise<void> {
+  const role = normalizeRole(user.role);
+  if (role !== "manager" && role !== "admin") return;
+
+  try {
+    const dayStart = startOfZonedDay(new Date());
+    const scopeWhere: Prisma.SaleWhereInput =
+      role === "admin"
+        ? {}
+        : user.supermarketId
+          ? {
+              OR: [
+                { user: { is: { supermarketId: user.supermarketId } } },
+                {
+                  items: {
+                    some: {
+                      product: { supermarketId: user.supermarketId },
+                    },
+                  },
+                },
+              ],
+            }
+          : { id: { in: [] } };
+
+    const overdue = await prisma.sale.findMany({
+      where: {
+        status: { not: "cancelled" },
+        createdAt: { lt: dayStart },
+        payment: { is: { status: "pending" } },
+        ...scopeWhere,
+      },
+      select: {
+        id: true,
+        finalAmount: true,
+        user: { select: { supermarketId: true } },
+        items: {
+          take: 1,
+          select: { product: { select: { supermarketId: true } } },
+        },
+        payment: { select: { controlNumber: true } },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 50,
+    });
+
+    for (const sale of overdue) {
+      const supermarketId =
+        sale.user?.supermarketId ??
+        sale.items[0]?.product?.supermarketId ??
+        null;
+      await createNotification({
+        recipientId: user.id,
+        supermarketId,
+        type: "PENDING_PAYMENT_OVERDUE",
+        severity: "critical",
+        title: "Payment pending since yesterday",
+        body: `Sale #${sale.id.toString()} (${sale.payment?.controlNumber ?? "no control number"}) for ${Number(sale.finalAmount).toLocaleString()} TZS is still awaiting confirmation.`,
+        linkPath: "/payments",
+        entityType: "SALE",
+        entityId: sale.id.toString(),
+        dedupeKey: `PENDING_PAYMENT_OVERDUE:${sale.id.toString()}:${user.id.toString()}`,
+        dedupeOnce: true,
+      });
+    }
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Overdue pending payment sweep failed:", error);
+    }
+  }
+}

@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TrashIcon } from "@/components/ui/icons";
+import { useToast } from "@/components/ui/toast";
 import { useCategories } from "@/hooks/useCategories";
 import {
   createCategory,
@@ -39,6 +40,7 @@ export default function AdminManagementCategoriesPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  const toast = useToast();
   const [supermarket, setSupermarket] = useState<Supermarket | null>(null);
   const [storeError, setStoreError] = useState<string | null>(null);
 
@@ -48,7 +50,6 @@ export default function AdminManagementCategoriesPage({
   const [description, setDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -80,7 +81,7 @@ export default function AdminManagementCategoriesPage({
     if (creating) return;
     setCreating(true);
     setFormError(null);
-    setNotice(null);
+    
     try {
       const created = await createCategory({
         name: name.trim(),
@@ -89,7 +90,7 @@ export default function AdminManagementCategoriesPage({
       });
       setName("");
       setDescription("");
-      setNotice(
+      toast.success(
         `Category "${created.name}" added to ${supermarket?.name ?? "this supermarket"}.`,
       );
       refresh();
@@ -106,13 +107,13 @@ export default function AdminManagementCategoriesPage({
     if (busyId) return;
     setBusyId(categoryId);
     setFormError(null);
-    setNotice(null);
+    
     try {
       const updated = await updateCategory(categoryId, {
         name: editName.trim(),
       });
       setEditingId(null);
-      setNotice(`Category renamed to "${updated.name}".`);
+      toast.success(`Category renamed to "${updated.name}".`);
       refresh();
     } catch (err) {
       setFormError(
@@ -136,10 +137,10 @@ export default function AdminManagementCategoriesPage({
     }
     setBusyId(categoryId);
     setFormError(null);
-    setNotice(null);
+    
     try {
       await deleteCategory(categoryId);
-      setNotice(`Category "${categoryName}" deleted.`);
+      toast.success(`Category "${categoryName}" deleted.`);
       refresh();
     } catch (err) {
       setFormError(
@@ -176,14 +177,6 @@ export default function AdminManagementCategoriesPage({
         <SkeletonText lines={3} />
       )}
 
-      {notice && (
-        <p
-          role="status"
-          className="rounded-md border border-success/20 bg-success/10 p-2.5 text-sm text-success"
-        >
-          {notice}
-        </p>
-      )}
       {formError && (
         <p role="alert" className="text-sm text-danger">
           {formError}

@@ -4,6 +4,10 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, notFound, serverError } from "@/lib/http";
 import { requirePos } from "@/lib/auth/request";
+import {
+  createNotification,
+  notifySupermarketUsers,
+} from "@/lib/notifications";
 
 const ALLOWED_STATUSES = new Set(["confirmed", "pending", "failed", "refunded"]);
 
@@ -67,6 +71,60 @@ export async function PATCH(
 
       return payment;
     });
+
+    // Notifications (best-effort) on status transitions.
+    const saleUserId = existing.sale.userId;
+    const saleSupermarketId = saleUserId
+      ? (
+          await prisma.user.findUnique({
+            where: { id: saleUserId },
+            select: { supermarketId: true },
+          })
+        )?.supermarketId ?? null
+      : null;
+    const wasConfirmed = existing.status === "confirmed";
+    const wasPending = existing.status === "pending";
+    if (nextStatus === "pending" && !wasPending) {
+      await notifySupermarketUsers(saleSupermarketId, ["manager"], {
+        type: "PAYMENT_PENDING",
+        severity: "warning",
+        title: "Payment pending confirmation",
+        body: `Sale #${existing.saleId.toString()} (${updated.controlNumber}) is awaiting payment confirmation.`,
+        linkPath: "/payments",
+        entityType: "SALE",
+        entityId: existing.saleId.toString(),
+        dedupeKeyBase: `PAYMENT_PENDING:${existing.saleId.toString()}`,
+      });
+      if (saleUserId) {
+        await createNotification({
+          recipientId: saleUserId,
+          supermarketId: saleSupermarketId,
+          type: "PAYMENT_PENDING",
+          severity: "warning",
+          title: "Payment pending confirmation",
+          body: `Sale #${existing.saleId.toString()} (${updated.controlNumber}) is awaiting payment confirmation.`,
+          linkPath: "/payments",
+          entityType: "SALE",
+          entityId: existing.saleId.toString(),
+          dedupeKey: `PAYMENT_PENDING:${existing.saleId.toString()}:${saleUserId.toString()}`,
+        });
+      }
+    } else if (nextStatus === "confirmed" && !wasConfirmed && saleUserId && saleUserId !== guard.user.id) {
+      // The cashier who made the sale gets the receipt-ready notification;
+      // the confirmer themselves only sees the immediate confirmation toast.
+      await createNotification({
+        recipientId: saleUserId,
+        supermarketId: saleSupermarketId,
+        type: "PAYMENT_CONFIRMED",
+        severity: "success",
+        title: "Payment confirmed — receipt ready",
+        body: `Sale #${existing.saleId.toString()} (${updated.controlNumber}) payment was confirmed. The receipt is ready to view or print.`,
+        linkPath: `/receipt/${existing.saleId.toString()}`,
+        entityType: "SALE",
+        entityId: existing.saleId.toString(),
+        dedupeKey: `PAYMENT_CONFIRMED:${existing.saleId.toString()}:${saleUserId.toString()}`,
+      });
+    }
 
     return json({
       id: updated.id.toString(),

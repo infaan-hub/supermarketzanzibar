@@ -33,6 +33,7 @@ npm run dev
   - `marketmaster` — Market portal (`/market/*`): POS, sales, payments, products, categories, barcodes — scoped to their assigned supermarket.
   - `manager` — Manager portal (`/manager/*`): inventory, stock, products, POS, reports — scoped to their assigned supermarket.
   - `viewer` — read-only exploration of Dashboard, Products, and Categories. Viewer accounts cannot sign in.
+- **Notifications (header bell):** persisted per-user alerts on every portal page — low/out-of-stock crossings (after sales, adjustments, and stock issues), pending payments (including an end-of-day escalation for payments still pending since yesterday), sale cancellations and stock write-offs (to the store's manager), product/stock additions by admins or marketmasters (to the store's manager), receipt-ready notices when a payment is confirmed by someone else, and admin-only alerts for supermarket/account administration, settings changes, and repeated failed or wrong-page sign-ins. Notifications are always scoped to the recipient's own supermarket (admins receive platform-wide alerts). Your own actions confirm with a transient toast only — no bell row. Disabling an account or changing its role ends that user's session with an explanation on the sign-in page.
 
 ## Pages
 

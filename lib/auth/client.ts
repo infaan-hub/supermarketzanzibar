@@ -88,3 +88,31 @@ export function readWelcomeName(): string | null {
   if (!username) return null;
   return username.charAt(0).toUpperCase() + username.slice(1);
 }
+
+/* ------------------------------------------------------------------ */
+/* Session-ended notice (account disabled / role changed mid-session)  */
+/* ------------------------------------------------------------------ */
+
+export const SESSION_ENDED_KEY = "sz-session-ended";
+
+export function markSessionEnded(
+  message = "Your session ended because your account was disabled or changed. Please sign in again.",
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(SESSION_ENDED_KEY, message);
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function consumeSessionEndedMessage(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const message = window.sessionStorage.getItem(SESSION_ENDED_KEY);
+    if (message) window.sessionStorage.removeItem(SESSION_ENDED_KEY);
+    return message;
+  } catch {
+    return null;
+  }
+}

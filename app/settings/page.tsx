@@ -16,17 +16,18 @@ import { useStoreSettings } from "@/hooks/useStoreSettings";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
-import { fetchSystemInfo } from "@/lib/api";
+import { fetchSystemInfo, reportSettingsChanged } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 import type { ReceiptPaperWidth } from "@/lib/store-settings";
 import type { SystemInfoResponse } from "@/types/api";
 
 export default function SettingsPage() {
+  const toast = useToast();
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
   const { settings, update, reset } = useStoreSettings(
     scopeSupermarketId === "all" ? null : scopeSupermarketId,
   );
   const [sysInfo, setSysInfo] = useState<SystemInfoResponse | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [storeName, setStoreName] = useState(settings.storeName);
   const [storeTagline, setStoreTagline] = useState(settings.storeTagline);
@@ -62,6 +63,21 @@ export default function SettingsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const changed: string[] = [];
+    if (storeName.trim() !== settings.storeName) changed.push("store name");
+    if (storeTagline.trim() !== settings.storeTagline) changed.push("receipt tagline");
+    if (storePhone.trim() !== settings.storePhone) changed.push("store phone");
+    if (storeAddress.trim() !== settings.storeAddress) changed.push("store address");
+    if (Number(lowStockThreshold) !== settings.lowStockThreshold) {
+      changed.push(`low-stock threshold to ${Number(lowStockThreshold)}`);
+    }
+    if (Number(reorderLevel) !== settings.reorderLevel) {
+      changed.push(`reorder level to ${Number(reorderLevel)}`);
+    }
+    if (receiptWidth !== settings.receiptWidth) changed.push("receipt paper width");
+    if (receiptFooter.trim() !== settings.receiptFooter) changed.push("receipt footer");
+
     update({
       storeName,
       storeTagline,
@@ -72,16 +88,27 @@ export default function SettingsPage() {
       receiptWidth,
       receiptFooter,
     });
-    setSavedNotice(
+    toast.success(
       scopeSupermarketId === "all"
         ? "Global store & POS settings saved."
         : "Supermarket settings saved.",
     );
+    if (changed.length > 0) {
+      void reportSettingsChanged({
+        summary: `${changed.join(", ")} changed (${scopeSupermarketId === "all" ? "global settings" : "selected supermarket"}).`,
+        supermarketId:
+          scopeSupermarketId === "all" ? null : scopeSupermarketId,
+      }).catch(() => undefined);
+    }
   };
 
   const handleReset = () => {
     reset();
-    setSavedNotice("Settings restored to defaults.");
+    toast.success("Settings restored to defaults.");
+    void reportSettingsChanged({
+      summary: "Settings restored to defaults.",
+      supermarketId: scopeSupermarketId === "all" ? null : scopeSupermarketId,
+    }).catch(() => undefined);
   };
 
   return (
@@ -97,15 +124,6 @@ export default function SettingsPage() {
             : "Configure receipt branding, thermal paper width, and inventory alert thresholds for the selected supermarket."
         }
       />
-
-      {savedNotice && (
-        <div
-          role="status"
-          className="rounded-lg border border-success/25 bg-success/10 px-4 py-3 text-sm text-success"
-        >
-          {savedNotice}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

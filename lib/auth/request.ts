@@ -78,6 +78,15 @@ export async function authenticateTokenString(
   if (!user || !user.isActive) {
     return { ok: false, error: "User not found or inactive.", expired: false };
   }
+  // Role changed since this token was issued: treat as expired so the client
+  // refreshes — refresh also rejects the stale role, ending the session.
+  if (normalizeRole(claims.role) !== normalizeRole(user.role)) {
+    return {
+      ok: false,
+      error: "Your account role has changed. Please sign in again.",
+      expired: true,
+    };
+  }
 
   return { ok: true, user: toCurrentUser(user) };
 }

@@ -10,6 +10,7 @@ import {
   roleLabel,
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
+import { NotificationsMenu } from "@/components/notifications/notifications-menu";
 
 export function Header({
   title,
@@ -72,6 +73,8 @@ export function Header({
         </div>
 
         <div className="flex items-center gap-2">
+          <NotificationsMenu />
+
           <Link
             href="/"
             className="hidden h-9 items-center rounded-full border border-white/10 bg-[#2a2a2e] px-3.5 text-xs font-semibold text-[#e4e4e7] transition-colors hover:border-white/20 hover:bg-[#38383f] sm:inline-flex"

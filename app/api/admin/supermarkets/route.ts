@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { badRequest, created, json, serverError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
+import { notifyAdmins } from "@/lib/notifications";
 import { serializeSupermarket } from "@/services/supermarket.service";
 
 export async function GET(request: NextRequest) {
@@ -104,6 +105,18 @@ export async function POST(request: NextRequest) {
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
       summary: `Registered supermarket "${supermarket.name}" (${supermarket.location}).`,
+    });
+
+    await notifyAdmins({
+      type: "SUPERMARKET_CREATED",
+      severity: "info",
+      title: "New supermarket registered",
+      body: `"${supermarket.name}" (${supermarket.location}) was registered by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/supermarket",
+      entityType: "SUPERMARKET",
+      entityId: supermarket.id.toString(),
+      supermarketId: supermarket.id,
+      excludeUserId: guard.user.id,
     });
 
     return created(serializeSupermarket(supermarket));

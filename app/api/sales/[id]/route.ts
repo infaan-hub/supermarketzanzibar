@@ -8,6 +8,8 @@ import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requirePos, requireStaff } from "@/lib/auth/request";
 import { canAccessSale, getSaleAccessShape } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
+import { notifySupermarketUsers } from "@/lib/notifications";
+import { normalizeRole } from "@/lib/auth/roles";
 import { releaseSaleBarcodes } from "@/services/barcode-sale.service";
 
 function parseSaleId(raw: string): bigint | null {
@@ -198,6 +200,25 @@ export async function PATCH(
       entityId: saleId.toString(),
       summary: `Sale #${saleId.toString()} status updated to ${nextStatus}.`,
     });
+
+    // A marketmaster cancelling a sale notifies the store's manager(s).
+    if (shouldRestock && normalizeRole(guard.user.role) === "marketmaster") {
+      await notifySupermarketUsers(
+        shape?.itemSupermarketIds[0] ?? shape?.userSupermarketId ?? null,
+        ["manager"],
+        {
+          type: "SALE_CANCELLED",
+          severity: "warning",
+          title: "Sale cancelled",
+          body: `Sale #${saleId.toString()} was cancelled by ${guard.user.fullName || guard.user.username} and its items were returned to stock.`,
+          linkPath: `/sales/${saleId.toString()}`,
+          entityType: "SALE",
+          entityId: saleId.toString(),
+          dedupeKeyBase: `SALE_CANCELLED:${saleId.toString()}`,
+          excludeUserId: guard.user.id,
+        },
+      );
+    }
 
     const detail = await loadSaleDetail(saleId);
     return json(detail);

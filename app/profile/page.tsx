@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import {
   deleteProfileImage,
   updateMe,
@@ -19,6 +20,7 @@ import { formatBusinessDateTime } from "@/lib/format";
 
 export default function ProfilePage() {
   const { user, refreshUser, logout } = useAuth();
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [fullName, setFullName] = useState("");
@@ -26,7 +28,6 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
 
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -38,7 +39,6 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,14 +52,13 @@ export default function ProfilePage() {
 
   const handleUploadPhoto = async (file: File) => {
     setUploadingImage(true);
-    setProfileMsg(null);
     setProfileError(null);
     try {
       const res = await uploadProfileImage(file);
       setImageBust(res.updatedAt || String(Date.now()));
       setImgFailed(false);
       await refreshUser();
-      setProfileMsg("Profile image updated.");
+      toast.success("Profile image updated.");
     } catch (err) {
       setProfileError(
         err instanceof Error ? err.message : "Unable to upload profile image.",
@@ -71,13 +70,12 @@ export default function ProfilePage() {
 
   const handleRemovePhoto = async () => {
     setRemovingImage(true);
-    setProfileMsg(null);
     setProfileError(null);
     try {
       await deleteProfileImage();
       setImageBust(String(Date.now()));
       await refreshUser();
-      setProfileMsg("Profile image removed.");
+      toast.success("Profile image removed.");
     } catch (err) {
       setProfileError(
         err instanceof Error ? err.message : "Unable to remove profile image.",
@@ -90,7 +88,6 @@ export default function ProfilePage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
-    setProfileMsg(null);
     setProfileError(null);
     try {
       await updateMe({
@@ -100,7 +97,7 @@ export default function ProfilePage() {
         address: address.trim(),
       });
       await refreshUser();
-      setProfileMsg("Profile saved.");
+      toast.success("Profile saved.");
     } catch (err) {
       setProfileError(
         err instanceof Error ? err.message : "Unable to update profile.",
@@ -112,7 +109,6 @@ export default function ProfilePage() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPasswordMsg(null);
     setPasswordError(null);
     if (newPassword.length < 8) {
       setPasswordError("New password must be at least 8 characters.");
@@ -131,7 +127,7 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordMsg("Password updated successfully.");
+      toast.success("Password updated successfully.");
     } catch (err) {
       setPasswordError(
         err instanceof Error ? err.message : "Unable to change password.",
@@ -247,11 +243,6 @@ export default function ProfilePage() {
                   {profileError}
                 </div>
               )}
-              {profileMsg && (
-                <div className="rounded-md border border-success/20 bg-success/10 p-3 text-sm text-success">
-                  {profileMsg}
-                </div>
-              )}
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">Full Name</label>
                 <Input
@@ -300,11 +291,6 @@ export default function ProfilePage() {
               {passwordError && (
                 <div className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
                   {passwordError}
-                </div>
-              )}
-              {passwordMsg && (
-                <div className="rounded-md border border-success/20 bg-success/10 p-3 text-sm text-success">
-                  {passwordMsg}
                 </div>
               )}
               <div className="space-y-1.5">

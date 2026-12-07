@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
+import { notifyAdmins } from "@/lib/notifications";
 import {
   countActiveSupermarketUsers,
   serializeSupermarket,
@@ -209,6 +210,17 @@ export async function DELETE(
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
       summary: `Removed supermarket "${supermarket.name}".`,
+    });
+
+    await notifyAdmins({
+      type: "SUPERMARKET_DELETED",
+      severity: "warning",
+      title: "Supermarket removed",
+      body: `"${supermarket.name}" was removed by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/supermarket",
+      entityType: "SUPERMARKET",
+      entityId: supermarket.id.toString(),
+      excludeUserId: guard.user.id,
     });
 
     return json({ detail: `Supermarket "${supermarket.name}" removed.` });

@@ -28,6 +28,11 @@ import {
 } from "@/lib/auth/roles";
 import { supermarketSeatError } from "@/services/supermarket.service";
 import { storeAssignmentError } from "@/lib/supermarket-access";
+import {
+  clearFailedLoginAttempts,
+  notifyAdmins,
+  recordFailedLoginAttempt,
+} from "@/lib/notifications";
 import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
 
 export class AuthError extends Error {
@@ -171,6 +176,17 @@ export async function loginUser(
     !isUsablePassword(user.password) ||
     !verifyPassword(password, user.password)
   ) {
+    if (recordFailedLoginAttempt(identifier)) {
+      await notifyAdmins({
+        type: "FAILED_LOGIN_BURST",
+        severity: "critical",
+        title: "Repeated failed logins",
+        body: `"${identifier}" failed to sign in 5 times within 10 minutes.`,
+        linkPath: "/users",
+        entityType: "USER",
+        entityId: identifier,
+      });
+    }
     throw new AuthError("Invalid credentials.", 401, "invalid_credentials");
   }
 
@@ -186,6 +202,17 @@ export async function loginUser(
   // - viewer accounts can sign in nowhere.
   if (scope.adminOnly) {
     if (!canSignInAtAdminLogin(user.role)) {
+      if (recordFailedLoginAttempt(identifier)) {
+        await notifyAdmins({
+          type: "WRONG_LOGIN_PAGE",
+          severity: "warning",
+          title: "Repeated wrong-login attempts",
+          body: `"${identifier}" repeatedly tried to sign in at the administrator login page.`,
+          linkPath: "/users",
+          entityType: "USER",
+          entityId: identifier,
+        });
+      }
       throw new AuthError(
         "This account is not an administrator. Use your supermarket login page.",
         403,
@@ -196,6 +223,17 @@ export async function loginUser(
     if (
       !canSignInAtStoreLogin(user.role, user.supermarketId, scope.supermarketId)
     ) {
+      if (recordFailedLoginAttempt(identifier)) {
+        await notifyAdmins({
+          type: "WRONG_LOGIN_PAGE",
+          severity: "warning",
+          title: "Repeated wrong-login attempts",
+          body: `"${identifier}" repeatedly tried to sign in at a supermarket login page that does not belong to their account.`,
+          linkPath: "/users",
+          entityType: "USER",
+          entityId: identifier,
+        });
+      }
       throw new AuthError(
         "This account is not assigned to this supermarket.",
         403,
@@ -209,6 +247,8 @@ export async function loginUser(
       "bad_request",
     );
   }
+
+  clearFailedLoginAttempts(identifier);
 
   await prisma.user
     .update({
@@ -281,6 +321,15 @@ export async function refreshTokens(refreshToken: string) {
   if (normalizeRole(user.role) === "viewer") {
     throw new AuthError(
       "Viewer accounts cannot sign in.",
+      401,
+      "invalid_credentials",
+    );
+  }
+  // Role changed since the token was issued: end the session so the user
+  // signs in again with the new role's pages and permissions.
+  if (normalizeRole(claims.role) !== normalizeRole(user.role)) {
+    throw new AuthError(
+      "Your account role has changed. Please sign in again.",
       401,
       "invalid_credentials",
     );
