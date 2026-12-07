@@ -12,6 +12,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import {
   deleteProfileImage,
+  fetchMySupermarket,
   fetchPushStatus,
   unsubscribePushDevice,
   updateMe,
@@ -25,8 +26,12 @@ import {
   isStandaloneDisplay,
   unsubscribeDeviceFromPush,
 } from "@/lib/push-client";
-import type { PushStatusResponse } from "@/types/api";
-import { roleLabel } from "@/lib/auth/roles";
+import type { PushStatusResponse, Supermarket } from "@/types/api";
+import { normalizeRole, roleLabel } from "@/lib/auth/roles";
+import {
+  effectiveSubscriptionEnd,
+  subscriptionStatus,
+} from "@/lib/subscription";
 import { formatBusinessDateTime } from "@/lib/format";
 
 export default function ProfilePage() {
@@ -60,6 +65,25 @@ export default function ProfilePage() {
   >(undefined);
   const [iosInstallNeeded, setIosInstallNeeded] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+
+  // Assigned supermarket + its subscription window (store staff only)
+  const [mySupermarket, setMySupermarket] = useState<Supermarket | null>(null);
+  const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchMySupermarket()
+      .then((value) => {
+        if (!cancelled) setMySupermarket(value);
+      })
+      .finally(() => {
+        if (!cancelled) setSubscriptionLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   async function refreshPushState() {
     try {
@@ -223,6 +247,41 @@ export default function ProfilePage() {
   if (!user) return null;
 
   const initials = (user.full_name || user.username).slice(0, 2).toUpperCase();
+  const userRole = normalizeRole(user.role);
+  const isStoreStaff = userRole === "manager" || userRole === "marketmaster";
+  const subscriptionWindow = {
+    startAt: mySupermarket?.subscriptionStartAt
+      ? new Date(mySupermarket.subscriptionStartAt)
+      : null,
+    endAt: mySupermarket?.subscriptionEndAt
+      ? new Date(mySupermarket.subscriptionEndAt)
+      : null,
+    bonusDays: mySupermarket?.subscriptionBonusDays ?? 0,
+  };
+  const subStatus = subscriptionStatus(subscriptionWindow);
+  const subEffectiveEnd = effectiveSubscriptionEnd(
+    subscriptionWindow.endAt,
+    subscriptionWindow.bonusDays,
+  );
+  const subDaysLeft = subEffectiveEnd
+    ? Math.ceil((subEffectiveEnd.getTime() - Date.now()) / 86_400_000)
+    : null;
+  const subStatusLabel =
+    subStatus === "active"
+      ? "Active"
+      : subStatus === "scheduled"
+        ? "Not started"
+        : subStatus === "ended"
+          ? "Ended"
+          : "Not set";
+  const subBadgeVariant =
+    subStatus === "active"
+      ? "success"
+      : subStatus === "scheduled"
+        ? "warning"
+        : subStatus === "ended"
+          ? "danger"
+          : "secondary";
   const hasPhoto = Boolean(user.profile_image_available || user.profile_image_url) && !imgFailed;
   const photoUrl = user.profile_image_url
     ? `${user.profile_image_url}${imageBust ? `&b=${encodeURIComponent(imageBust)}` : ""}`
@@ -315,6 +374,64 @@ export default function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+
+      {isStoreStaff && (
+        <Card>
+          <CardHeader className="p-2.5 pb-1 sm:p-4 sm:pb-1.5 lg:p-5">
+            <CardTitle className="text-xs sm:text-sm lg:text-[15px]">
+              Supermarket Subscription
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 p-2.5 pt-0 text-[10px] leading-snug sm:space-y-2 sm:p-4 lg:p-5 lg:text-sm">
+            {!subscriptionLoaded ? (
+              <p className="text-muted">Checking subscription…</p>
+            ) : !mySupermarket ? (
+              <p className="text-muted">
+                No supermarket is assigned to this account.
+              </p>
+            ) : (
+              <>
+                <p className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <Badge variant={subBadgeVariant}>{subStatusLabel}</Badge>
+                  <span className="text-muted">{mySupermarket.name}</span>
+                  {subStatus === "active" && subDaysLeft !== null && (
+                    <span className="text-muted">
+                      · {subDaysLeft} day(s) left
+                    </span>
+                  )}
+                </p>
+                <p>
+                  <span className="text-muted">Subscription starts:</span>{" "}
+                  <span className="font-medium text-foreground">
+                    {subscriptionWindow.startAt
+                      ? formatBusinessDateTime(subscriptionWindow.startAt)
+                      : "Not set"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted">End of subscription:</span>{" "}
+                  <span className="font-medium text-foreground">
+                    {subscriptionWindow.endAt
+                      ? formatBusinessDateTime(subscriptionWindow.endAt)
+                      : "Not set"}
+                  </span>
+                </p>
+                <p>
+                  <span className="text-muted">End of bonus:</span>{" "}
+                  <span className="font-medium text-foreground">
+                    {subEffectiveEnd
+                      ? formatBusinessDateTime(subEffectiveEnd)
+                      : "Not set"}
+                    {subscriptionWindow.bonusDays > 0
+                      ? ` (+${subscriptionWindow.bonusDays} bonus day(s))`
+                      : ""}
+                  </span>
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-2.5 sm:gap-4 lg:grid-cols-2 lg:gap-6">
         <Card>
