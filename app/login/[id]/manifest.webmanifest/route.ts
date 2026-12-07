@@ -61,6 +61,7 @@ export async function GET(
     start_url: scoped ? `/login/${id}` : "/",
     scope: "/",
     display: "standalone",
+    display_override: ["standalone", "minimal-ui", "browser"],
     background_color: "#FCFAEE",
     theme_color: "#4CAF50",
     icons: ICONS,

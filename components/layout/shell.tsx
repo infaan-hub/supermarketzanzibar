@@ -9,6 +9,7 @@ import {
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { AppNavBar, useAppNavBarShown } from "./app-nav-bar";
+import { IosInstallGuard } from "./ios-install-guard";
 
 export interface ShellProps {
   title: string;
@@ -54,14 +55,22 @@ export function Shell({ title, children }: ShellProps) {
   }, [sidebarOpen, isDesktop, hideChrome]);
 
   if (rootEntry) {
-    return <div className="min-h-dvh bg-canvas">{children}</div>;
+    return (
+      <>
+        <div className="min-h-dvh bg-canvas">{children}</div>
+        <IosInstallGuard />
+      </>
+    );
   }
 
   if (authUtility || hideChrome) {
     return (
-      <div className="min-h-dvh bg-canvas">
-        <main className="mx-auto w-full max-w-[1400px] px-4 py-6">{children}</main>
-      </div>
+      <>
+        <div className="min-h-dvh bg-canvas">
+          <main className="mx-auto w-full max-w-[1400px] px-4 py-6">{children}</main>
+        </div>
+        <IosInstallGuard />
+      </>
     );
   }
 
@@ -99,6 +108,7 @@ export function Shell({ title, children }: ShellProps) {
           if (!isDesktop) setSidebarOpen(false);
         }}
       />
+      <IosInstallGuard />
     </div>
   );
 }

@@ -42,6 +42,7 @@ import { generateReceipt } from "../lib/receipt";
 import {
   PUSH_PROMPT_COOLDOWN_MS,
   isAndroidDevice,
+  isInAppBrowser,
   isIosDevice,
   isPushSupported,
   isStandaloneDisplay,
@@ -496,6 +497,7 @@ describe("notification test env switch", () => {
   it("reports no browser push support outside a browser (SSR safe)", () => {
     expect(isIosDevice()).toBe(false);
     expect(isAndroidDevice()).toBe(false);
+    expect(isInAppBrowser()).toBe(false);
     expect(isStandaloneDisplay()).toBe(false);
     expect(isPushSupported()).toBe(false);
   });

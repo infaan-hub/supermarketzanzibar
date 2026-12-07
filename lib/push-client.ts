@@ -31,6 +31,28 @@ export function isAndroidDevice(): boolean {
   return /android/i.test(window.navigator.userAgent);
 }
 
+/**
+ * In-app browsers on iOS (WhatsApp, Instagram, Facebook, Chrome/Firefox
+ * on iOS, WKWebView wrappers): home-screen shortcuts added from these
+ * keep Safari/browser buttons instead of running chromeless — only
+ * Safari's own Add to Home Screen creates a true standalone app.
+ */
+export function isInAppBrowser(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  if (
+    /whatsapp|fban|fbav|instagram|line\/|twitter|musical_ly|tiktok|snapchat/i.test(
+      ua,
+    )
+  ) {
+    return true;
+  }
+  if (!isIosDevice()) return false;
+  if (/crios|fxios|edgios/i.test(ua)) return true;
+  // WKWebView wrappers usually lack Safari's version token.
+  return !/version\/[\d.]+.*safari/i.test(ua) && !/safari/i.test(ua);
+}
+
 /** True when running as an installed PWA (Home Screen / standalone display). */
 export function isStandaloneDisplay(): boolean {
   if (typeof window === "undefined") return false;
