@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { SupermarketLogoIcon } from "@/components/ui/icons";
 import { useMySupermarket } from "@/hooks/useMySupermarket";
@@ -7,14 +8,18 @@ import { isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
 
 /**
  * Compact assigned-supermarket brand row (logo, name, location, phone) shown
- * to managers and marketmasters across POS and portal pages. Renders nothing
- * when the user has no supermarket assigned.
+ * to managers and marketmasters. Rendered only on their portal home pages
+ * (`/manager` and `/market`) — not on sub-pages inside those portals or on
+ * root routes. Renders nothing when the user has no supermarket assigned.
  */
 export function SupermarketBrand() {
   const { user } = useAuth();
   const supermarket = useMySupermarket();
+  const pathname = usePathname();
+  const onPortalHome = pathname === "/manager" || pathname === "/market";
 
   if (
+    !onPortalHome ||
     !(isMarketMasterRole(user?.role) || isManagerOnlyRole(user?.role)) ||
     !supermarket
   )
