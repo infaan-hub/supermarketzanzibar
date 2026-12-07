@@ -156,7 +156,7 @@ export function PosTotalBar({
       >
         {label}
       </span>
-      <span className="font-display text-2xl font-semibold tabular-nums text-white">
+      <span className="font-display text-xl font-semibold tabular-nums text-white sm:text-2xl">
         {value}
       </span>
     </div>

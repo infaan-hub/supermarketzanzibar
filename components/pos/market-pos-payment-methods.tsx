@@ -52,7 +52,7 @@ export function MarketPosPaymentMethodPicker({
             disabled={disabled}
             aria-pressed={active}
             className={cn(
-              "rounded-xl border px-3 py-3 text-left transition-colors disabled:opacity-50",
+              "rounded-xl border px-2.5 py-2 text-left transition-colors disabled:opacity-50 sm:px-3 sm:py-3",
               active
                 ? accent === "amber"
                   ? "border-[#ffb74d]/50 bg-[#ffb74d]/10"
@@ -65,7 +65,7 @@ export function MarketPosPaymentMethodPicker({
             </span>
             <p
               className={cn(
-                "mt-1 text-xs font-semibold",
+                "mt-0.5 text-[11px] font-semibold sm:mt-1 sm:text-xs",
                 active
                   ? accent === "amber"
                     ? "text-[#ffcf85]"
@@ -75,7 +75,7 @@ export function MarketPosPaymentMethodPicker({
             >
               {method.label}
             </p>
-            <p className="text-[10px] text-muted">{method.hint}</p>
+            <p className="text-[9px] text-muted sm:text-[10px]">{method.hint}</p>
           </button>
         );
       })}
