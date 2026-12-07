@@ -151,7 +151,7 @@ function StockMovementsContent() {
       {summary && (
         <div className="grid grid-cols-3 gap-2 sm:gap-4">
           <Card>
-            <CardContent className="p-3 sm:p-5">
+            <CardContent className="p-3 pt-3 sm:p-5 sm:pt-5">
               <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Total Received (IN)</p>
               <p className="mt-0.5 font-display text-base font-bold text-success tabular-nums sm:mt-1 sm:text-2xl">
                 +{summary.totalIn} units
@@ -159,7 +159,7 @@ function StockMovementsContent() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-3 sm:p-5">
+            <CardContent className="p-3 pt-3 sm:p-5 sm:pt-5">
               <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Total Issued (OUT)</p>
               <p className="mt-0.5 font-display text-base font-bold text-warning tabular-nums sm:mt-1 sm:text-2xl">
                 −{summary.totalOut} units
@@ -167,7 +167,7 @@ function StockMovementsContent() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-3 sm:p-5">
+            <CardContent className="p-3 pt-3 sm:p-5 sm:pt-5">
               <p className="truncate text-[10px] font-medium text-muted sm:text-xs">Net Change</p>
               <p className="mt-0.5 font-display text-base font-bold text-foreground tabular-nums sm:mt-1 sm:text-2xl">
                 {summary.netChange >= 0 ? "+" : ""}
