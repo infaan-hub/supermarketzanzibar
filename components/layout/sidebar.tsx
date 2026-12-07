@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useNotifications } from "@/components/notifications/notifications-provider";
 import {
   canAccessPath,
   isAdminRole,
@@ -63,6 +64,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "System",
     items: [
       { href: "/profile", label: "My Profile", icon: <ProfileIcon /> },
+      { href: "/notification", label: "Notification Tests", icon: <BellIcon /> },
       { href: "/settings", label: "Settings", icon: <SettingsIcon /> },
     ],
   },
@@ -92,6 +94,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { unreadCount, setOpen: setNotificationsOpen } = useNotifications();
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
@@ -235,6 +238,44 @@ export function Sidebar({
               </div>
             ))}
 
+            {/* Notifications button (opens the bottom-sheet panel) */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate();
+                  setNotificationsOpen(true);
+                }}
+                className="group relative flex w-full items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#4CAF50] cursor-pointer"
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications, ${unreadCount} unread`
+                    : "Notifications"
+                }
+              >
+                <span className="flex w-[60px] shrink-0 items-center justify-center">
+                  <span className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#4CAF50]">
+                    <span className="h-4 w-4">
+                      <BellIcon />
+                    </span>
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white tabular-nums">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="ml-3.5 flex-1 truncate text-left">
+                  Notifications
+                </span>
+                {unreadCount > 0 && (
+                  <span className="mr-1 rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
             {/* Inline Logout row matching the reference sidebar */}
             <div className="pt-1">
               <button
@@ -272,16 +313,29 @@ export function Sidebar({
                 <SettingsIcon />
               </span>
             </Link>
-            <Link
-              href="/"
-              onClick={onNavigate}
-              title="Open Public Marketplace"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#38383f] text-white shadow-md transition-all hover:bg-[#4CAF50] hover:text-white"
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate();
+                setNotificationsOpen(true);
+              }}
+              title="Notifications"
+              aria-label={
+                unreadCount > 0
+                  ? `Notifications, ${unreadCount} unread`
+                  : "Notifications"
+              }
+              className="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#38383f] text-white shadow-md transition-all hover:bg-[#4CAF50] hover:text-white"
             >
               <span className="h-4.5 w-4.5">
                 <BellIcon />
               </span>
-            </Link>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white tabular-nums">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
             {user && (
               <Link
                 href={profileHref}

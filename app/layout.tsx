@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { NotificationsProvider } from "@/components/notifications/notifications-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { Shell } from "@/components/layout/shell";
 import { env } from "@/lib/env";
@@ -51,9 +52,11 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="bg-canvas text-foreground">
         <AuthProvider>
-          <ToastProvider>
-            <Shell title="Marketplace Zanzibar">{children}</Shell>
-          </ToastProvider>
+          <NotificationsProvider>
+            <ToastProvider>
+              <Shell title="Marketplace Zanzibar">{children}</Shell>
+            </ToastProvider>
+          </NotificationsProvider>
         </AuthProvider>
       </body>
     </html>

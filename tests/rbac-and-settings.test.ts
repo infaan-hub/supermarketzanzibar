@@ -39,6 +39,7 @@ import {
   verifyPassword,
 } from "../lib/auth/password";
 import { generateReceipt } from "../lib/receipt";
+import { env } from "../lib/env";
 import {
   clearFailedLoginAttempts,
   FAILED_LOGIN_WINDOW_MS,
@@ -427,6 +428,35 @@ describe("notification trigger helpers", () => {
     expect(recordFailedLoginAttempt(id2, later + 3)).toBe(false);
     expect(recordFailedLoginAttempt(id2, later + 4)).toBe(true);
     clearFailedLoginAttempts(id2);
+  });
+});
+
+describe("notification test env switch", () => {
+  it("stays disabled unless NOTIFICATION_TEST_ENABLED is true/1", () => {
+    const original = process.env.NOTIFICATION_TEST_ENABLED;
+    try {
+      delete process.env.NOTIFICATION_TEST_ENABLED;
+      expect(env.notificationTestEnabled).toBe(false);
+      process.env.NOTIFICATION_TEST_ENABLED = "false";
+      expect(env.notificationTestEnabled).toBe(false);
+      process.env.NOTIFICATION_TEST_ENABLED = "yes";
+      expect(env.notificationTestEnabled).toBe(false);
+      process.env.NOTIFICATION_TEST_ENABLED = "true";
+      expect(env.notificationTestEnabled).toBe(true);
+      process.env.NOTIFICATION_TEST_ENABLED = "1";
+      expect(env.notificationTestEnabled).toBe(true);
+    } finally {
+      if (original === undefined) delete process.env.NOTIFICATION_TEST_ENABLED;
+      else process.env.NOTIFICATION_TEST_ENABLED = original;
+    }
+  });
+
+  it("restricts /notification (admin test page) to administrators", () => {
+    expect(canAccessPath("admin", "/notification")).toBe(true);
+    expect(canAccessPath("admin", "/admin/notification")).toBe(true);
+    expect(canAccessPath("manager", "/notification")).toBe(false);
+    expect(canAccessPath("marketmaster", "/admin/notification")).toBe(false);
+    expect(portalHref("admin", "/notification")).toBe("/admin/notification");
   });
 });
 

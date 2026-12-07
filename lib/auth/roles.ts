@@ -381,6 +381,8 @@ export function requiredRolesForPath(
     pathname.startsWith("/users/") ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
+    pathname === "/notification" ||
+    pathname.startsWith("/notification/") ||
     pathname === "/supermarket" ||
     pathname.startsWith("/supermarket/") ||
     pathname === "/management" ||

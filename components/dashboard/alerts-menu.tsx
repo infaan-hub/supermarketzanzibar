@@ -83,8 +83,11 @@ export function AlertsMenu({
             id={panelId}
             role="dialog"
             aria-label="Notifications"
-            className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-white shadow-[var(--shadow-popover)]"
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-border bg-white shadow-[var(--shadow-popover)]"
           >
+            <div className="flex justify-center pt-2 pb-1" aria-hidden="true">
+              <span className="h-1.5 w-10 rounded-full bg-border" />
+            </div>
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold text-foreground">
                 Notifications

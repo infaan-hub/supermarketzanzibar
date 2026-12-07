@@ -38,6 +38,11 @@ export const env = {
   get smtpConfigured(): boolean {
     return Boolean(optional(process.env.SMTP_HOST));
   },
+  /** Enables the admin "send test notification" sender at /admin/notification. */
+  get notificationTestEnabled(): boolean {
+    const value = optional(process.env.NOTIFICATION_TEST_ENABLED).toLowerCase();
+    return value === "true" || value === "1";
+  },
 };
 
 export const ACCESS_TOKEN_TTL_SECONDS = 30 * 60; // 30 minutes

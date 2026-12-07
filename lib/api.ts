@@ -378,6 +378,25 @@ export async function markAllNotificationsRead(): Promise<void> {
   });
 }
 
+export async function fetchNotificationTestStatus(): Promise<{
+  enabled: boolean;
+}> {
+  return request<{ enabled: boolean }>("/api/notifications/test", {
+    bypassCache: true,
+  });
+}
+
+export async function sendTestNotification(): Promise<{ recipients: number }> {
+  return request<{ ok: boolean; recipients: number }>(
+    "/api/notifications/test",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    },
+  );
+}
+
 /** Tell other administrators that store/POS settings changed (settings are
  * stored client-side; this reports the change for the admin bell). */
 export async function reportSettingsChanged(input: {

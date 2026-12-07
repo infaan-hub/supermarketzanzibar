@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useStoreSettings } from "@/hooks/useStoreSettings";
 import {
@@ -10,7 +11,7 @@ import {
   roleLabel,
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
-import { NotificationsMenu } from "@/components/notifications/notifications-menu";
+import { NotificationsBellButton } from "@/components/notifications/notifications-menu";
 
 export function Header({
   title,
@@ -22,6 +23,16 @@ export function Header({
   onToggleSidebar: () => void;
 }) {
   const { user } = useAuth();
+  const pathname = usePathname();
+  // The bell and Cart/POS shortcuts are shown only inside portal pages
+  // (/admin/*, /manager/*, /market/*), not on root operational pages.
+  const inPortal =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/manager" ||
+    pathname.startsWith("/manager/") ||
+    pathname === "/market" ||
+    pathname.startsWith("/market/");
   const { settings } = useStoreSettings();
   const [cartCount, setCartCount] = useState(0);
 
@@ -73,7 +84,7 @@ export function Header({
         </div>
 
         <div className="flex items-center gap-2">
-          <NotificationsMenu />
+          {inPortal && <NotificationsBellButton />}
 
           <Link
             href="/"
@@ -82,7 +93,7 @@ export function Header({
             Marketplace
           </Link>
 
-          {isPosRole(user?.role) && (
+          {inPortal && isPosRole(user?.role) && (
             <Link
               href={portalHref(user?.role, "/pos")}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#4CAF50] px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#43A047]"
