@@ -3,13 +3,15 @@
 // Admin supermarket gateway: the designed sign-in pass for one supermarket
 // shown on `/admin/management/<id>` — circular photo, supermarket name,
 // "Scan Here", a QR code to its `/login/<id>` page, and its tagline — plus
-// the copyable login link and a WhatsApp share button.
+// the copyable login link and a WhatsApp share that sends the gateway
+// image together with the link.
 
 import * as React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   CheckIcon,
   CopyIcon,
+  DownloadIcon,
   LinkIcon,
   QrCodeIcon,
   ShareIcon,
@@ -23,6 +25,15 @@ import {
 } from "@/lib/supermarket-links";
 import type { Supermarket } from "@/types/api";
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Image failed to load"));
+    img.src = src;
+  });
+}
+
 export function SupermarketGateway({
   supermarket,
 }: {
@@ -32,6 +43,7 @@ export function SupermarketGateway({
   const [qr, setQr] = React.useState<{ url: string; svg: string } | null>(null);
   const [qrFailed, setQrFailed] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [sharing, setSharing] = React.useState(false);
   const copyTimer = React.useRef<number | null>(null);
 
   React.useEffect(() => {
@@ -79,6 +91,177 @@ export function SupermarketGateway({
     setCopied(true);
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+  }
+
+  /** Renders the gateway card (photo circle, name, Scan Here, QR, tagline)
+   *  to a PNG file for sharing/downloading. Null when QR is unavailable. */
+  async function buildGatewayPngFile(): Promise<File | null> {
+    if (!qrSrc) return null;
+    try {
+      const size = 1080;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.textAlign = "center";
+
+      // Circular supermarket photo (initials fallback when none usable).
+      const cx = size / 2;
+      const cy = 205;
+      const r = 125;
+      const drawInitials = () => {
+        ctx.fillStyle = "#e8f5e9";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        const initials = supermarket.name
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((word) => word.charAt(0).toUpperCase())
+          .join("");
+        ctx.fillStyle = "#2e7d32";
+        ctx.font = "700 92px system-ui, sans-serif";
+        ctx.fillText(initials || "?", cx, cy + 34);
+      };
+      let drewPhoto = false;
+      if (supermarket.image_url) {
+        const photo = await loadImage(supermarket.image_url).catch(
+          () => null,
+        );
+        if (photo) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.clip();
+          const scale = Math.max((r * 2) / photo.width, (r * 2) / photo.height);
+          const w = photo.width * scale;
+          const h = photo.height * scale;
+          ctx.drawImage(photo, cx - w / 2, cy - h / 2, w, h);
+          ctx.restore();
+          drewPhoto = true;
+        }
+      }
+      if (!drewPhoto) drawInitials();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#4CAF50";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Supermarket name (shrinks to fit long names).
+      let fontSize = 66;
+      ctx.fillStyle = "#111827";
+      ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+      while (
+        ctx.measureText(supermarket.name).width > size - 160 &&
+        fontSize > 34
+      ) {
+        fontSize -= 4;
+        ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+      }
+      ctx.fillText(supermarket.name, cx, 432);
+
+      // "SCAN HERE" label.
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "600 30px system-ui, sans-serif";
+      (ctx as { letterSpacing?: string }).letterSpacing = "10px";
+      ctx.fillText("SCAN HERE", cx, 486);
+      (ctx as { letterSpacing?: string }).letterSpacing = "0px";
+
+      // QR code.
+      const qrImg = await loadImage(qrSrc);
+      ctx.drawImage(qrImg, cx - 190, 522, 380, 380);
+
+      // Tagline + location/phone.
+      ctx.fillStyle = "#374151";
+      ctx.font = "400 34px system-ui, sans-serif";
+      ctx.fillText(tagline, cx, 966);
+      const detail = [supermarket.location, supermarket.phone]
+        .filter(Boolean)
+        .join(" · ");
+      if (detail) {
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "400 28px system-ui, sans-serif";
+        ctx.fillText(detail, cx, 1014);
+      }
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) return null;
+      const safeName =
+        supermarket.name
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "supermarket";
+      return new File([blob], `${safeName}-gateway.png`, {
+        type: "image/png",
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Shares the gateway image + sign-in link via the native share sheet
+   *  (pick WhatsApp there); falls back to a wa.me text link whose preview
+   *  shows the same gateway image from the login URL's Open Graph tags. */
+  async function handleWhatsAppShare() {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const text = `Sign in to ${supermarket.name} here: ${loginUrl}`;
+      const file = await buildGatewayPngFile();
+      if (
+        file &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: supermarket.name,
+            text,
+          });
+          return;
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") return;
+          // fall through to the WhatsApp link
+        }
+      }
+      window.open(
+        whatsappShareUrl(loginUrl, supermarket.name),
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  async function handleDownloadImage() {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const file = await buildGatewayPngFile();
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.name;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setSharing(false);
+    }
   }
 
   return (
@@ -162,15 +345,24 @@ export function SupermarketGateway({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <a
-              href={whatsappShareUrl(loginUrl, supermarket.name)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
+            <button
+              type="button"
+              onClick={() => void handleWhatsAppShare()}
+              disabled={sharing}
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               <ShareIcon className="h-4 w-4" />
-              Share on WhatsApp
-            </a>
+              {sharing ? "Preparing…" : "Share on WhatsApp"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadImage()}
+              disabled={sharing}
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/10 bg-[#38383f] px-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-white/20 hover:bg-[#46464f] disabled:opacity-60"
+            >
+              <DownloadIcon className="h-4 w-4" />
+              Gateway image
+            </button>
             <a
               href={loginUrl}
               target="_blank"
@@ -182,7 +374,8 @@ export function SupermarketGateway({
           </div>
 
           <p className="text-center text-[11px] leading-relaxed text-muted">
-            Staff scan the code or open the link to reach {supermarket.name}
+            Sharing sends the gateway image with the sign-in link — staff
+            scan the code or tap the link to reach {supermarket.name}
             &rsquo;s own sign-in page.
           </p>
         </div>

@@ -53,6 +53,10 @@ import {
   whatsappShareUrl,
 } from "../lib/supermarket-links";
 import {
+  buildSupermarketGatewaySvg,
+  escapeXml,
+} from "../lib/supermarket-gateway-image";
+import {
   clearFailedLoginAttempts,
   FAILED_LOGIN_WINDOW_MS,
   NOTIFICATION_TTL_MS,
@@ -535,5 +539,28 @@ describe("supermarket login links", () => {
     expect(text).toBe(
       "Sign in to Infaan Supermarket here: https://infaanmarketplace.vercel.app/login/1",
     );
+  });
+});
+
+describe("supermarket gateway image", () => {
+  it("escapes XML-sensitive characters", () => {
+    expect(escapeXml(`Fish & Chips <b> "x" 'y'`)).toBe(
+      "Fish &amp; Chips &lt;b&gt; &quot;x&quot; &apos;y&apos;",
+    );
+  });
+
+  it("builds the gateway artwork with name, Scan Here, QR, and tagline", () => {
+    const svg = buildSupermarketGatewaySvg({
+      name: "Infaan Supermarket",
+      tagline: "Fresh Food, Groceries & Everyday Essentials",
+      detailLine: "Stone town, Zanzibar · 0711252758",
+      photoDataUrl: "data:image/jpeg;base64,AAAA",
+      qrDataUrl: "data:image/png;base64,BBBB",
+    });
+    expect(svg).toContain("Infaan Supermarket");
+    expect(svg).toContain("SCAN HERE");
+    expect(svg).toContain("Fresh Food, Groceries &amp; Everyday Essentials");
+    expect(svg).toContain('width="1200" height="630"');
+    expect(svg).toContain("BBBB");
   });
 });
