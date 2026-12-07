@@ -1,6 +1,12 @@
 // Client-side Web Push helpers: service-worker registration and device
 // subscription against the server's VAPID public key.
 
+/** localStorage key recording when the permission sheet was last dismissed. */
+export const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
+
+/** After "Not now", the permission sheet asks again after this long. */
+export const PUSH_PROMPT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding)

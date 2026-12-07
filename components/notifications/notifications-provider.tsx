@@ -10,7 +10,11 @@ import {
   markNotificationRead,
   subscribePushDevice,
 } from "@/lib/api";
-import { subscribeDeviceToPush } from "@/lib/push-client";
+import {
+  PUSH_PROMPT_COOLDOWN_MS,
+  PUSH_PROMPT_DISMISSED_KEY,
+  subscribeDeviceToPush,
+} from "@/lib/push-client";
 import { portalHref } from "@/lib/auth/roles";
 import { formatRelativeDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -20,8 +24,6 @@ import { useToast } from "@/components/ui/toast";
 import type { AppNotification, PushStatusResponse } from "@/types/api";
 
 const POLL_MS = 30_000;
-const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
-const PUSH_PROMPT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface NotificationsContextValue {
   items: AppNotification[];
@@ -222,17 +224,83 @@ export function NotificationsProvider({
     void reconcileDevicePush();
   }, [reconcileDevicePush, user]);
 
-  const dismissPushPrompt = React.useCallback(() => {
-    setPushPromptMode(null);
+  const dismissPushPrompt = React.useCallback(
+    (recordDismissal: boolean = true) => {
+      setPushPromptMode(null);
+      if (!recordDismissal) return;
+      try {
+        window.localStorage.setItem(
+          PUSH_PROMPT_DISMISSED_KEY,
+          String(Date.now()),
+        );
+      } catch {
+        // ignore storage failures
+      }
+    },
+    [],
+  );
+
+  const pushStatusRef = React.useRef(pushStatus);
+  React.useEffect(() => {
+    pushStatusRef.current = pushStatus;
+  }, [pushStatus]);
+
+  // Keep watching this device while signed in: when the 12-hour dismissal
+  // cooldown expires the sheet asks again, and if the user revokes/block
+  // notifications in browser settings the blocked sheet shows up again —
+  // until the device is allowed and subscribed.
+  React.useEffect(() => {
+    if (!user) return;
+
+    const check = () => {
+      const status = pushStatusRef.current;
+      if (!status?.enabled) return;
+      if (status.subscribed) {
+        setPushPromptMode(null);
+        return;
+      }
+      if (typeof Notification === "undefined") return;
+      const permission = Notification.permission;
+      if (permission === "granted") {
+        void reconcileDevicePush();
+        return;
+      }
+      let dismissedAt = 0;
+      try {
+        dismissedAt = Number(
+          window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) ?? 0,
+        );
+      } catch {
+        dismissedAt = 0;
+      }
+      if (Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS) return;
+      setPushPromptMode(permission === "denied" ? "blocked" : "prompt");
+    };
+
+    const timer = window.setInterval(check, 60_000);
+    let permissionStatus: PermissionStatus | null = null;
+    const onPermissionChange = () => check();
     try {
-      window.localStorage.setItem(
-        PUSH_PROMPT_DISMISSED_KEY,
-        String(Date.now()),
-      );
+      navigator.permissions
+        ?.query({ name: "notifications" })
+        .then((status) => {
+          permissionStatus = status;
+          status.addEventListener?.("change", onPermissionChange);
+        })
+        .catch(() => undefined);
     } catch {
-      // ignore storage failures
+      // Permissions API unavailable — the interval check still covers us.
     }
-  }, []);
+
+    return () => {
+      window.clearInterval(timer);
+      try {
+        permissionStatus?.removeEventListener?.("change", onPermissionChange);
+      } catch {
+        // ignore
+      }
+    };
+  }, [reconcileDevicePush, user]);
 
   const value = React.useMemo<NotificationsContextValue>(
     () => ({
@@ -270,8 +338,29 @@ export function NotificationsProvider({
           onDismiss={dismissPushPrompt}
           onAllow={async () => {
             const ok = await requestDeviceNotifications();
+            if (ok) {
+              // Device allowed + subscribed: sheet disappears for good
+              // (until/unless the device is later unsubscribed or blocked).
+              dismissPushPrompt(false);
+              toast.success("Device notifications enabled.");
+              return;
+            }
+            if (typeof Notification !== "undefined") {
+              if (Notification.permission === "denied") {
+                // Blocked in the browser dialog: switch straight to the
+                // blocked guidance sheet instead of cooling down.
+                setPushPromptMode("blocked");
+                return;
+              }
+              if (Notification.permission === "granted") {
+                toast.error(
+                  "Couldn't finish enabling notifications. Please try again.",
+                );
+                return;
+              }
+            }
+            // Browser dialog dismissed without a choice: ask again in 12h.
             dismissPushPrompt();
-            if (ok) toast.success("Device notifications enabled.");
           }}
           onCheckAgain={async () => {
             const ok = await reconcileDevicePush();

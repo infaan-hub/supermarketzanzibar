@@ -39,6 +39,7 @@ import {
   verifyPassword,
 } from "../lib/auth/password";
 import { generateReceipt } from "../lib/receipt";
+import { PUSH_PROMPT_COOLDOWN_MS } from "../lib/push-client";
 import { env } from "../lib/env";
 import {
   clearFailedLoginAttempts,
@@ -464,6 +465,10 @@ describe("notification test env switch", () => {
       if (originalPrivate === undefined) delete process.env.VAPID_PRIVATE_KEY;
       else process.env.VAPID_PRIVATE_KEY = originalPrivate;
     }
+  });
+
+  it("re-asks for device permission after 12 hours when dismissed", () => {
+    expect(PUSH_PROMPT_COOLDOWN_MS).toBe(12 * 60 * 60 * 1000);
   });
 
   it("restricts /notification (admin test page) to administrators", () => {
