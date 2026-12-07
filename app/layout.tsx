@@ -28,6 +28,12 @@ export const metadata: Metadata = {
     title: "Marketplace",
     statusBarStyle: "default",
   },
+  other: {
+    // Older iOS only honours the apple-prefixed capable meta for
+    // chromeless home-screen apps; modern browsers use the manifest
+    // (`mobile-web-app-capable` is emitted from appleWebApp above).
+    "apple-mobile-web-app-capable": "yes",
+  },
   openGraph: {
     title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
     description:
