@@ -281,6 +281,84 @@ img[src*="/api/public/pickup-qr"] {
   }
 }
 
+/* Installed-app onboarding: slide/scene entrances, scanner beam, pops */
+@keyframes onboarding-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes onboarding-scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes onboarding-scanline {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(150px);
+  }
+}
+
+@keyframes onboarding-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes onboarding-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.onboarding-slide-in {
+  animation: onboarding-slide-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-scene-in {
+  animation: onboarding-scene-in 0.4s ease-out both;
+}
+
+.onboarding-scanline {
+  animation: onboarding-scanline 1.8s ease-in-out infinite;
+}
+
+.onboarding-pop {
+  animation: onboarding-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onboarding-float {
+  animation: onboarding-float 3.2s ease-in-out infinite;
+}
+
 /* Reduced motion — respect user preference */
 @media (prefers-reduced-motion: reduce) {
   *,
