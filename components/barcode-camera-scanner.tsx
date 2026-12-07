@@ -450,7 +450,7 @@ export function BarcodeCameraScanner({
         <div className="relative">
           <video
             ref={videoRef}
-            className="h-56 w-full object-cover sm:h-64"
+            className="h-40 w-full object-cover sm:h-56 lg:h-64"
             autoPlay
             muted
             playsInline
@@ -458,14 +458,14 @@ export function BarcodeCameraScanner({
           {status === "active" && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 flex items-center justify-center p-8"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center p-5 sm:p-8"
             >
               <div className="h-full w-full rounded-lg border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
             </div>
           )}
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border bg-background p-3">
-          <p className="text-xs text-muted" aria-live="polite">
+        <div className="flex items-center justify-between gap-3 border-t border-border bg-background p-2 sm:p-3">
+          <p className="text-[10px] text-muted sm:text-xs" aria-live="polite">
             {status === "starting" ? "Requesting camera permission…" : activeHint}
           </p>
           <Button type="button" variant="secondary" size="sm" onClick={stopCamera}>
@@ -489,7 +489,7 @@ export function BarcodeCameraScanner({
       {error && (
         <p
           role="alert"
-          className="rounded-md border border-danger/20 bg-danger/10 p-2.5 text-sm text-danger"
+          className="rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger sm:p-2.5 sm:text-sm"
         >
           {error}
         </p>
