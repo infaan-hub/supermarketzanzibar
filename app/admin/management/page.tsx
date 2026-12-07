@@ -100,18 +100,20 @@ export default function AdminManagementPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {visible.map((supermarket) => (
             <Card key={supermarket.id} className="overflow-hidden">
               {supermarket.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={supermarket.image_url}
-                  alt={supermarket.name}
-                  className="h-36 w-full object-cover"
-                />
+                <div className="flex h-44 items-center justify-center overflow-hidden bg-surface-subtle p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={supermarket.image_url}
+                    alt={supermarket.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
               ) : (
-                <div className="flex h-36 items-center justify-center bg-surface-subtle text-muted">
+                <div className="flex h-44 items-center justify-center bg-surface-subtle text-muted">
                   <SupermarketLogoIcon className="h-12 w-12" />
                 </div>
               )}
