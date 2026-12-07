@@ -166,11 +166,6 @@ export default function BarcodesStudioPage() {
 
       <PageHeader
         title="Product Barcodes"
-        description={
-          isViewOnly
-            ? `Viewing the primary Code 128 barcode for ${primaryItems.length} products across the store (View-Only mode). Tap a product to see its stock barcodes.`
-            : "Each card shows a product's primary Code 128 barcode. Tap a product to view its stock barcodes, or use All barcodes to download every label in one A4 PDF (16 labels per page)."
-        }
         className="print:hidden"
         actions={
           <Input
@@ -206,11 +201,11 @@ export default function BarcodesStudioPage() {
               description="Register products on the Stock page to generate Code 128 labels."
             />
           ) : (
-            <div className="grid max-h-[720px] grid-cols-1 gap-3 overflow-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid max-h-[720px] grid-cols-2 gap-2.5 overflow-auto sm:gap-3">
               {filtered.map((item) => (
                 <div
                   key={item.id}
-                  className="group relative flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                  className="group relative flex flex-col rounded-xl border border-border bg-gradient-to-br from-surface-subtle to-background p-2.5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-3.5"
                 >
                   <Link
                     href={portalHref(user?.role, `/barcodes/${item.productId}`)}
@@ -220,7 +215,7 @@ export default function BarcodesStudioPage() {
 
                   <div className="pointer-events-none relative z-10 flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">
+                      <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
                         {item.productName}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-muted">
@@ -247,21 +242,21 @@ export default function BarcodesStudioPage() {
                     </p>
                   )}
 
-                  <div className="pointer-events-none relative z-10 mt-3 flex h-16 items-center justify-center rounded-lg border border-border/70 bg-white px-3 py-2">
+                  <div className="pointer-events-none relative z-10 mt-2 flex h-12 items-center justify-center rounded-lg border border-border/70 bg-white px-2 py-1.5 sm:mt-3 sm:h-16 sm:px-3 sm:py-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={labelSvgUrl(item.barcode)}
                       alt={`Primary barcode ${item.barcode}`}
                       loading="lazy"
-                      className="max-h-12 w-auto max-w-full"
+                      className="max-h-9 w-auto max-w-full sm:max-h-12"
                     />
                   </div>
 
-                  <p className="pointer-events-none relative z-10 mt-2.5 truncate text-center font-mono text-[11px] font-semibold text-foreground">
+                  <p className="pointer-events-none relative z-10 mt-1.5 truncate text-center font-mono text-[10px] font-semibold text-foreground sm:mt-2.5 sm:text-[11px]">
                     {item.barcode}
                   </p>
 
-                  <div className="relative z-10 mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px]">
+                  <div className="relative z-10 mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[10px] sm:mt-2.5 sm:pt-2.5 sm:text-[11px]">
                     <span className="pointer-events-none truncate text-muted">
                       <span className="font-semibold text-foreground">
                         {formatMoney(item.price)}
