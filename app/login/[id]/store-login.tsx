@@ -7,6 +7,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { LoginForm } from "@/components/auth/login-form";
+import { SupermarketOnboarding } from "@/components/onboarding/supermarket-onboarding";
 import { fetchPublicSupermarket, loginRequest } from "@/lib/api";
 import type { PublicSupermarket } from "@/types/api";
 
@@ -81,11 +82,14 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
   ].filter(Boolean);
 
   return (
-    <LoginForm
-      heading={`Sign in to ${supermarket.name}`}
-      description={descriptionParts.join(" · ")}
-      submit={(username, password) => loginRequest(username, password, supermarket.id)}
-    />
+    <>
+      <SupermarketOnboarding supermarket={supermarket} />
+      <LoginForm
+        heading={`Sign in to ${supermarket.name}`}
+        description={descriptionParts.join(" · ")}
+        submit={(username, password) => loginRequest(username, password, supermarket.id)}
+      />
+    </>
   );
 }
 
