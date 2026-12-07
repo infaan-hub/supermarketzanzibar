@@ -99,11 +99,11 @@ export default function AdminManagementPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           {visible.map((supermarket) => (
             <Card key={supermarket.id} className="overflow-hidden">
               {supermarket.image_url ? (
-                <div className="aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
+                <div className="aspect-[2/1] w-full overflow-hidden bg-surface-subtle sm:aspect-[16/9]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={supermarket.image_url}
@@ -112,28 +112,28 @@ export default function AdminManagementPage() {
                   />
                 </div>
               ) : (
-                <div className="flex aspect-[16/9] w-full items-center justify-center bg-surface-subtle text-muted">
-                  <SupermarketLogoIcon className="h-12 w-12" />
+                <div className="flex aspect-[2/1] w-full items-center justify-center bg-surface-subtle text-muted sm:aspect-[16/9]">
+                  <SupermarketLogoIcon className="h-8 w-8 sm:h-12 sm:w-12" />
                 </div>
               )}
-              <CardContent className="space-y-2 p-3 sm:p-4">
+              <CardContent className="space-y-1.5 p-2.5 sm:space-y-2 sm:p-4">
                 <div>
-                  <p className="truncate font-display text-sm font-semibold text-foreground sm:text-base">
+                  <p className="truncate font-display text-[13px] leading-tight font-semibold text-foreground sm:text-base">
                     {supermarket.name}
                   </p>
-                  <p className="truncate text-[11px] text-muted sm:text-xs">
+                  <p className="truncate text-[10px] leading-tight text-muted sm:text-xs">
                     {[supermarket.location, supermarket.phone]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
 
-                <p className="text-[11px] text-muted sm:text-xs">
+                <p className="truncate text-[10px] leading-snug text-muted sm:text-xs">
                   {formatCount(supermarket.productsCount)} products ·{" "}
                   {formatCount(supermarket.salesOrders)} orders ·{" "}
                   {formatMoney(supermarket.salesRevenue)}
                 </p>
-                <p className="text-[11px] text-muted sm:text-xs">
+                <p className="truncate text-[10px] leading-snug text-muted sm:text-xs">
                   Managers {supermarket.managersCount}/
                   {supermarket.managerLimit} · Marketmasters{" "}
                   {supermarket.marketmastersCount}/
