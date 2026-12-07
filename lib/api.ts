@@ -29,6 +29,7 @@ import type {
   SaleDetail,
   SalesResponse,
   SeedCategoryRoutesResponse,
+  MovementStaffResponse,
   StockAdjustmentRequest,
   StockAdjustmentResponse,
   StockMovementsResponse,
@@ -838,15 +839,32 @@ export async function fetchStock(
 }
 
 export async function fetchStockMovements(
-  options?: ListOptions & { supermarketId?: string },
+  options?: ListOptions & { performedById?: string },
 ): Promise<StockMovementsResponse> {
   const base = queryString(options).replace(/^\?/, "");
-  const extra = options?.supermarketId
-    ? `supermarketId=${encodeURIComponent(options.supermarketId)}`
-    : "";
-  const qs = [base, extra].filter(Boolean).join("&");
+  const extra = [
+    options?.supermarketId
+      ? `supermarketId=${encodeURIComponent(options.supermarketId)}`
+      : "",
+    options?.performedById
+      ? `performedById=${encodeURIComponent(options.performedById)}`
+      : "",
+  ].filter(Boolean);
+  const qs = [base, ...extra].filter(Boolean).join("&");
   return request<StockMovementsResponse>(
     `/api/stock/movements${qs ? `?${qs}` : ""}`,
+  );
+}
+
+/** Assigned managers/marketmasters for the movements staff filter. */
+export async function fetchMovementStaff(
+  supermarketId?: string,
+): Promise<MovementStaffResponse> {
+  const qs = supermarketId
+    ? `?supermarketId=${encodeURIComponent(supermarketId)}`
+    : "";
+  return request<MovementStaffResponse>(
+    `/api/stock/movements/staff${qs}`,
   );
 }
 

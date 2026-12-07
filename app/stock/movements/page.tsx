@@ -28,10 +28,14 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
-import { fetchStockMovements } from "@/lib/api";
-import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
+import { fetchMovementStaff, fetchStockMovements } from "@/lib/api";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref, roleLabel } from "@/lib/auth/roles";
 import { formatBusinessDateTime } from "@/lib/format";
-import type { StockMovementRow, StockMovementsResponse } from "@/types/api";
+import type {
+  MovementStaffOption,
+  StockMovementRow,
+  StockMovementsResponse,
+} from "@/types/api";
 
 function exportCsv(rows: StockMovementRow[]) {
   const header = ["ID", "Date", "Type", "Product", "Barcode", "Category", "Quantity", "Sale ID", "Performed By", "Role", "Supermarket"];
@@ -70,6 +74,8 @@ function StockMovementsContent() {
 
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
+  const [staffFilter, setStaffFilter] = useState("");
+  const [staffOptions, setStaffOptions] = useState<MovementStaffOption[]>([]);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [productId, setProductId] = useState(initialProductId);
@@ -92,6 +98,7 @@ function StockMovementsContent() {
       const res = await fetchStockMovements({
         search: search.trim() || undefined,
         type: type || undefined,
+        performedById: staffFilter || undefined,
         productId: productId || undefined,
         start: start || undefined,
         end: end || undefined,
@@ -106,11 +113,29 @@ function StockMovementsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, type, productId, start, end, scopedSupermarketId]);
+  }, [search, type, staffFilter, productId, start, end, scopedSupermarketId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Assigned managers/marketmasters for the staff filter, scoped like the
+  // ledger itself (own supermarket for store staff). Changing scope
+  // resets the staff filter.
+  useEffect(() => {
+    let cancelled = false;
+    setStaffFilter("");
+    fetchMovementStaff(scopedSupermarketId)
+      .then((res) => {
+        if (!cancelled) setStaffOptions(res.staff);
+      })
+      .catch(() => {
+        if (!cancelled) setStaffOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scopedSupermarketId]);
 
   const movements = data?.movements ?? [];
   const summary = data?.summary;
@@ -207,7 +232,7 @@ function StockMovementsContent() {
             </svg>
           </span>
         </div>
-        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-2 lg:contents lg:mt-0 lg:border-0 lg:pt-0">
+        <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-2 lg:contents lg:mt-0 lg:border-0 lg:pt-0">
           <div className="min-w-0 lg:w-44 lg:shrink-0">
             <Select
               value={type}
@@ -218,6 +243,24 @@ function StockMovementsContent() {
               <option value="">All Movement Types</option>
               <option value="IN">Stock IN only</option>
               <option value="OUT">Stock OUT only</option>
+            </Select>
+          </div>
+          <div className="min-w-0 lg:w-52 lg:shrink-0">
+            <Select
+              value={staffFilter}
+              onChange={(e) => setStaffFilter(e.target.value)}
+              className="h-10 w-full pl-2.5 pr-7 text-xs sm:h-11 sm:pl-4 sm:pr-9 sm:text-sm"
+              aria-label="Filter by staff member"
+            >
+              <option value="">All Staff</option>
+              {staffOptions.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name} · {roleLabel(person.role)}
+                  {!scopedSupermarketId && person.supermarketName
+                    ? ` · ${person.supermarketName}`
+                    : ""}
+                </option>
+              ))}
             </Select>
           </div>
           <div className="min-w-0 lg:w-40 lg:shrink-0">

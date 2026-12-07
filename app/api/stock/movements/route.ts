@@ -1,4 +1,5 @@
-// GET  /api/stock/movements - Paginated & filterable stock movement audit ledger.
+// GET  /api/stock/movements - Paginated & filterable stock movement audit ledger
+//        (filters: type, productId, performedById, supermarketId, search, dates).
 // POST /api/stock/movements - Receive (IN) or issue (OUT) stock by barcode.
 
 import type { NextRequest } from "next/server";
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type")?.trim().toUpperCase();
     const productId = searchParams.get("productId")?.trim();
+    const performedById = searchParams.get("performedById")?.trim();
     const supermarketId = searchParams.get("supermarketId")?.trim();
     const search = searchParams.get("search")?.trim();
     const start = searchParams.get("start")?.trim();
@@ -61,6 +63,9 @@ export async function GET(request: NextRequest) {
     }
     if (productId && /^\d+$/.test(productId)) {
       where.productId = BigInt(productId);
+    }
+    if (performedById && /^\d+$/.test(performedById)) {
+      where.performedById = BigInt(performedById);
     }
     // Scope the ledger by the product's owning supermarket. Store staff
     // are forced to their own store server-side regardless of the request.

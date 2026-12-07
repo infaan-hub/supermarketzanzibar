@@ -453,6 +453,20 @@ export interface StockMovementsResponse {
   pagination: Pagination;
 }
 
+/** One assignable manager/marketmaster for the movements staff filter. */
+export interface MovementStaffOption {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  supermarketId: string | null;
+  supermarketName: string | null;
+}
+
+export interface MovementStaffResponse {
+  staff: MovementStaffOption[];
+}
+
 // ---- Payments --------------------------------------------------------------
 
 export interface Payment {
