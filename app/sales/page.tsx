@@ -1,6 +1,6 @@
 // Sales page.
 //
-// Searchable, filterable order history with direct links to Sale Detail and
+// Filterable order history with direct links to Sale Detail and
 // database-backed Receipt Reprints.
 
 "use client";
@@ -8,7 +8,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,13 +55,11 @@ const METHOD_OPTIONS = [
 
 export default function SalesPage() {
   const { user } = useAuth();
-  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("");
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
 
   const { data, loading, error, refresh } = useSales({
-    search: search.trim() || undefined,
     status: statusFilter || undefined,
     method: methodFilter || undefined,
     supermarketId:
@@ -122,12 +119,6 @@ export default function SalesPage() {
       />
 
       <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Input
-          placeholder="Search by order #, control #, or customer…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1"
-        />
         <Select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -159,23 +150,23 @@ export default function SalesPage() {
         />
       ) : (
         <div className="overflow-hidden rounded-lg border border-border bg-background shadow-sm">
-          <Table>
+          <Table className="min-w-[560px] text-xs sm:min-w-full sm:text-sm">
             <TableHeader>
               <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Customer</TableHead>
-                <TableHead>Control #</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Payment</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Date</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Order</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Customer</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Control #</TableHead>
+                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Total</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Payment</TableHead>
+                <TableHead className="h-8 px-2 text-[10px] sm:h-10 sm:px-4 sm:text-xs">Status</TableHead>
+                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Date</TableHead>
+                <TableHead className="h-8 px-2 text-right text-[10px] sm:h-10 sm:px-4 sm:text-xs">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sales.map((s) => (
                 <TableRow key={s.id}>
-                  <TableCell className="font-mono font-semibold">
+                  <TableCell className="px-2 py-2 font-mono text-[11px] font-semibold whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm">
                     <Link
                       href={`/sales/${s.id}`}
                       className="text-primary hover:underline"
@@ -183,37 +174,37 @@ export default function SalesPage() {
                       #{s.id}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="px-2 py-2 text-[11px] whitespace-nowrap sm:px-4 sm:py-3 sm:text-sm">
                     {s.customerFullName || "Walk-in Customer"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted">
+                  <TableCell className="px-2 py-2 font-mono text-[10px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
                     {s.controlNumber ?? "—"}
                   </TableCell>
-                  <TableCell className="text-right text-sm font-semibold tabular-nums">
+                  <TableCell className="px-2 py-2 text-right text-[11px] font-semibold whitespace-nowrap tabular-nums sm:px-4 sm:py-3 sm:text-sm">
                     {formatMoney(s.grandTotal)}
                   </TableCell>
-                  <TableCell className="text-sm text-muted">
+                  <TableCell className="px-2 py-2 text-[11px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-sm">
                     {paymentMethodLabel(s.paymentMethod)}
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell className="px-2 py-2 text-[11px] sm:px-4 sm:py-3 sm:text-sm">
                     <Badge variant={saleStatusTone(s.status)}>
                       {statusLabel(s.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right text-xs text-muted">
+                  <TableCell className="px-2 py-2 text-right text-[10px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
                     {formatBusinessDateTime(s.createdAt)}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
+                  <TableCell className="px-2 py-2 text-right sm:px-4 sm:py-3">
+                    <div className="flex justify-end gap-1.5 sm:gap-2">
                       <Link
                         href={`/sales/${s.id}`}
-                        className="text-xs font-medium text-primary hover:underline"
+                        className="text-[11px] font-medium whitespace-nowrap text-primary hover:underline sm:text-xs"
                       >
                         Details
                       </Link>
                       <Link
                         href={`/receipt/${s.id}`}
-                        className="text-xs font-medium text-foreground hover:underline"
+                        className="text-[11px] font-medium whitespace-nowrap text-foreground hover:underline sm:text-xs"
                       >
                         Receipt
                       </Link>
