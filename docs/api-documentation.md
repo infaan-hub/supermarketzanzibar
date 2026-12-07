@@ -1,6 +1,6 @@
 # API Documentation
 
-All protected API routes require a valid JWT access token (`Authorization: Bearer <token>`), issued via `POST /api/auth/login` and rotated with HTTP-only refresh cookies (`POST /api/auth/refresh`).
+All protected API routes require a valid JWT access token (`Authorization: Bearer <token>`), issued via `POST /api/auth/login` (supermarket-scoped: managers/marketmasters assigned to the given `supermarketId`) or `POST /api/auth/admin-login` (administrators only), and rotated with HTTP-only refresh cookies (`POST /api/auth/refresh`). There is no generic or public registration endpoint; accounts are created by administrators.
 
 
 ## Stock Adjustments
@@ -12,7 +12,8 @@ All protected API routes require a valid JWT access token (`Authorization: Beare
 ## Core Preserved Endpoints
 
 All existing routes remain intact and operational:
-- Auth: `/api/auth/login`, `/api/auth/logout`, `/api/auth/refresh`, `/api/auth/register`, `/api/auth/me`, `/api/auth/change-password`
+- Auth: `/api/auth/login` (supermarket-scoped), `/api/auth/admin-login` (admin only), `/api/auth/logout`, `/api/auth/refresh`, `/api/auth/me`, `/api/auth/change-password`
+- Public supermarkets (sign-in picker & per-supermarket login pages): `/api/supermarkets`, `/api/supermarkets/[id]`
 - Catalog & Barcodes: `/api/products`, `/api/products/[id]`, `/api/products/[id]/image`, `/api/products/[id]/barcodes`, `/api/barcodes/all`, `/api/barcodes/label`, `/api/barcodes/[code]`, `/api/categories`, `/api/categories/[id]`
 - Stock & Operations: `/api/stock`, `/api/stock/movements`, `/api/stock/adjustments`, `/api/users`, `/api/users/[id]`
 - Analytics & Settings: `/api/dashboard/overview`, `/api/dashboard/stats`, `/api/reports`, `/api/settings` (admin diagnostics & DB connectivity check)

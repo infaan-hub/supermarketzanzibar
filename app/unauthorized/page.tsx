@@ -13,7 +13,7 @@ import {
 export default function UnauthorizedPage() {
   const { user, logout } = useAuth();
   const homeHref = user ? defaultHomeForRole(user.role) : "/";
-  const profileHref = user ? portalHref(user.role, "/profile") : "/login";
+  const profileHref = user ? portalHref(user.role, "/profile") : "/";
 
   return (
     <div className="flex min-h-[78vh] items-center justify-center px-4 py-10">

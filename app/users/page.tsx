@@ -193,8 +193,17 @@ export default function UsersPage() {
       setShowCreatePassword(false);
       setCreateSupermarketId("");
       setShowCreate(false);
+      const createdRole = normalizeRole(created.role);
+      const loginHint =
+        createdRole === "admin"
+          ? "/admin-admin/login"
+          : created.supermarketId
+            ? `/login/${created.supermarketId}`
+            : null;
       setNotice(
-        `${roleLabel(created.role)} account @${created.username} created. The user can now sign in at /login using their username or email and the password you set.`,
+        loginHint
+          ? `${roleLabel(created.role)} account @${created.username} created. The user can now sign in at ${loginHint} using their username or email and the password you set.`
+          : `${roleLabel(created.role)} account @${created.username} created. Viewer accounts cannot sign in.`,
       );
       refresh();
     } catch (err) {
@@ -590,9 +599,22 @@ export default function UsersPage() {
                 {roleDescription(role)}
               </p>
               <p>
-                The registered user can immediately log in at{" "}
-                <span className="font-mono text-foreground">/login</span> using
-                their username (or email) and the login password set above.
+                {normalizeRole(role) === "viewer" ? (
+                  <>Viewer accounts cannot sign in.</>
+                ) : (
+                  <>
+                    The registered user can immediately log in at{" "}
+                    <span className="font-mono text-foreground">
+                      {normalizeRole(role) === "admin"
+                        ? "/admin-admin/login"
+                        : createSupermarketId
+                          ? `/login/${createSupermarketId}`
+                          : "their supermarket login page"}
+                    </span>{" "}
+                    using their username (or email) and the login password
+                    set above.
+                  </>
+                )}
               </p>
             </div>
           </CardContent>

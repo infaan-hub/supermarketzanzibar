@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_ROLES,
+  ADMIN_LOGIN_PATH,
   adminCanonicalRedirect,
   canAccessPath,
+  canSignInAtAdminLogin,
+  canSignInAtStoreLogin,
   defaultHomeForRole,
+  isAdminLoginPath,
   isAdminRole,
+  isAuthUtilityPath,
   isExplorerRole,
   isInventoryRole,
   isManagerOnlyRole,
@@ -14,11 +19,15 @@ import {
   isProductRole,
   isPublicPath,
   isStaffRole,
+  isStoreLoginPath,
+  loginPathForPath,
+  loginPathForRole,
   managerCanonicalRedirect,
   marketCanonicalRedirect,
   portalHref,
   roleDescription,
   roleLabel,
+  storeLoginSupermarketId,
 } from "../lib/auth/roles";
 import {
   DEFAULT_STORE_SETTINGS,
@@ -59,12 +68,17 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("driver", "/pos")).toBe(false);
   });
 
-  it("allows guest public storefront and auth paths without any role", () => {
+  it("allows guest public storefront and scoped auth paths without any role", () => {
     expect(isPublicPath("/")).toBe(true);
     expect(isPublicPath("/3d-store")).toBe(false);
     expect(isPublicPath("/store-3d")).toBe(false);
-    expect(isPublicPath("/login")).toBe(true);
-    expect(isPublicPath("/register")).toBe(true);
+    // There is no generic /login or /register page anymore: store staff sign
+    // in per supermarket, admins at the admin login.
+    expect(isPublicPath("/login")).toBe(false);
+    expect(isPublicPath("/login/12")).toBe(true);
+    expect(isPublicPath("/login/abc")).toBe(false);
+    expect(isPublicPath("/admin-admin/login")).toBe(true);
+    expect(isPublicPath("/register")).toBe(false);
     expect(isPublicPath("/unauthorized")).toBe(true);
     expect(isPublicPath("/dashboard")).toBe(false);
     expect(isPublicPath("/orders")).toBe(false);
@@ -73,8 +87,57 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath(null, "/")).toBe(true);
     expect(canAccessPath(null, "/3d-store")).toBe(false);
     expect(canAccessPath(null, "/store-3d")).toBe(false);
-    expect(canAccessPath(null, "/login")).toBe(true);
+    expect(canAccessPath(null, "/login")).toBe(false);
+    expect(canAccessPath(null, "/login/12")).toBe(true);
+    expect(canAccessPath(null, "/admin-admin/login")).toBe(true);
+    expect(canAccessPath(null, "/register")).toBe(false);
     expect(canAccessPath(null, "/dashboard")).toBe(false);
+    expect(isStoreLoginPath("/login/12")).toBe(true);
+    expect(isStoreLoginPath("/login/12/")).toBe(true);
+    expect(isStoreLoginPath("/login")).toBe(false);
+    expect(isStoreLoginPath("/login/abc")).toBe(false);
+    expect(storeLoginSupermarketId("/login/12")).toBe("12");
+    expect(storeLoginSupermarketId("/login/abc")).toBeNull();
+    expect(isAdminLoginPath("/admin-admin/login")).toBe(true);
+    expect(isAdminLoginPath("/admin/login")).toBe(false);
+    expect(isAuthUtilityPath("/login/12")).toBe(true);
+    expect(isAuthUtilityPath("/admin-admin/login")).toBe(true);
+    expect(isAuthUtilityPath("/register")).toBe(false);
+  });
+
+  it("scopes sign-in pages per supermarket and administrator", () => {
+    expect(ADMIN_LOGIN_PATH).toBe("/admin-admin/login");
+
+    // Login page targets by account.
+    expect(loginPathForRole("admin")).toBe("/admin-admin/login");
+    expect(loginPathForRole("admin", "9")).toBe("/admin-admin/login");
+    expect(loginPathForRole("manager", "9")).toBe("/login/9");
+    expect(loginPathForRole("marketmaster", 9n)).toBe("/login/9");
+    expect(loginPathForRole("manager")).toBe("/");
+    expect(loginPathForRole("viewer", "9")).toBe("/");
+
+    // Where unauthenticated visitors are sent.
+    expect(loginPathForPath("/admin/users")).toBe("/admin-admin/login");
+    expect(loginPathForPath("/manager/pos")).toBe("/");
+    expect(loginPathForPath("/market/pos")).toBe("/");
+    expect(loginPathForPath("/dashboard")).toBe("/");
+    expect(loginPathForPath("/")).toBe("/");
+
+    // Administrator login gate: admins only.
+    expect(canSignInAtAdminLogin("admin")).toBe(true);
+    expect(canSignInAtAdminLogin("manager")).toBe(false);
+    expect(canSignInAtAdminLogin("marketmaster")).toBe(false);
+    expect(canSignInAtAdminLogin("viewer")).toBe(false);
+
+    // Supermarket login gate: assigned managers/marketmasters of that
+    // supermarket only.
+    expect(canSignInAtStoreLogin("manager", 9n, "9")).toBe(true);
+    expect(canSignInAtStoreLogin("marketmaster", "9", 9n)).toBe(true);
+    expect(canSignInAtStoreLogin("manager", 10n, "9")).toBe(false);
+    expect(canSignInAtStoreLogin("manager", null, "9")).toBe(false);
+    expect(canSignInAtStoreLogin("admin", null, "9")).toBe(false);
+    expect(canSignInAtStoreLogin("admin", 9n, "9")).toBe(false);
+    expect(canSignInAtStoreLogin("viewer", 9n, "9")).toBe(false);
   });
 
   it("restricts /admin/*, /users, and /settings strictly to admin", () => {
@@ -170,6 +233,8 @@ describe("RBAC path and role guards", () => {
     expect(portalHref("marketmaster", "/market/products")).toBe(
       "/market/products",
     );
+    expect(portalHref("manager", "/login/9")).toBe("/login/9");
+    expect(portalHref("admin", "/admin-admin/login")).toBe("/admin-admin/login");
     expect(portalHref("marketmaster", "/")).toBe("/");
 
     expect(adminCanonicalRedirect("/dashboard")).toBe("/admin");
@@ -178,6 +243,8 @@ describe("RBAC path and role guards", () => {
     expect(adminCanonicalRedirect("/admin/users")).toBe(null);
     expect(adminCanonicalRedirect("/manager/stock")).toBe(null);
     expect(adminCanonicalRedirect("/market/products")).toBe(null);
+    expect(adminCanonicalRedirect("/login/9")).toBe(null);
+    expect(adminCanonicalRedirect("/admin-admin/login")).toBe(null);
     expect(adminCanonicalRedirect("/")).toBe(null);
 
     expect(managerCanonicalRedirect("/dashboard")).toBe("/manager");
@@ -188,6 +255,7 @@ describe("RBAC path and role guards", () => {
     expect(managerCanonicalRedirect("/market/products")).toBe(null);
     expect(managerCanonicalRedirect("/users")).toBe(null);
     expect(managerCanonicalRedirect("/settings")).toBe(null);
+    expect(managerCanonicalRedirect("/login/9")).toBe(null);
     expect(managerCanonicalRedirect("/")).toBe(null);
 
     expect(marketCanonicalRedirect("/dashboard")).toBe("/market");

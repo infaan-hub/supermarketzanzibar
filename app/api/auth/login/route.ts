@@ -1,8 +1,11 @@
-// POST /api/auth/login - Authenticate user and issue JWT access + refresh tokens.
+// POST /api/auth/login - Supermarket-scoped sign-in. Only managers and
+// marketmasters assigned to the given supermarket may sign in here; the
+// supermarket is identified by `supermarketId` (the `/login/<id>` page).
 
 import type { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { AuthError, loginUser } from "@/services/auth.service";
+import { parseSupermarketId } from "@/services/supermarket.service";
 import { REFRESH_TOKEN_TTL_SECONDS, env } from "@/lib/env";
 
 export async function POST(request: NextRequest) {
@@ -10,13 +13,27 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => null)) as {
       username?: string;
       password?: string;
+      supermarketId?: string | null;
     } | null;
 
     if (!body || typeof body !== "object") {
       return json({ detail: "Username and password are required." }, { status: 400 });
     }
 
-    const result = await loginUser(body.username ?? "", body.password ?? "");
+    const supermarketId = parseSupermarketId(body.supermarketId);
+    if (supermarketId === undefined) {
+      return json({ detail: "Invalid supermarket id." }, { status: 400 });
+    }
+    if (supermarketId === null) {
+      return json(
+        { detail: "Select your supermarket to sign in." },
+        { status: 400 },
+      );
+    }
+
+    const result = await loginUser(body.username ?? "", body.password ?? "", {
+      supermarketId,
+    });
 
     const res = json({
       access: result.access,

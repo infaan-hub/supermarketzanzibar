@@ -2,8 +2,10 @@
 //
 // Handles PBKDF2-SHA256 verification (compatible with migrated Django users),
 // JWT access + rotating refresh tokens persisted in `refresh_token` (with
-// graceful stateless fallback if that table is not migrated yet), registration,
-// first-admin bootstrap, and profile/password updates.
+// graceful stateless fallback if that table is not migrated yet), scoped
+// sign-in (administrators at the admin login; managers/marketmasters only at
+// their own supermarket's login; viewers cannot sign in), and
+// profile/password updates.
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -18,7 +20,12 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from "@/lib/auth/jwt";
-import { ALL_ROLES, normalizeRole } from "@/lib/auth/roles";
+import {
+  ALL_ROLES,
+  canSignInAtAdminLogin,
+  canSignInAtStoreLogin,
+  normalizeRole,
+} from "@/lib/auth/roles";
 import { supermarketSeatError } from "@/services/supermarket.service";
 import { storeAssignmentError } from "@/lib/supermarket-access";
 import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
@@ -131,7 +138,18 @@ export async function issueTokenPair(user: {
   return { access, refresh };
 }
 
-export async function loginUser(identifierRaw: string, passwordRaw: string) {
+export interface LoginScope {
+  /** Store login: only managers/marketmasters assigned to this supermarket. */
+  supermarketId?: bigint | null;
+  /** Administrator login: only `admin` accounts. */
+  adminOnly?: boolean;
+}
+
+export async function loginUser(
+  identifierRaw: string,
+  passwordRaw: string,
+  scope: LoginScope = {},
+) {
   const identifier = (identifierRaw ?? "").trim();
   const password = passwordRaw ?? "";
 
@@ -158,6 +176,38 @@ export async function loginUser(identifierRaw: string, passwordRaw: string) {
 
   if (!user.isActive) {
     throw new AuthError("This account is disabled.", 403, "forbidden");
+  }
+
+  // Scoped sign-in gates (checked only after the password matches, so they
+  // never leak account existence to unauthenticated callers):
+  // - administrator login: `admin` accounts only;
+  // - supermarket login: managers/marketmasters assigned to that supermarket
+  //   only (admins and viewers are rejected there);
+  // - viewer accounts can sign in nowhere.
+  if (scope.adminOnly) {
+    if (!canSignInAtAdminLogin(user.role)) {
+      throw new AuthError(
+        "This account is not an administrator. Use your supermarket login page.",
+        403,
+        "forbidden",
+      );
+    }
+  } else if (scope.supermarketId) {
+    if (
+      !canSignInAtStoreLogin(user.role, user.supermarketId, scope.supermarketId)
+    ) {
+      throw new AuthError(
+        "This account is not assigned to this supermarket.",
+        403,
+        "forbidden",
+      );
+    }
+  } else {
+    throw new AuthError(
+      "Select your supermarket or administrator login to sign in.",
+      400,
+      "bad_request",
+    );
   }
 
   await prisma.user
@@ -227,6 +277,14 @@ export async function refreshTokens(refreshToken: string) {
       "invalid_credentials",
     );
   }
+  // Viewer accounts cannot sign in, so they cannot refresh a session either.
+  if (normalizeRole(user.role) === "viewer") {
+    throw new AuthError(
+      "Viewer accounts cannot sign in.",
+      401,
+      "invalid_credentials",
+    );
+  }
 
   const newJti = randomJti();
   if (trackTable) {
@@ -267,11 +325,6 @@ export async function logoutUser(
   } catch {
     // Ignore invalid/expired tokens or missing table on sign-out.
   }
-}
-
-export async function hasAnyAdmin(): Promise<boolean> {
-  const count = await prisma.user.count({ where: { role: "admin" } });
-  return count > 0;
 }
 
 export interface RegisterInput {
@@ -320,41 +373,6 @@ async function ensureUniqueUserFields(
   ) {
     throw new AuthError("A user with that phone already exists.", 400, "bad_request");
   }
-}
-
-/**
- * Public registration is first-admin bootstrap only: while zero admin
- * users exist it creates the initial administrator account; once an admin
- * exists, public registration is closed (staff accounts are created by an
- * admin from the Users page).
- */
-export async function registerPublicUser(input: RegisterInput) {
-  await ensureUniqueUserFields(input.username, input.email, input.phone);
-  const adminExists = await hasAnyAdmin();
-  if (adminExists) {
-    throw new AuthError(
-      "Registration is closed. Ask an administrator for an account.",
-      403,
-      "forbidden",
-    );
-  }
-
-  const user = await prisma.user.create({
-    data: {
-      username: input.username,
-      email: input.email.toLowerCase(),
-      fullName: input.fullName,
-      phone: input.phone,
-      address: input.address || "",
-      role: "admin",
-      isActive: true,
-      isStaff: true,
-      isSuperuser: true,
-      password: hashPassword(input.password),
-    },
-  });
-
-  return toAuthUserDTO(user);
 }
 
 /** Admin-only account creation supporting all application roles. */

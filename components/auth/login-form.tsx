@@ -1,20 +1,35 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { MarketplaceMark } from "@/components/ui/icons";
 import { useAuth } from "@/components/auth/auth-provider";
-import { fetchBootstrap, loginRequest } from "@/lib/api";
 import {
   canAccessPath,
   defaultHomeForRole,
   portalHref,
 } from "@/lib/auth/roles";
+import type { LoginResponse } from "@/types/api";
 
-function LoginForm() {
+/**
+ * Shared sign-in form for the scoped login pages: each supermarket's
+ * `/login/<id>` page and the administrator `/admin-admin/login` page. The
+ * `submit` callback performs the scoped credential check server-side.
+ */
+export function LoginForm({
+  heading,
+  description,
+  submit,
+  extra,
+}: {
+  heading: string;
+  description?: string;
+  submit: (username: string, password: string) => Promise<LoginResponse>;
+  extra?: React.ReactNode;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setSession, user } = useAuth();
@@ -23,7 +38,6 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [needsAdmin, setNeedsAdmin] = useState(false);
 
   const rawNext = searchParams.get("next") || "";
   const safeNext =
@@ -45,12 +59,6 @@ function LoginForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, safeNext, user]);
 
-  useEffect(() => {
-    fetchBootstrap()
-      .then((res) => setNeedsAdmin(!res.hasAdmin))
-      .catch(() => undefined);
-  }, []);
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -61,7 +69,7 @@ function LoginForm() {
 
     setLoading(true);
     try {
-      const data = await loginRequest(username.trim(), password);
+      const data = await submit(username.trim(), password);
       setSession(data.access, data.user);
       router.replace(resolveLanding(data.user.role));
     } catch (err) {
@@ -88,33 +96,16 @@ function LoginForm() {
           </Link>
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              Sign in to your account
+              {heading}
             </h1>
-            <p className="text-sm text-muted">
-              Enter your staff or partner credentials to continue.
-            </p>
+            {description && (
+              <p className="text-sm text-muted">{description}</p>
+            )}
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-white p-6 shadow-card">
-          {needsAdmin && (
-            <div className="mb-4 rounded-md border border-primary/25 bg-primary-soft p-3 text-xs">
-              <p className="font-semibold text-foreground">
-                First-time store setup
-              </p>
-              <p className="mt-0.5 text-muted">
-                No administrator exists yet.{" "}
-                <Link
-                  href="/register"
-                  className="font-medium text-primary underline"
-                >
-                  Create the first admin account
-                </Link>
-                .
-              </p>
-            </div>
-          )}
-
+          {extra}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {error && (
               <div
@@ -172,23 +163,11 @@ function LoginForm() {
         </div>
 
         <p className="text-center text-xs text-muted">
-          <Link href="/register" className="font-medium text-foreground hover:text-primary hover:underline">
-            Create an account
-          </Link>
-          <span className="mx-2 text-border-hover">·</span>
           <Link href="/" className="font-medium text-foreground hover:text-primary hover:underline">
-            Back to store
+            Choose your supermarket
           </Link>
         </p>
       </div>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginForm />
-    </Suspense>
   );
 }

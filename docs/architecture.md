@@ -5,7 +5,7 @@
 ### Existing Stack Verified (`E:\supermarketzanzibar`)
 - **Framework:** Next.js `15.5.27` (App Router), React `19.2.0`, TypeScript `5.9.0` (`strict: true`), Tailwind CSS `4.3.3`.
 - **Database:** Neon PostgreSQL via Prisma ORM `6.19.3` preserving existing Django table names (`supermarketzanzibar_*`) plus `supermarketzanzibar_productbarcode` and `refresh_token`.
-- **Existing Pages (21):** `/`, `/pos`, `/shopping-cart`, `/sales`, `/sales/[id]`, `/receipt`, `/receipt/[id]`, `/payments`, `/products`, `/products/[id]`, `/categories`, `/stock`, `/stock/movements`, `/barcodes`, `/reports`, `/users`, `/profile`, `/settings`, `/login`, `/register`, `/unauthorized`.
+- **Existing Pages (21):** `/`, `/pos`, `/shopping-cart`, `/sales`, `/sales/[id]`, `/receipt`, `/receipt/[id]`, `/payments`, `/products`, `/products/[id]`, `/categories`, `/stock`, `/stock/movements`, `/barcodes`, `/reports`, `/users`, `/profile`, `/settings`, `/login/[id]`, `/admin-admin/login`, `/unauthorized`.
 - **Existing API Routes (32):** Full REST surface with JWT Bearer access tokens (30m) + rotating `HttpOnly` refresh cookies (7d), single-flight client auto-refresh (`lib/api.ts`), and server-side RBAC guards (`lib/auth/request.ts`, `lib/auth/roles.ts`).
 - **Existing Capabilities Preserved:** Code 128 barcode scanning/printing (`bwip-js`, `@zxing/browser`), visual camera item counter (`lib/visual-item-detection.ts`), transactional checkout with server-side DB pricing and conditional stock deduction, East Africa timezone (`Africa/Dar_es_Salaam`) analytics & Z-Reports.
 

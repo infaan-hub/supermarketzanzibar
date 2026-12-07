@@ -21,6 +21,8 @@ import type {
   Product,
   ProductDetail,
   ProductsResponse,
+  PublicSupermarketResponse,
+  PublicSupermarketsResponse,
   ReportsResponse,
   SaleDetail,
   SalesResponse,
@@ -268,8 +270,21 @@ function queryString(options?: ListOptions): string {
 export async function loginRequest(
   username: string,
   password: string,
+  supermarketId: string,
 ): Promise<LoginResponse> {
   return request<LoginResponse>("/api/auth/login", {
+    method: "POST",
+    skipAuth: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password, supermarketId }),
+  });
+}
+
+export async function adminLoginRequest(
+  username: string,
+  password: string,
+): Promise<LoginResponse> {
+  return request<LoginResponse>("/api/auth/admin-login", {
     method: "POST",
     skipAuth: true,
     headers: { "Content-Type": "application/json" },
@@ -329,8 +344,17 @@ export async function deleteProfileImage(): Promise<{
   });
 }
 
-export async function fetchBootstrap(): Promise<{ hasAdmin: boolean }> {
-  return request<{ hasAdmin: boolean }>("/api/auth/bootstrap", { skipAuth: true });
+export async function fetchPublicSupermarkets(): Promise<PublicSupermarketsResponse> {
+  return request<PublicSupermarketsResponse>("/api/supermarkets", { skipAuth: true });
+}
+
+export async function fetchPublicSupermarket(
+  id: string,
+): Promise<PublicSupermarketResponse> {
+  return request<PublicSupermarketResponse>(
+    `/api/supermarkets/${encodeURIComponent(id)}`,
+    { skipAuth: true },
+  );
 }
 
 /* ------------------------------------------------------------------ */

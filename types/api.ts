@@ -232,6 +232,24 @@ export interface SupermarketsResponse {
   supermarkets: Supermarket[];
 }
 
+/** Public display fields exposed to signed-out visitors (picker & login). */
+export interface PublicSupermarket {
+  id: string;
+  name: string;
+  location: string;
+  phone: string;
+  image_available: boolean;
+  image_url: string | null;
+}
+
+export interface PublicSupermarketsResponse {
+  supermarkets: PublicSupermarket[];
+}
+
+export interface PublicSupermarketResponse {
+  supermarket: PublicSupermarket;
+}
+
 export interface SupermarketStaffMember {
   id: string;
   username: string;

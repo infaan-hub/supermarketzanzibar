@@ -21,22 +21,24 @@ npx prisma migrate deploy
 npm run dev
 ```
 
-4. If the database has zero admin accounts yet, open `/register` to create the initial **Administrator** account (first-admin bootstrap). Thereafter, admins manage staff accounts from `/users`. Every manager/marketmaster must be assigned to one supermarket.
+4. Administrator accounts are seeded directly in the database (there is no public registration page). Thereafter, admins manage staff accounts from `/users`. Every manager/marketmaster must be assigned to one supermarket.
 
 ## Authentication & RBAC
 
 - **JWT Access Tokens** (30m) sent via `Authorization: Bearer <token>`.
 - **Rotating Refresh Tokens** (7d) stored in an `HttpOnly`, `SameSite=Lax` cookie (`refresh_token`) with single-flight automatic refresh in `lib/api.ts`.
 - **Roles & Multi-Portal Routing:**
-  - **Guest (no login)** — `/` redirects to `/login`; signing in lands on the role's portal home.
-  - `admin` — **All Admin pages start with `/admin/`** (`/admin`, `/admin/management`, `/admin/pos`, `/admin/products`, `/admin/users`, `/admin/settings`, etc.). Admins can enter and manage any supermarket.
+  - **Guest (no login)** — `/` is a supermarket picker: each supermarket links to its own `/login/<supermarketId>` sign-in page (its assigned managers/marketmasters only), plus an **Administrator login** at `/admin-admin/login`. Signing in lands on the role's portal home.
+  - `admin` — **All Admin pages start with `/admin/`** (`/admin`, `/admin/management`, `/admin/pos`, `/admin/products`, `/admin/users`, `/admin/settings`, etc.). Admins can enter and manage any supermarket and sign in only at `/admin-admin/login`.
   - `marketmaster` — Market portal (`/market/*`): POS, sales, payments, products, categories, barcodes — scoped to their assigned supermarket.
   - `manager` — Manager portal (`/manager/*`): inventory, stock, products, POS, reports — scoped to their assigned supermarket.
-  - `viewer` — read-only exploration of Dashboard, Products, and Categories.
+  - `viewer` — read-only exploration of Dashboard, Products, and Categories. Viewer accounts cannot sign in.
 
 ## Pages
 
-- `/` — Root redirector: signed-in staff land on their portal home; guests go to `/login`
+- `/` — Supermarket picker for guests (each links to its own `/login/[id]`); signed-in staff land on their portal home
+- `/login/[id]` — Per-supermarket sign-in for its assigned managers and marketmasters only
+- `/admin-admin/login` — Administrator sign-in (admin accounts only)
 - `/dashboard` (portal dashboards at `/admin`, `/manager`, `/market`) — Analytics dashboard in the `Africa/Dar_es_Salaam` timezone, per-supermarket for admins
 - `/admin/management` — Enter any supermarket to manage its products, categories, and stock (`/admin/management/:id/product`, `/admin/management/:id/category`)
 - `/pos` — Unified Point of Sale (barcode scanning + idempotent atomic checkout)

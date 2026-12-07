@@ -2,15 +2,20 @@
 // API routes, AuthProvider, Sidebar, Header, and pages.
 //
 // Portal layout:
-// - Guest (no login): `/` (redirects to login or the portal home),
-//   `/login`, `/register`, `/unauthorized`.
+// - Guest (no login): `/` (supermarket picker linking to each store's own
+//   login page), `/login/<supermarketId>`, `/admin-admin/login`,
+//   `/unauthorized`.
 // - Admin (`admin`): ALL management pages live under `/admin/*`, including user
-//   registration for `manager`, `marketmaster`, and other roles.
+//   registration for `manager`, `marketmaster`, and other roles. Admins sign
+//   in only at `/admin-admin/login`.
 // - Manager (`manager`): ALL manager pages live under `/manager/*` — inventory,
-//   stock, products, POS, reports.
+//   stock, products, POS, reports. Managers sign in only at their own
+//   supermarket's `/login/<supermarketId>` page.
 // - MarketMaster (`marketmaster`): ALL MarketMaster pages live under `/market/*` —
 //   POS (checkout, sales, payments) and all products (catalogue, categories, barcodes).
-// - Viewer (`viewer`): read-only exploration of overview and products.
+//   MarketMasters sign in only at their own supermarket's `/login/<id>` page.
+// - Viewer (`viewer`): read-only exploration of overview and products. Viewer
+//   accounts cannot sign in.
 
 export const ALL_ROLES = [
   "admin",
@@ -57,13 +62,82 @@ export const DASHBOARD_ROLES: readonly string[] = [
   "viewer",
 ];
 
-/** Paths accessible without signing in. */
-export const PUBLIC_PATHS = [
-  "/",
-  "/login",
-  "/register",
-  "/unauthorized",
-] as const;
+/** Paths accessible without signing in. Login pages are matched by helpers below. */
+export const PUBLIC_PATHS = ["/", "/unauthorized"] as const;
+
+/** Administrator sign-in page (admins only). */
+export const ADMIN_LOGIN_PATH = "/admin-admin/login";
+
+/** Supermarket id segment of a store login path (`/login/<id>`), or null. */
+export function storeLoginSupermarketId(pathname: string): string | null {
+  const match = pathname.match(/^\/login\/(\d+)\/?$/);
+  return match ? match[1] : null;
+}
+
+export function isStoreLoginPath(pathname: string): boolean {
+  return storeLoginSupermarketId(pathname) !== null;
+}
+
+export function isAdminLoginPath(pathname: string): boolean {
+  return pathname === ADMIN_LOGIN_PATH || pathname.startsWith(`${ADMIN_LOGIN_PATH}/`);
+}
+
+/**
+ * Sign-in page for an account: admins use the admin login; managers and
+ * marketmasters use their own supermarket's login page. Viewer accounts (and
+ * store staff with no supermarket assigned) have no sign-in page and land on
+ * the supermarket picker at `/`.
+ */
+export function loginPathForRole(
+  role: string | null | undefined,
+  supermarketId?: string | bigint | null,
+): string {
+  const normalized = normalizeRole(role);
+  if (normalized === "admin") return ADMIN_LOGIN_PATH;
+  if (
+    (normalized === "manager" || normalized === "marketmaster") &&
+    supermarketId !== null &&
+    supermarketId !== undefined &&
+    supermarketId !== ""
+  ) {
+    return `/login/${supermarketId.toString()}`;
+  }
+  return "/";
+}
+
+/**
+ * Where an unauthenticated visitor heading to `pathname` is sent to sign in:
+ * admin pages go to the admin login; everything else goes to the supermarket
+ * picker at `/` (staff then pick their own supermarket's login page).
+ */
+export function loginPathForPath(pathname: string): string {
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return ADMIN_LOGIN_PATH;
+  }
+  return "/";
+}
+
+/** True when `role` may sign in through the administrator login page. */
+export function canSignInAtAdminLogin(role: string | null | undefined): boolean {
+  return normalizeRole(role) === "admin";
+}
+
+/**
+ * True when an account may sign in through a specific supermarket's login
+ * page: managers and marketmasters assigned to that supermarket only.
+ */
+export function canSignInAtStoreLogin(
+  role: string | null | undefined,
+  userSupermarketId: bigint | string | null | undefined,
+  supermarketId: bigint | string,
+): boolean {
+  const normalized = normalizeRole(role);
+  if (normalized !== "manager" && normalized !== "marketmaster") return false;
+  if (userSupermarketId === null || userSupermarketId === undefined || userSupermarketId === "") {
+    return false;
+  }
+  return userSupermarketId.toString() === supermarketId.toString();
+}
 
 export function normalizeRole(role: string | null | undefined): string {
   return (role ?? "").trim().toLowerCase();
@@ -107,6 +181,7 @@ export function isExplorerRole(role: string | null | undefined): boolean {
 
 export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
+  if (isAdminLoginPath(pathname) || isStoreLoginPath(pathname)) return true;
   return PUBLIC_PATHS.some(
     (publicPath) =>
       publicPath !== "/" &&
@@ -117,10 +192,8 @@ export function isPublicPath(pathname: string): boolean {
 /** True for auth/status utility pages that render without app shell chrome. */
 export function isAuthUtilityPath(pathname: string): boolean {
   return (
-    pathname === "/login" ||
-    pathname.startsWith("/login/") ||
-    pathname === "/register" ||
-    pathname.startsWith("/register/") ||
+    isAdminLoginPath(pathname) ||
+    isStoreLoginPath(pathname) ||
     pathname === "/unauthorized" ||
     pathname.startsWith("/unauthorized/")
   );
@@ -150,8 +223,8 @@ export function portalHref(
   if (!path.startsWith("/")) return path;
   if (
     path === "/" ||
-    path.startsWith("/login") ||
-    path.startsWith("/register") ||
+    isAdminLoginPath(path) ||
+    isStoreLoginPath(path) ||
     path.startsWith("/unauthorized") ||
     path === "/admin" ||
     path.startsWith("/admin/") ||
@@ -402,7 +475,7 @@ export function roleDescription(role: string | null | undefined): string {
     case "marketmaster":
       return "Manages Point of Sale (POS), sales, payments, and all products, categories, and barcodes.";
     case "viewer":
-      return "Read-only access to overview and products.";
+      return "Read-only access to overview and products. Viewer accounts cannot sign in.";
     default:
       return "Store user account.";
   }

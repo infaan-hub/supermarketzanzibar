@@ -16,6 +16,8 @@ import {
   isManagerOnlyRole,
   isMarketMasterRole,
   isPublicPath,
+  loginPathForPath,
+  loginPathForRole,
   managerCanonicalRedirect,
   marketCanonicalRedirect,
 } from "@/lib/auth/roles";
@@ -95,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         pathname && pathname !== "/"
           ? `?next=${encodeURIComponent(pathname)}`
           : "";
-      router.replace(`/login${nextParam}`);
+      router.replace(`${loginPathForPath(pathname)}${nextParam}`);
       return;
     }
 
@@ -154,10 +156,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = React.useCallback(async () => {
+    const loginTarget = loginPathForRole(user?.role, user?.supermarket_id);
     await logoutRequest();
     setUser(null);
-    router.replace("/login");
-  }, [router]);
+    router.replace(loginTarget);
+  }, [router, user]);
 
   const value = React.useMemo<AuthContextValue>(
     () => ({
