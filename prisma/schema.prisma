@@ -37,6 +37,8 @@ model User {
   profileImageData        Bytes?    @map("profile_image_data")
   profileImageName        String    @default("") @map("profile_image_name") @db.VarChar(255)
   supermarketId           BigInt?   @map("supermarket_id")
+  failedLoginAttempts     Int       @default(0) @map("failed_login_attempts")
+  loginLockedAt           DateTime? @map("login_locked_at") @db.Timestamptz(6)
 
   supermarket            Supermarket?        @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   notifications    Notification[]  @relation("UserNotifications")

@@ -74,9 +74,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // disabled, role changed, or subscription ended) gets an explanation
       // on the sign-in page — the server's subscription detail when given.
       if (hadToken) {
+        const detailText = err instanceof ApiError ? err.message : "";
         const detail =
-          err instanceof ApiError && err.message.toLowerCase().includes("subscription")
-            ? err.message
+          detailText.toLowerCase().includes("subscription") ||
+          detailText.toLowerCase().includes("locked")
+            ? detailText
             : undefined;
         markSessionEnded(detail);
       }
@@ -129,7 +131,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (err instanceof ApiError && err.status === 401) {
           const detail = err.message;
           markSessionEnded(
-            detail.toLowerCase().includes("subscription")
+            detail.toLowerCase().includes("subscription") ||
+              detail.toLowerCase().includes("locked")
               ? detail
               : "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
           );

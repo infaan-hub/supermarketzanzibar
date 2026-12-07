@@ -35,6 +35,7 @@ import {
   sweepSubscriptionExpiry,
 } from "@/lib/notifications";
 import {
+  ACCOUNT_LOCKOUT_MAX_FAILURES,
   checkLoginRateLimit,
   clearLoginFailures,
   recordLoginFailure,
@@ -215,7 +216,7 @@ export async function loginUser(
 
   // Rate limit before any credential work: too many recent failures for
   // this identifier/IP blocks further attempts until the window passes.
-  const rateLimit = checkLoginRateLimit(identifier, scope.ip ?? null);
+  const rateLimit = checkLoginRateLimit(scope.ip ?? null);
   if (rateLimit.blocked) {
     const minutes = Math.max(1, Math.ceil(rateLimit.retryAfterSeconds / 60));
     throw new AuthError(
@@ -239,7 +240,35 @@ export async function loginUser(
     !isUsablePassword(user.password) ||
     !verifyPassword(password, user.password)
   ) {
-    recordLoginFailure(identifier, scope.ip ?? null);
+    recordLoginFailure(scope.ip ?? null);
+    // Persistent account lockout: existing accounts lock after
+    // ACCOUNT_LOCKOUT_MAX_FAILURES failures until an admin unblocks.
+    if (user) {
+      const attempts = user.failedLoginAttempts + 1;
+      const lockNow =
+        !user.loginLockedAt && attempts >= ACCOUNT_LOCKOUT_MAX_FAILURES;
+      await prisma.user
+        .update({
+          where: { id: user.id },
+          data: {
+            failedLoginAttempts: attempts,
+            ...(lockNow ? { loginLockedAt: new Date() } : {}),
+          },
+        })
+        .catch(() => undefined);
+      if (lockNow) {
+        await notifyAdmins({
+          type: "ACCOUNT_LOCKED",
+          severity: "critical",
+          title: "Account locked after failed sign-ins",
+          body: `@${user.username} was locked after ${attempts} failed sign-in attempts. Unblock it from the Users page.`,
+          linkPath: "/users",
+          entityType: "USER",
+          entityId: user.id.toString(),
+          supermarketId: user.supermarketId,
+        }).catch(() => undefined);
+      }
+    }
     if (recordFailedLoginAttempt(identifier)) {
       await notifyAdmins({
         type: "FAILED_LOGIN_BURST",
@@ -258,6 +287,14 @@ export async function loginUser(
     throw new AuthError("This account is disabled.", 403, "forbidden");
   }
 
+  if (user.loginLockedAt) {
+    throw new AuthError(
+      "This account is locked after too many failed sign-in attempts. Ask an administrator to unblock it.",
+      403,
+      "forbidden",
+    );
+  }
+
   // Scoped sign-in gates (checked only after the password matches, so they
   // never leak account existence to unauthenticated callers):
   // - administrator login: `admin` accounts only;
@@ -266,7 +303,7 @@ export async function loginUser(
   // - viewer accounts can sign in nowhere.
   if (scope.adminOnly) {
     if (!canSignInAtAdminLogin(user.role)) {
-      recordLoginFailure(identifier, scope.ip ?? null);
+      recordLoginFailure(scope.ip ?? null);
       if (recordFailedLoginAttempt(identifier)) {
         await notifyAdmins({
           type: "WRONG_LOGIN_PAGE",
@@ -288,7 +325,7 @@ export async function loginUser(
     if (
       !canSignInAtStoreLogin(user.role, user.supermarketId, scope.supermarketId)
     ) {
-      recordLoginFailure(identifier, scope.ip ?? null);
+      recordLoginFailure(scope.ip ?? null);
       if (recordFailedLoginAttempt(identifier)) {
         await notifyAdmins({
           type: "WRONG_LOGIN_PAGE",
@@ -323,7 +360,12 @@ export async function loginUser(
   }
 
   clearFailedLoginAttempts(identifier);
-  clearLoginFailures(identifier, scope.ip ?? null);
+  clearLoginFailures(scope.ip ?? null);
+  if (user.failedLoginAttempts > 0) {
+    await prisma.user
+      .update({ where: { id: user.id }, data: { failedLoginAttempts: 0 } })
+      .catch(() => undefined);
+  }
 
   // Surface any due subscription expiry notice in the inbox right away.
   await sweepSubscriptionExpiry(user).catch(() => undefined);
@@ -399,6 +441,13 @@ export async function refreshTokens(refreshToken: string) {
   if (normalizeRole(user.role) === "viewer") {
     throw new AuthError(
       "Viewer accounts cannot sign in.",
+      401,
+      "invalid_credentials",
+    );
+  }
+  if (user.loginLockedAt) {
+    throw new AuthError(
+      "This account is locked after too many failed sign-in attempts. Ask an administrator to unblock it.",
       401,
       "invalid_credentials",
     );

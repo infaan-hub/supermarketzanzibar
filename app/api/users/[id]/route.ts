@@ -211,6 +211,11 @@ export async function PATCH(
     if (!nextActive) disabledAccount = true;
   }
 
+  if (body.unlockAccount === true) {
+    data.loginLockedAt = null;
+    data.failedLoginAttempts = 0;
+  }
+
   if (typeof body.password === "string" && body.password.length > 0) {
     if (body.password.length < 8) {
       return badRequest("Password must be at least 8 characters.");
@@ -237,6 +242,8 @@ export async function PATCH(
           address: true,
           role: true,
           isActive: true,
+          failedLoginAttempts: true,
+          loginLockedAt: true,
           supermarketId: true,
           lastLogin: true,
           createdAt: true,
@@ -303,6 +310,8 @@ export async function PATCH(
       address: updated.address ?? "",
       role: updated.role,
       is_active: updated.isActive,
+      failedLoginAttempts: updated.failedLoginAttempts,
+      loginLockedAt: updated.loginLockedAt,
       supermarket_id: updated.supermarketId
         ? updated.supermarketId.toString()
         : null,

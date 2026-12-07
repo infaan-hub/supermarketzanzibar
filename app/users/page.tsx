@@ -308,6 +308,22 @@ export default function UsersPage() {
     }
   };
 
+  const handleUnblockUser = async (userId: string) => {
+    setBusyId(userId);
+    setFormError(null);
+    try {
+      await updateUser(userId, { unlockAccount: true });
+      toast.success("Account unblocked.");
+      refresh();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Unable to unblock account.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDeleteUser = async (target: User) => {
     if (currentUser?.id === target.id) return;
     if (
@@ -922,9 +938,13 @@ export default function UsersPage() {
                       </Select>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={u.is_active ? "success" : "danger"}>
-                        {u.is_active ? "Active" : "Disabled"}
-                      </Badge>
+                      {u.loginLockedAt ? (
+                        <Badge variant="danger">Locked</Badge>
+                      ) : (
+                        <Badge variant={u.is_active ? "success" : "danger"}>
+                          {u.is_active ? "Active" : "Disabled"}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted">
                       {formatDate(u.createdAt)}
@@ -939,6 +959,17 @@ export default function UsersPage() {
                         >
                           Edit
                         </Button>
+                        {u.loginLockedAt && (
+                          <Button
+                            size="sm"
+                            variant="success"
+                            disabled={busyId === u.id}
+                            isLoading={busyId === u.id}
+                            onClick={() => void handleUnblockUser(u.id)}
+                          >
+                            Unblock
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant={u.is_active ? "ghost" : "success"}

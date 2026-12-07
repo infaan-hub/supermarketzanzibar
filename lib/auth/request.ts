@@ -90,6 +90,14 @@ export async function authenticateTokenString(
   if (!user || !user.isActive) {
     return { ok: false, error: "User not found or inactive.", expired: false };
   }
+  if (user.loginLockedAt) {
+    return {
+      ok: false,
+      error:
+        "This account is locked after too many failed sign-in attempts. Ask an administrator to unblock it.",
+      expired: true,
+    };
+  }
   // Role changed since this token was issued: treat as expired so the client
   // refreshes — refresh also rejects the stale role, ending the session.
   if (normalizeRole(claims.role) !== normalizeRole(user.role)) {

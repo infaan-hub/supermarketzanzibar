@@ -222,6 +222,8 @@ export interface User {
   address?: string;
   role: string;
   is_active: boolean;
+  failedLoginAttempts?: number;
+  loginLockedAt?: string | null;
   supermarketId?: string | null;
   lastLogin?: string | null;
   createdAt: string;
