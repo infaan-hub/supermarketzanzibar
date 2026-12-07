@@ -51,11 +51,13 @@ export const env = {
   get vapidPrivateKey(): string {
     return optional(process.env.VAPID_PRIVATE_KEY);
   },
-  /** VAPID subject (mailto: or https URL identifying the sender). */
+  /** VAPID subject (mailto: or https URL identifying the sender). Apple
+   * Push rejects mailto subjects on non-resolving domains (BadJwtToken),
+   * so the production URL is used. */
   get vapidSubject(): string {
     return (
       optional(process.env.VAPID_SUBJECT) ||
-      "mailto:noreply@zansupermarket.local"
+      "https://infaanmarketplace.vercel.app"
     );
   },
   /** True when both VAPID keys are configured and Web Push can be sent. */

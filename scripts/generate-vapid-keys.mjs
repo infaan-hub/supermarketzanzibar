@@ -26,4 +26,4 @@ const uncompressedPoint = Buffer.concat([
 console.log("Paste these into your server environment (.env):");
 console.log(`VAPID_PUBLIC_KEY="${uncompressedPoint.toString("base64url")}"`);
 console.log(`VAPID_PRIVATE_KEY="${privateJwk.d}"`);
-console.log('VAPID_SUBJECT="mailto:noreply@zansupermarket.local"');
+console.log('VAPID_SUBJECT="https://infaanmarketplace.vercel.app"');
