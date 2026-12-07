@@ -1,8 +1,9 @@
-// Shared full-screen loading screen: brand logo with a short status line.
-// Used by the auth guard while the session resolves and by the route-level
-// `app/loading.tsx` during segment transitions.
+// Shared full-screen loading screen: small app icon (same mark and tile
+// size as the sidebar top) with a short status line. Used by the auth
+// guard while the session resolves and by the route-level `app/loading.tsx`
+// during segment transitions.
 
-import { MarketplaceLogo } from "@/components/ui/icons";
+import { MarketplaceMark } from "@/components/ui/icons";
 
 export function AppLoading() {
   return (
@@ -12,8 +13,8 @@ export function AppLoading() {
       aria-live="polite"
     >
       <div className="flex flex-col items-center gap-4 text-center">
-        <div className="animate-pulse rounded-2xl bg-[#FCFAEE] p-4 shadow-card">
-          <MarketplaceLogo className="h-auto w-52 max-w-full" />
+        <div className="flex h-11 w-11 animate-pulse items-center justify-center rounded-2xl bg-[#FCFAEE]">
+          <MarketplaceMark className="h-6 w-auto max-w-[80%]" />
         </div>
         <p className="text-xs font-medium text-muted">Loading..</p>
       </div>
