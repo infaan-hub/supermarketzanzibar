@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { useProducts } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
 import { usePosCart } from "@/hooks/usePosCart";
@@ -41,6 +42,7 @@ type OrderFulfillmentMode = "delivery" | "dine_in" | "takeaway";
 export default function PosPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const toast = useToast();
   const isViewOnly = isAdminRole(user?.role);
   // Manager and admin POS are catalogue views: the checkout ticket lives in
   // the dedicated shopping-cart page for these roles.
@@ -175,6 +177,7 @@ export default function PosPage() {
 
   const handleCompleteSale = async () => {
     const receipt = await cart.handleCheckout();
+    if (receipt) toast.success("Sale completed — receipt ready.");
     if (receipt?.saleId) {
       refresh();
       router.push(

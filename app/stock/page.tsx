@@ -28,6 +28,7 @@ import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { VisualItemCameraCounter } from "@/components/visual-item-camera-counter";
 import { StockAdjustments } from "@/components/stock/stock-adjustments";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useToast } from "@/components/ui/toast";
 import { useCategories } from "@/hooks/useCategories";
 import { useStock } from "@/hooks/useStock";
 import {
@@ -101,6 +102,7 @@ export function StockPageContent({
   showInventoryTools?: boolean;
 }) {
   const { user } = useAuth();
+  const toast = useToast();
   const isAdmin = isAdminRole(user?.role);
   const scopedSupermarketId =
     isManagerOnlyRole(user?.role) || isMarketMasterRole(user?.role)
@@ -262,7 +264,7 @@ export function StockPageContent({
           ? ` (${result.packages} × ${result.product.unitId} × ${result.product.quantityMultiplier})`
           : "";
 
-      setMovementMessage(
+      toast.success(
         `${action} ${result.units} base unit${result.units === 1 ? "" : "s"} of "${result.product.name}"${pack}. New stock: ${result.product.quantity}.`,
       );
       setMovementBarcode("");

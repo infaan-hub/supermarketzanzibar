@@ -23,14 +23,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePosCart } from "@/hooks/usePosCart";
+import { useToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/format";
 
 export default function ShoppingCartPage() {
   const cart = usePosCart();
   const router = useRouter();
+  const toast = useToast();
 
   const handleCheckout = async () => {
     const receipt = await cart.handleCheckout();
+    if (receipt) toast.success("Sale completed — receipt ready.");
     if (receipt?.saleId) {
       router.push(`/receipt/${encodeURIComponent(receipt.saleId)}`);
     } else if (receipt) {

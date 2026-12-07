@@ -87,7 +87,9 @@ export function NotificationsProvider({
   const [pushStatus, setPushStatus] =
     React.useState<PushStatusResponse | null>(null);
   const [pushPromptMode, setPushPromptMode] =
-    React.useState<"prompt" | "blocked" | "ios-install" | null>(null);
+    React.useState<"prompt" | "blocked" | "ios-install" | "unsupported" | null>(
+      null,
+    );
 
   const refresh = React.useCallback(async () => {
     if (!user) return;
@@ -172,6 +174,13 @@ export function NotificationsProvider({
         return false;
       }
       if (!isPushSupported()) {
+        // Unsupported browser (in-app webviews, very old Safari, ...):
+        // surface guidance instead of silently doing nothing.
+        const dismissedAt = Number(
+          window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) ?? 0,
+        );
+        if (Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS) return false;
+        setPushPromptMode("unsupported");
         return false;
       }
 
@@ -284,6 +293,10 @@ export function NotificationsProvider({
       // Notification API, which does not exist there).
       if (isIosDevice() && !isStandaloneDisplay()) {
         if (!cooldownActive) setPushPromptMode("ios-install");
+        return;
+      }
+      if (!isPushSupported()) {
+        if (!cooldownActive) setPushPromptMode("unsupported");
         return;
       }
       if (typeof Notification === "undefined") return;
@@ -414,6 +427,12 @@ function NotificationSheet() {
     typeof Notification !== "undefined" ? Notification.permission : undefined,
   );
   const iosInstallNeeded = isIosDevice() && !isStandaloneDisplay();
+  const pushUnsupported = Boolean(
+    pushStatus?.enabled &&
+      !pushStatus.subscribed &&
+      !iosInstallNeeded &&
+      !isPushSupported(),
+  );
 
   React.useEffect(() => {
     if (!open) {
@@ -560,6 +579,12 @@ function NotificationSheet() {
                 Home Screen), then open it from there to enable device
                 notifications.
               </p>
+            ) : pushUnsupported ? (
+              <p className="text-xs text-muted">
+                This browser doesn't support device notifications. Open this
+                site in Chrome, Edge, Firefox or Safari to enable them —
+                alerts still appear here in your inbox.
+              </p>
             ) : permission === "denied" ? (
               <p className="text-xs text-muted">
                 Device notifications are blocked in this browser. Enable them
@@ -600,7 +625,7 @@ function PushPermissionSheet({
   onAllow,
   onCheckAgain,
 }: {
-  mode: "prompt" | "blocked" | "ios-install";
+  mode: "prompt" | "blocked" | "ios-install" | "unsupported";
   onDismiss: () => void;
   onAllow: () => Promise<void>;
   onCheckAgain: () => Promise<void>;
@@ -609,6 +634,7 @@ function PushPermissionSheet({
   const [busy, setBusy] = React.useState(false);
   const blocked = mode === "blocked";
   const iosInstall = mode === "ios-install";
+  const unsupported = mode === "unsupported";
 
   React.useEffect(() => {
     const frame = requestAnimationFrame(() => setVisible(true));
@@ -649,14 +675,18 @@ function PushPermissionSheet({
               ? "Notifications are blocked on this device"
               : iosInstall
                 ? "Add to Home Screen for notifications"
-                : "Enable device notifications"}
+                : unsupported
+                  ? "Notifications aren't supported in this browser"
+                  : "Enable device notifications"}
           </h2>
           <p className="mt-1 max-w-sm text-sm text-muted">
             {blocked
               ? "This browser is blocking notifications from Marketplace Zanzibar, so instant alerts cannot reach this device. Allow notifications in your browser's site settings, then tap Check again."
               : iosInstall
                 ? "iPhone only delivers notifications to installed apps, not Safari tabs. Tap Share, choose Add to Home Screen, then open Marketplace Zanzibar from your home screen and tap Allow notifications."
-                : "Get instant alerts for low stock, pending payments, and other important updates — even when this tab is closed."}
+                : unsupported
+                  ? "This browser can't receive device notifications. Open Marketplace Zanzibar in Chrome, Edge, Firefox or Safari to enable them. You'll still get alerts in the notifications inbox."
+                  : "Get instant alerts for low stock, pending payments, and other important updates — even when this tab is closed."}
           </p>
           <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
             <Button
@@ -664,7 +694,7 @@ function PushPermissionSheet({
               className="w-full"
               isLoading={busy}
               onClick={async () => {
-                if (iosInstall) {
+                if (iosInstall || unsupported) {
                   onDismiss();
                   return;
                 }
@@ -682,11 +712,11 @@ function PushPermissionSheet({
             >
               {blocked
                 ? "Check again"
-                : iosInstall
+                : iosInstall || unsupported
                   ? "Got it"
                   : "Allow notifications"}
             </Button>
-            {!iosInstall && (
+            {!iosInstall && !unsupported && (
               <Button
                 size="lg"
                 variant="secondary"

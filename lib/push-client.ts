@@ -80,12 +80,27 @@ export async function subscribeDeviceToPush(
   await navigator.serviceWorker.ready;
 
   const existing = await registration.pushManager.getSubscription();
-  const subscription =
-    existing ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    }));
+  let subscription = existing;
+  if (existing) {
+    // A subscription created under a previous VAPID keypair can never be
+    // delivered to with the current key — replace it with a fresh one.
+    const currentKey = urlBase64ToUint8Array(publicKey);
+    const existingKey = existing.options.applicationServerKey;
+    const mismatch =
+      !existingKey ||
+      existingKey.byteLength !== currentKey.byteLength ||
+      Array.from(new Uint8Array(existingKey)).some(
+        (byte, index) => byte !== currentKey[index],
+      );
+    if (mismatch) {
+      await existing.unsubscribe().catch(() => undefined);
+      subscription = null;
+    }
+  }
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  });
 
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {

@@ -20,10 +20,12 @@ import {
 } from "@/components/pos/pos-ui";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useMarketPosCart } from "@/hooks/useMarketPosCart";
+import { useToast } from "@/components/ui/toast";
 import { formatMoney } from "@/lib/format";
 
 export default function MarketPosCartPage() {
   const router = useRouter();
+  const toast = useToast();
   const {
     groups,
     paymentMethod,
@@ -43,7 +45,10 @@ export default function MarketPosCartPage() {
 
   const handleConfirm = async () => {
     const receipt = await checkout();
-    if (receipt) router.push("/market/pos/receipt");
+    if (receipt) {
+      toast.success("Sale completed — receipt ready.");
+      router.push("/market/pos/receipt");
+    }
   };
 
   if (itemCount === 0) {
