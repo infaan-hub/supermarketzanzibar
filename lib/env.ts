@@ -43,6 +43,25 @@ export const env = {
     const value = optional(process.env.NOTIFICATION_TEST_ENABLED).toLowerCase();
     return value === "true" || value === "1";
   },
+  /** VAPID public key for Web Push (safe to expose to clients). */
+  get vapidPublicKey(): string {
+    return optional(process.env.VAPID_PUBLIC_KEY);
+  },
+  /** VAPID private key for Web Push (server-side only). */
+  get vapidPrivateKey(): string {
+    return optional(process.env.VAPID_PRIVATE_KEY);
+  },
+  /** VAPID subject (mailto: or https URL identifying the sender). */
+  get vapidSubject(): string {
+    return (
+      optional(process.env.VAPID_SUBJECT) ||
+      "mailto:noreply@zansupermarket.local"
+    );
+  },
+  /** True when both VAPID keys are configured and Web Push can be sent. */
+  get webPushEnabled(): boolean {
+    return Boolean(this.vapidPublicKey && this.vapidPrivateKey);
+  },
 };
 
 export const ACCESS_TOKEN_TTL_SECONDS = 30 * 60; // 30 minutes

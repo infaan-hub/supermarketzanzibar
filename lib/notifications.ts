@@ -9,6 +9,7 @@
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { sendPushToUser } from "@/lib/push";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { normalizeRole } from "@/lib/auth/roles";
 import { startOfZonedDay } from "@/lib/timezone";
@@ -68,6 +69,14 @@ export async function createNotification(
         dedupeKey: input.dedupeKey ?? null,
       },
     });
+
+    // Mirror to the recipient's devices via Web Push (no-op unless VAPID
+    // is configured). Bounded by the push timeout in lib/push.ts.
+    await sendPushToUser(input.recipientId, {
+      title: input.title,
+      body: input.body ?? "",
+      url: input.linkPath ?? "/",
+    }).catch(() => 0);
   } catch (error) {
     if (isMissingNotificationTable(error)) return;
     if (

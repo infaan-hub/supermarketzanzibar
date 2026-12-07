@@ -434,6 +434,8 @@ describe("notification trigger helpers", () => {
 describe("notification test env switch", () => {
   it("stays disabled unless NOTIFICATION_TEST_ENABLED is true/1", () => {
     const original = process.env.NOTIFICATION_TEST_ENABLED;
+    const originalPublic = process.env.VAPID_PUBLIC_KEY;
+    const originalPrivate = process.env.VAPID_PRIVATE_KEY;
     try {
       delete process.env.NOTIFICATION_TEST_ENABLED;
       expect(env.notificationTestEnabled).toBe(false);
@@ -445,9 +447,22 @@ describe("notification test env switch", () => {
       expect(env.notificationTestEnabled).toBe(true);
       process.env.NOTIFICATION_TEST_ENABLED = "1";
       expect(env.notificationTestEnabled).toBe(true);
+
+      // Web Push needs both VAPID keys.
+      delete process.env.VAPID_PUBLIC_KEY;
+      delete process.env.VAPID_PRIVATE_KEY;
+      expect(env.webPushEnabled).toBe(false);
+      process.env.VAPID_PUBLIC_KEY = "BTestPublicKey";
+      expect(env.webPushEnabled).toBe(false);
+      process.env.VAPID_PRIVATE_KEY = "TestPrivateKey";
+      expect(env.webPushEnabled).toBe(true);
     } finally {
       if (original === undefined) delete process.env.NOTIFICATION_TEST_ENABLED;
       else process.env.NOTIFICATION_TEST_ENABLED = original;
+      if (originalPublic === undefined) delete process.env.VAPID_PUBLIC_KEY;
+      else process.env.VAPID_PUBLIC_KEY = originalPublic;
+      if (originalPrivate === undefined) delete process.env.VAPID_PRIVATE_KEY;
+      else process.env.VAPID_PRIVATE_KEY = originalPrivate;
     }
   });
 

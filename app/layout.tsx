@@ -52,11 +52,11 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="bg-canvas text-foreground">
         <AuthProvider>
-          <NotificationsProvider>
-            <ToastProvider>
+          <ToastProvider>
+            <NotificationsProvider>
               <Shell title="Marketplace Zanzibar">{children}</Shell>
-            </ToastProvider>
-          </NotificationsProvider>
+            </NotificationsProvider>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

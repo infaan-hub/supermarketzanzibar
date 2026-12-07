@@ -73,7 +73,9 @@ export default function AdminNotificationTestPage() {
                 </code>{" "}
                 environment variable. Sending creates a bell notification for
                 every active account — signed-in devices will see it in the
-                notifications bottom sheet within about 30 seconds.
+                notifications bottom sheet within about 30 seconds. When Web
+                Push is configured (VAPID keys set), subscribed devices also
+                receive an instant browser push notification.
               </p>
               <Button
                 size="lg"

@@ -5,16 +5,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   fetchNotifications,
+  fetchPushStatus,
   markAllNotificationsRead,
   markNotificationRead,
+  subscribePushDevice,
 } from "@/lib/api";
+import { subscribeDeviceToPush } from "@/lib/push-client";
 import { portalHref } from "@/lib/auth/roles";
 import { formatRelativeDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CloseIcon } from "@/components/ui/icons";
-import type { AppNotification } from "@/types/api";
+import { BellIcon, CloseIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import type { AppNotification, PushStatusResponse } from "@/types/api";
 
 const POLL_MS = 30_000;
+const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
+const PUSH_PROMPT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface NotificationsContextValue {
   items: AppNotification[];
@@ -25,6 +32,8 @@ interface NotificationsContextValue {
   refresh: () => Promise<void>;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  pushStatus: PushStatusResponse | null;
+  requestDeviceNotifications: () => Promise<boolean>;
 }
 
 const NotificationsContext =
@@ -64,11 +73,16 @@ export function NotificationsProvider({
   children: React.ReactNode;
 }) {
   const { user } = useAuth();
+  const toast = useToast();
   const pathname = usePathname();
   const [items, setItems] = React.useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
   const [open, setOpen] = React.useState(false);
+  const [pushStatus, setPushStatus] =
+    React.useState<PushStatusResponse | null>(null);
+  const [pushPromptMode, setPushPromptMode] =
+    React.useState<"prompt" | "blocked" | null>(null);
 
   const refresh = React.useCallback(async () => {
     if (!user) return;
@@ -112,6 +126,114 @@ export function NotificationsProvider({
     await markAllNotificationsRead().catch(() => undefined);
   }, []);
 
+  const requestDeviceNotifications = React.useCallback(async (): Promise<boolean> => {
+    if (!pushStatus?.enabled || !pushStatus.publicKey) return false;
+    if (typeof Notification === "undefined") return false;
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return false;
+    const subscription = await subscribeDeviceToPush(pushStatus.publicKey);
+    if (!subscription) return false;
+    await subscribePushDevice(subscription);
+    setPushStatus((current) =>
+      current ? { ...current, subscribed: true } : current,
+    );
+    return true;
+  }, [pushStatus]);
+
+  // Automatic device detection: reconcile THIS device's browser push state
+  // with the server on sign-in.
+  // - permission granted -> subscribe silently (heals missing/expired
+  //   browser or server subscriptions without prompting);
+  // - permission not asked -> instantly show the bottom-sheet opt-in;
+  // - permission blocked -> instantly show the blocked bottom sheet with
+  //   recovery instructions. Both sheets respect a dismissal cooldown.
+  const reconcileDevicePush = React.useCallback(async (): Promise<boolean> => {
+    try {
+      const status = await fetchPushStatus();
+      setPushStatus(status);
+      if (!status.enabled || !status.publicKey) {
+        setPushPromptMode(null);
+        return false;
+      }
+      if (
+        typeof Notification === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        return false;
+      }
+
+      let browserSubscription: PushSubscription | null = null;
+      try {
+        const registration = await navigator.serviceWorker.register("/sw.js");
+        const ready = await navigator.serviceWorker.ready;
+        browserSubscription = await (
+          ready ?? registration
+        ).pushManager.getSubscription();
+      } catch {
+        return false;
+      }
+
+      const permission = Notification.permission;
+
+      if (permission === "granted" || browserSubscription) {
+        const plainSubscription = browserSubscription
+          ? browserSubscription.toJSON()
+          : await subscribeDeviceToPush(status.publicKey);
+        if (
+          !plainSubscription?.endpoint ||
+          !plainSubscription.keys?.p256dh ||
+          !plainSubscription.keys?.auth
+        ) {
+          return false;
+        }
+        await subscribePushDevice({
+          endpoint: plainSubscription.endpoint,
+          keys: {
+            p256dh: plainSubscription.keys.p256dh,
+            auth: plainSubscription.keys.auth,
+          },
+        }).catch(() => undefined);
+        setPushStatus((current) =>
+          current ? { ...current, subscribed: true } : current,
+        );
+        setPushPromptMode(null);
+        return true;
+      }
+
+      const dismissedAt = Number(
+        window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) ?? 0,
+      );
+      if (Date.now() - dismissedAt < PUSH_PROMPT_COOLDOWN_MS) return false;
+      setPushPromptMode(permission === "denied" ? "blocked" : "prompt");
+      return false;
+    } catch {
+      // Push unavailable — bell notifications still work.
+      return false;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!user) {
+      setPushStatus(null);
+      setPushPromptMode(null);
+      return;
+    }
+    void reconcileDevicePush();
+  }, [reconcileDevicePush, user]);
+
+  const dismissPushPrompt = React.useCallback(() => {
+    setPushPromptMode(null);
+    try {
+      window.localStorage.setItem(
+        PUSH_PROMPT_DISMISSED_KEY,
+        String(Date.now()),
+      );
+    } catch {
+      // ignore storage failures
+    }
+  }, []);
+
   const value = React.useMemo<NotificationsContextValue>(
     () => ({
       items,
@@ -122,24 +244,67 @@ export function NotificationsProvider({
       refresh,
       markRead,
       markAllRead,
+      pushStatus,
+      requestDeviceNotifications,
     }),
-    [items, loading, markAllRead, markRead, open, refresh, unreadCount],
+    [
+      items,
+      loading,
+      markAllRead,
+      markRead,
+      open,
+      pushStatus,
+      refresh,
+      requestDeviceNotifications,
+      unreadCount,
+    ],
   );
 
   return (
     <NotificationsContext.Provider value={value}>
       {children}
       <NotificationSheet />
+      {pushPromptMode && (
+        <PushPermissionSheet
+          mode={pushPromptMode}
+          onDismiss={dismissPushPrompt}
+          onAllow={async () => {
+            const ok = await requestDeviceNotifications();
+            dismissPushPrompt();
+            if (ok) toast.success("Device notifications enabled.");
+          }}
+          onCheckAgain={async () => {
+            const ok = await reconcileDevicePush();
+            if (ok) toast.success("Device notifications enabled.");
+          }}
+        />
+      )}
     </NotificationsContext.Provider>
   );
 }
 
 function NotificationSheet() {
   const { user } = useAuth();
+  const toast = useToast();
   const router = useRouter();
-  const { items, unreadCount, loading, open, setOpen, refresh, markRead, markAllRead } =
-    useNotifications();
+  const {
+    items,
+    unreadCount,
+    loading,
+    open,
+    setOpen,
+    refresh,
+    markRead,
+    markAllRead,
+    pushStatus,
+    requestDeviceNotifications,
+  } = useNotifications();
   const [visible, setVisible] = React.useState(false);
+  const [permission, setPermission] = React.useState<
+    NotificationPermission | undefined
+  >(() =>
+    typeof Notification !== "undefined" ? Notification.permission : undefined,
+  );
 
   React.useEffect(() => {
     if (!open) {
@@ -147,6 +312,9 @@ function NotificationSheet() {
       return;
     }
     void refresh();
+    setPermission(
+      typeof Notification !== "undefined" ? Notification.permission : undefined,
+    );
     const frame = requestAnimationFrame(() => setVisible(true));
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -273,6 +441,132 @@ function NotificationSheet() {
               ))}
             </div>
           )}
+        </div>
+
+        {pushStatus?.enabled && !pushStatus.subscribed && (
+          <div className="border-t border-border px-4 py-3">
+            {permission === "denied" ? (
+              <p className="text-xs text-muted">
+                Device notifications are blocked in this browser. Enable them
+                in your browser site settings to receive instant alerts.
+              </p>
+            ) : (
+              <Button
+                size="md"
+                className="w-full"
+                onClick={async () => {
+                  const ok = await requestDeviceNotifications();
+                  setPermission(
+                    typeof Notification !== "undefined"
+                      ? Notification.permission
+                      : undefined,
+                  );
+                  if (ok) toast.success("Device notifications enabled.");
+                }}
+              >
+                Enable device notifications
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Instant permission prompt shown as a bottom sheet as soon as a signed-in
+ * user is on a device without a push subscription. Tapping Allow triggers
+ * the browser's own permission dialog and subscribes this device.
+ */
+function PushPermissionSheet({
+  mode,
+  onDismiss,
+  onAllow,
+  onCheckAgain,
+}: {
+  mode: "prompt" | "blocked";
+  onDismiss: () => void;
+  onAllow: () => Promise<void>;
+  onCheckAgain: () => Promise<void>;
+}) {
+  const [visible, setVisible] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const blocked = mode === "blocked";
+
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-[95] print:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Enable device notifications"
+    >
+      <button
+        type="button"
+        aria-label="Dismiss"
+        onClick={onDismiss}
+        className={cn(
+          "absolute inset-0 cursor-default bg-black/50 transition-opacity duration-200",
+          visible ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <div
+        className={cn(
+          "absolute inset-x-0 bottom-0 mx-auto w-full max-w-2xl rounded-t-2xl bg-white px-5 pt-2 pb-6 shadow-2xl transition-transform duration-200",
+          visible ? "translate-y-0" : "translate-y-full",
+        )}
+      >
+        <div className="flex justify-center pb-3" aria-hidden="true">
+          <span className="h-1.5 w-10 rounded-full bg-border" />
+        </div>
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <BellIcon className="h-6 w-6" />
+          </span>
+          <h2 className="mt-3 text-base font-semibold text-foreground">
+            {blocked
+              ? "Notifications are blocked on this device"
+              : "Enable device notifications"}
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-muted">
+            {blocked
+              ? "This browser is blocking notifications from Marketplace Zanzibar, so instant alerts cannot reach this device. Allow notifications in your browser's site settings, then tap Check again."
+              : "Get instant alerts for low stock, pending payments, and other important updates — even when this tab is closed."}
+          </p>
+          <div className="mt-5 flex w-full max-w-sm flex-col gap-2">
+            <Button
+              size="lg"
+              className="w-full"
+              isLoading={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  if (blocked) {
+                    await onCheckAgain();
+                  } else {
+                    await onAllow();
+                  }
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {blocked ? "Check again" : "Allow notifications"}
+            </Button>
+            <Button
+              size="lg"
+              variant="secondary"
+              className="w-full"
+              onClick={onDismiss}
+            >
+              Not now
+            </Button>
+          </div>
         </div>
       </div>
     </div>

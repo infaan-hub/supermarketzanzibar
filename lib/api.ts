@@ -24,6 +24,7 @@ import type {
   ProductsResponse,
   PublicSupermarketResponse,
   PublicSupermarketsResponse,
+  PushStatusResponse,
   ReportsResponse,
   SaleDetail,
   SalesResponse,
@@ -395,6 +396,33 @@ export async function sendTestNotification(): Promise<{ recipients: number }> {
       body: JSON.stringify({}),
     },
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Web Push device subscriptions                                      */
+/* ------------------------------------------------------------------ */
+
+export async function fetchPushStatus(): Promise<PushStatusResponse> {
+  return request<PushStatusResponse>("/api/push/status", { bypassCache: true });
+}
+
+export async function subscribePushDevice(subscription: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}): Promise<void> {
+  await request("/api/push/subscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription }),
+  });
+}
+
+export async function unsubscribePushDevice(endpoint: string): Promise<void> {
+  await request("/api/push/unsubscribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint }),
+  });
 }
 
 /** Tell other administrators that store/POS settings changed (settings are

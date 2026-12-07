@@ -53,6 +53,12 @@ export interface NotificationsResponse {
   unreadCount: number;
 }
 
+export interface PushStatusResponse {
+  enabled: boolean;
+  publicKey: string | null;
+  subscribed: boolean;
+}
+
 // ---- Products --------------------------------------------------------------
 
 export interface ProductCategory {

@@ -46,6 +46,10 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261206040000_add_notifications/migration.sql",
   ),
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261206050000_add_push_subscriptions/migration.sql",
+  ),
   // Data cleanup runs last and is idempotent (matches nothing once done).
   path.resolve(
     __dirname,
