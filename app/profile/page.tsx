@@ -229,7 +229,7 @@ export default function ProfilePage() {
     : `/api/auth/me/image?u=${encodeURIComponent(user.id)}&b=${encodeURIComponent(imageBust || "1")}`;
 
   return (
-    <div className="mx-auto max-w-[1040px] space-y-6">
+    <div className="mx-auto max-w-[1040px] space-y-4 sm:space-y-6">
       <PageHeader
         title="My Profile"
         description={`@${user.username}${user.last_login ? ` · Last sign-in ${formatBusinessDateTime(user.last_login)}` : ""}`}
@@ -245,13 +245,13 @@ export default function ProfilePage() {
 
       {/* Profile Image Card */}
       <Card>
-        <CardHeader>
-          <CardTitle>Profile Image</CardTitle>
+        <CardHeader className="p-4 pb-1.5 sm:p-5">
+          <CardTitle className="text-sm sm:text-[15px]">Profile Image</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#4CAF50] bg-[#1c1c1e] text-xl font-bold text-white shadow-lg">
+        <CardContent className="p-4 pt-0 sm:p-5">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#4CAF50] bg-[#1c1c1e] text-base font-bold text-white shadow-lg sm:h-20 sm:w-20 sm:text-xl">
                 {hasPhoto ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
@@ -265,7 +265,7 @@ export default function ProfilePage() {
                 )}
               </div>
               <div>
-                <p className="font-display text-base font-bold text-white">
+                <p className="font-display text-sm font-bold text-white sm:text-base">
                   {user.full_name || user.username}
                 </p>
                 <p className="text-xs text-[#4CAF50]">
@@ -314,20 +314,20 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Personal Details</CardTitle>
+          <CardHeader className="p-4 pb-1.5 sm:p-5">
+            <CardTitle className="text-sm sm:text-[15px]">Personal Details</CardTitle>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveProfile} className="space-y-4">
+          <CardContent className="p-4 pt-0 sm:p-5">
+            <form onSubmit={handleSaveProfile} className="space-y-3 sm:space-y-4">
               {profileError && (
-                <div className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
+                <div className="rounded-md border border-danger/20 bg-danger/10 p-2.5 text-xs text-danger sm:p-3 sm:text-sm">
                   {profileError}
                 </div>
               )}
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Full Name</label>
+                <label className="text-xs font-medium sm:text-sm">Full Name</label>
                 <Input
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -335,7 +335,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Email</label>
+                <label className="text-xs font-medium sm:text-sm">Email</label>
                 <Input
                   type="email"
                   value={email}
@@ -344,7 +344,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Phone</label>
+                <label className="text-xs font-medium sm:text-sm">Phone</label>
                 <Input
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -352,7 +352,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Address</label>
+                <label className="text-xs font-medium sm:text-sm">Address</label>
                 <Input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
@@ -366,18 +366,18 @@ export default function ProfilePage() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Change Password</CardTitle>
+          <CardHeader className="p-4 pb-1.5 sm:p-5">
+            <CardTitle className="text-sm sm:text-[15px]">Change Password</CardTitle>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleChangePassword} className="space-y-4">
+          <CardContent className="p-4 pt-0 sm:p-5">
+            <form onSubmit={handleChangePassword} className="space-y-3 sm:space-y-4">
               {passwordError && (
-                <div className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
+                <div className="rounded-md border border-danger/20 bg-danger/10 p-2.5 text-xs text-danger sm:p-3 sm:text-sm">
                   {passwordError}
                 </div>
               )}
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">Current Password</label>
+                <label className="text-xs font-medium sm:text-sm">Current Password</label>
                 <Input
                   type="password"
                   autoComplete="current-password"
@@ -387,7 +387,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">New Password</label>
+                <label className="text-xs font-medium sm:text-sm">New Password</label>
                 <Input
                   type="password"
                   autoComplete="new-password"
@@ -398,7 +398,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium">
+                <label className="text-xs font-medium sm:text-sm">
                   Confirm New Password
                 </label>
                 <Input
@@ -422,34 +422,34 @@ export default function ProfilePage() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Device Notifications</CardTitle>
+          <CardHeader className="p-4 pb-1.5 sm:p-5">
+            <CardTitle className="text-sm sm:text-[15px]">Device Notifications</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2 p-4 pt-0 sm:space-y-3 sm:p-5">
             {pushStatus === null ? (
-              <p className="text-sm text-muted">
+              <p className="text-xs leading-snug text-muted sm:text-sm">
                 Checking notification settings…
               </p>
             ) : !pushStatus.enabled ? (
-              <p className="text-sm text-muted">
+              <p className="text-xs leading-snug text-muted sm:text-sm">
                 Device notifications aren't configured on this server yet.
                 You'll still receive alerts in the notifications inbox.
               </p>
             ) : iosInstallNeeded ? (
-              <p className="text-sm text-muted">
+              <p className="text-xs leading-snug text-muted sm:text-sm">
                 On iPhone, add this site to your Home Screen (Share → Add to
                 Home Screen), then open it from there and tap Enable
                 notifications.
               </p>
             ) : !isPushSupported() ? (
-              <p className="text-sm text-muted">
+              <p className="text-xs leading-snug text-muted sm:text-sm">
                 This browser doesn't support device notifications. Open this
                 site in Chrome, Edge, Firefox or Safari to enable them —
                 alerts still appear in your notifications inbox.
               </p>
             ) : deviceSubscribed ? (
               <>
-                <p className="text-sm text-muted">
+                <p className="text-xs leading-snug text-muted sm:text-sm">
                   Enabled on this device — you'll receive instant alerts
                   here, even when this tab is closed.
                 </p>
@@ -464,7 +464,7 @@ export default function ProfilePage() {
               </>
             ) : devicePermission === "denied" ? (
               <>
-                <p className="text-sm text-muted">
+                <p className="text-xs leading-snug text-muted sm:text-sm">
                   Notifications are blocked in this browser's settings. Allow
                   them in your browser's site settings, then tap Check again.
                 </p>
@@ -478,7 +478,7 @@ export default function ProfilePage() {
               </>
             ) : (
               <>
-                <p className="text-sm text-muted">
+                <p className="text-xs leading-snug text-muted sm:text-sm">
                   Get instant alerts on this device for low stock, pending
                   payments, and other important updates — even when this tab
                   is closed.
