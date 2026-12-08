@@ -39,6 +39,8 @@ model User {
   supermarketId           BigInt?   @map("supermarket_id")
   failedLoginAttempts     Int       @default(0) @map("failed_login_attempts")
   loginLockedAt           DateTime? @map("login_locked_at") @db.Timestamptz(6)
+  lastLoginDeviceId       String?   @map("last_login_device_id") @db.VarChar(80)
+  lastLoginIp             String?   @map("last_login_ip") @db.VarChar(64)
 
   supermarket            Supermarket?        @relation(fields: [supermarketId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   notifications    Notification[]  @relation("UserNotifications")

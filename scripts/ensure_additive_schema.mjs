@@ -66,6 +66,10 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261207020000_add_login_lockout/migration.sql",
   ),
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261207030000_add_last_login_device/migration.sql",
+  ),
   // Data cleanup runs last and is idempotent (matches nothing once done).
   path.resolve(
     __dirname,

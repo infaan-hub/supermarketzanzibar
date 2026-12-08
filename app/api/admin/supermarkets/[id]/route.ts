@@ -7,7 +7,9 @@ import { prisma } from "@/lib/db";
 import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
-import { notifyAdmins } from "@/lib/notifications";
+import { notifyAdmins, notifySupermarketUsers } from "@/lib/notifications";
+import { effectiveSubscriptionEnd } from "@/lib/subscription";
+import { formatBusinessDateTime } from "@/lib/format";
 import {
   countActiveSupermarketUsers,
   serializeSupermarket,
@@ -229,6 +231,46 @@ export async function PATCH(
         ? `Updated supermarket "${updated.name}" subscription (start ${subscriptionStart ? subscriptionStart.toISOString().slice(0, 16).replace("T", " ") : "not set"}, end ${subscriptionEnd ? subscriptionEnd.toISOString().slice(0, 16).replace("T", " ") : "not set"}, bonus ${subscriptionBonusDays} day(s)).`
         : `Updated supermarket "${updated.name}".`,
     });
+
+    // Subscription-change alert: when the window actually changed, tell
+    // the store's managers/marketmasters their new access dates (saving
+    // the same window again does not re-alert).
+    const sameInstant = (a: Date | null, b: Date | null) =>
+      a === null && b === null
+        ? true
+        : a !== null && b !== null && a.getTime() === b.getTime();
+    const windowChanged =
+      subscriptionTouched &&
+      (!sameInstant(subscriptionStart, current.subscriptionStartAt) ||
+        !sameInstant(subscriptionEnd, current.subscriptionEndAt) ||
+        subscriptionBonusDays !== current.subscriptionBonusDays);
+    if (windowChanged) {
+      const effectiveEnd = effectiveSubscriptionEnd(
+        subscriptionEnd,
+        subscriptionBonusDays,
+      );
+      const actor = guard.user.fullName || guard.user.username;
+      const body = effectiveEnd
+        ? `Your "${updated.name}" subscription was updated by ${actor}. Access ends on ${formatBusinessDateTime(effectiveEnd)}${subscriptionBonusDays > 0 ? ` (including ${subscriptionBonusDays} bonus day(s))` : ""}.${subscriptionStart && subscriptionStart.getTime() > Date.now() ? ` Access starts on ${formatBusinessDateTime(subscriptionStart)}.` : ""}`
+        : `Your "${updated.name}" subscription window was updated by ${actor}. No end date is set — contact your administrator to subscribe before signing in.`;
+      await notifySupermarketUsers(
+        supermarketId,
+        ["manager", "marketmaster"],
+        {
+          type: "SUBSCRIPTION_UPDATED",
+          severity:
+            !effectiveEnd || effectiveEnd.getTime() <= Date.now()
+              ? "warning"
+              : "info",
+          title: "Subscription updated",
+          body,
+          linkPath: `/login/${supermarketId.toString()}`,
+          entityType: "SUPERMARKET",
+          entityId: supermarketId.toString(),
+          excludeUserId: guard.user.id,
+        },
+      ).catch(() => undefined);
+    }
 
     return json(
       serializeSupermarket(updated, {

@@ -16,6 +16,7 @@ import {
   isStoreStaffRole,
   ownSupermarketId,
 } from "@/lib/supermarket-access";
+import { notifySupermarketUsers } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
   const guard = await requireExplorer(request);
@@ -166,6 +167,17 @@ export async function POST(request: NextRequest) {
     const category = await prisma.category.create({
       data: { name, description, supermarketId },
     });
+
+    await notifySupermarketUsers(supermarketId, ["manager", "marketmaster"], {
+      type: "CATEGORY_CREATED",
+      severity: "info",
+      title: "Category created",
+      body: `Category "${category.name}" was created by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/categories",
+      entityType: "CATEGORY",
+      entityId: category.id.toString(),
+      excludeUserId: guard.user.id,
+    }).catch(() => undefined);
 
     return created({
       id: category.id.toString(),

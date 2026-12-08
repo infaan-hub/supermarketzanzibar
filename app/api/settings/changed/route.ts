@@ -5,7 +5,7 @@
 import type { NextRequest } from "next/server";
 import { badRequest, json } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
-import { notifyAdmins } from "@/lib/notifications";
+import { notifyAdmins, notifySupermarketUsers } from "@/lib/notifications";
 import { parseSupermarketId } from "@/services/supermarket.service";
 
 export async function POST(request: NextRequest) {
@@ -35,6 +35,25 @@ export async function POST(request: NextRequest) {
     supermarketId,
     excludeUserId: guard.user.id,
   });
+
+  // A change scoped to one store also goes to that store's own
+  // managers/marketmasters, so they are not surprised by receipt/POS
+  // behavior changes at their till.
+  if (supermarketId) {
+    await notifySupermarketUsers(
+      supermarketId,
+      ["manager", "marketmaster"],
+      {
+        type: "SETTINGS_CHANGED",
+        severity: "info",
+        title: "Store settings changed",
+        body: summary,
+        linkPath: "/settings",
+        supermarketId,
+        excludeUserId: guard.user.id,
+      },
+    ).catch(() => undefined);
+  }
 
   return json({ ok: true });
 }

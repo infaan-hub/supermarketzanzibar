@@ -23,6 +23,7 @@ import {
   ensureUnsoldUnitBarcodes,
   listProductBarcodes,
 } from "@/services/barcode.service";
+import { notifySupermarketUsers } from "@/lib/notifications";
 
 const MAX_MONEY = new Prisma.Decimal("99999999.99");
 
@@ -151,11 +152,16 @@ export async function PATCH(
 
   // Supermarket isolation: only the owning supermarket's staff (or a
   // platform admin) may modify this product.
-  let currentProduct: { id: bigint; supermarketId: bigint | null } | null;
+  let currentProduct: {
+    id: bigint;
+    supermarketId: bigint | null;
+    name: string;
+    isActive: boolean;
+  } | null;
   try {
     currentProduct = await prisma.product.findUnique({
       where: { id: productId },
-      select: { id: true, supermarketId: true },
+      select: { id: true, supermarketId: true, name: true, isActive: true },
     });
   } catch (error) {
     console.error("Update product lookup failed:", error);
@@ -292,6 +298,25 @@ export async function PATCH(
       }),
     );
 
+    // Deactivation alert: a product vanishing from POS should never be a
+    // surprise — tell the owning store's managers/marketmasters (best-effort).
+    if (currentProduct.isActive && !updated.isActive) {
+      await notifySupermarketUsers(
+        updated.supermarketId ?? currentProduct.supermarketId,
+        ["manager", "marketmaster"],
+        {
+          type: "PRODUCT_DEACTIVATED",
+          severity: "warning",
+          title: "Product deactivated",
+          body: `"${updated.name}" was deactivated by ${guard.user.fullName || guard.user.username} and is now hidden from the POS.`,
+          linkPath: `/products/${productId.toString()}`,
+          entityType: "PRODUCT",
+          entityId: productId.toString(),
+          excludeUserId: guard.user.id,
+        },
+      ).catch(() => undefined);
+    }
+
     return json({
       id: updated.id.toString(),
       name: updated.name,
@@ -338,7 +363,7 @@ export async function DELETE(
   try {
     const existing = await prisma.product.findUnique({
       where: { id: productId },
-      select: { supermarketId: true },
+      select: { supermarketId: true, name: true, isActive: true },
     });
     if (!existing) {
       return notFound("Product not found.");
@@ -351,6 +376,25 @@ export async function DELETE(
       where: { id: productId },
       data: { isActive: false },
     });
+
+    // Deletion is an archive (isActive=false) — still warn the store's
+    // managers/marketmasters so the product disappearing is no surprise.
+    if (existing.isActive) {
+      await notifySupermarketUsers(
+        existing.supermarketId,
+        ["manager", "marketmaster"],
+        {
+          type: "PRODUCT_DELETED",
+          severity: "warning",
+          title: "Product deleted",
+          body: `"${existing.name}" was deleted by ${guard.user.fullName || guard.user.username} and is now hidden from the POS.`,
+          linkPath: `/products/${productId.toString()}`,
+          entityType: "PRODUCT",
+          entityId: productId.toString(),
+          excludeUserId: guard.user.id,
+        },
+      ).catch(() => undefined);
+    }
 
     return json({ detail: "Product deleted." });
   } catch (error) {

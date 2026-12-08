@@ -58,6 +58,8 @@ import {
 import {
   clearFailedLoginAttempts,
   FAILED_LOGIN_WINDOW_MS,
+  isLargeDiscount,
+  LARGE_DISCOUNT_THRESHOLD_PCT,
   NOTIFICATION_TTL_MS,
   recordFailedLoginAttempt,
   stockCrossing,
@@ -422,6 +424,17 @@ describe("notification trigger helpers", () => {
     expect(stockCrossing(20, 15)).toBeNull();
     expect(stockCrossing(15, 0)?.severity).toBe("critical");
     expect(stockCrossing(15, 10)?.severity).toBe("warning");
+  });
+
+  it("flags discounts at or above the large-discount threshold", () => {
+    expect(LARGE_DISCOUNT_THRESHOLD_PCT).toBe(20);
+    expect(isLargeDiscount(100_000, 20_000)).toBe(true);
+    expect(isLargeDiscount(100_000, 25_000)).toBe(true);
+    expect(isLargeDiscount(100_000, 19_999)).toBe(false);
+    expect(isLargeDiscount(100_000, 0)).toBe(false);
+    expect(isLargeDiscount(0, 100)).toBe(false);
+    expect(isLargeDiscount(50_000, 10_000)).toBe(true);
+    expect(isLargeDiscount(Number.NaN, 100)).toBe(false);
   });
 
   it("alerts admins at the fifth failed login within the window, then resets", () => {

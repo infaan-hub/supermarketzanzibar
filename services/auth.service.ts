@@ -30,10 +30,14 @@ import { supermarketSeatError } from "@/services/supermarket.service";
 import { storeAssignmentError } from "@/lib/supermarket-access";
 import {
   clearFailedLoginAttempts,
+  createNotification,
   notifyAdmins,
   recordFailedLoginAttempt,
+  sweepDailyLowStockDigest,
   sweepDailySalesDigest,
+  sweepEndedSubscriptionAdminAlerts,
   sweepSubscriptionExpiry,
+  sweepWeeklyAdminDigest,
 } from "@/lib/notifications";
 import {
   ACCOUNT_LOCKOUT_MAX_FAILURES,
@@ -164,6 +168,8 @@ export interface LoginScope {
   adminOnly?: boolean;
   /** Client IP for per-IP rate limiting (from proxy headers). */
   ip?: string | null;
+  /** Stable per-browser device id (new-device sign-in alerts). */
+  deviceId?: string | null;
 }
 
 /** Login denial message when the supermarket subscription window is not
@@ -371,11 +377,44 @@ export async function loginUser(
   // Surface any due subscription expiry notice in the inbox right away.
   await sweepSubscriptionExpiry(user).catch(() => undefined);
   await sweepDailySalesDigest(user).catch(() => undefined);
+  await sweepDailyLowStockDigest(user).catch(() => undefined);
+  await sweepWeeklyAdminDigest(user).catch(() => undefined);
+  await sweepEndedSubscriptionAdminAlerts(user).catch(() => undefined);
+
+  // New-device sign-in alert: the first time this browser/device id is
+  // seen for the account (a different one was recorded), warn the account
+  // holder once; always remember the latest device/IP.
+  const deviceId = scope.deviceId?.trim()
+    ? scope.deviceId.trim().slice(0, 80)
+    : null;
+  if (
+    deviceId &&
+    user.lastLoginDeviceId &&
+    user.lastLoginDeviceId !== deviceId
+  ) {
+    await createNotification({
+      recipientId: user.id,
+      supermarketId: user.supermarketId,
+      type: "NEW_DEVICE_SIGNIN",
+      severity: "warning",
+      title: "New sign-in on a new device",
+      body: `Your account just signed in from a new device${scope.ip ? ` (IP ${scope.ip})` : ""}. If this wasn't you, ask an administrator to secure the account.`,
+      linkPath: "/profile",
+      entityType: "USER",
+      entityId: user.id.toString(),
+      dedupeKey: `NEW_DEVICE_SIGNIN:${user.id.toString()}:${deviceId}`,
+      dedupeOnce: true,
+    }).catch(() => undefined);
+  }
 
   await prisma.user
     .update({
       where: { id: user.id },
-      data: { lastLogin: new Date() },
+      data: {
+        lastLogin: new Date(),
+        ...(deviceId ? { lastLoginDeviceId: deviceId } : {}),
+        ...(scope.ip ? { lastLoginIp: scope.ip.slice(0, 64) } : {}),
+      },
     })
     .catch(() => undefined);
 

@@ -19,6 +19,7 @@ import { isEmailValid, text as cleanText } from "@/lib/validation";
 import { recordAuditLog } from "@/lib/audit";
 import {
   createNotification,
+  isLargeDiscount,
   notifyStockLevelCrossing,
   notifySupermarketUsers,
 } from "@/lib/notifications";
@@ -416,6 +417,30 @@ export async function POST(request: NextRequest) {
         excludeUserId: guard.user.id,
       });
     }
+    // Large-discount alert: a discount of at least 20% (and TZS 5,000+)
+    // goes to the store's managers in real time (best-effort).
+    const saleSubtotal = Number(sale.totalAmount);
+    const saleDiscount = Number(sale.discount);
+    if (
+      isLargeDiscount(saleSubtotal, saleDiscount) &&
+      saleDiscount >= 5000
+    ) {
+      const saleSupermarketId =
+        guard.user.supermarketId ?? sale.stockChanges[0]?.supermarketId ?? null;
+      const pct = Math.round((saleDiscount / saleSubtotal) * 100);
+      await notifySupermarketUsers(saleSupermarketId, ["manager"], {
+        type: "LARGE_DISCOUNT",
+        severity: "warning",
+        title: "Large discount given",
+        body: `Sale #${sale.id.toString()} gave a ${pct}% discount (TZS ${saleDiscount.toLocaleString()} off TZS ${saleSubtotal.toLocaleString()}) by ${guard.user.fullName || guard.user.username}.`,
+        linkPath: `/sales/${sale.id.toString()}`,
+        entityType: "SALE",
+        entityId: sale.id.toString(),
+        dedupeKeyBase: `LARGE_DISCOUNT:${sale.id.toString()}`,
+        excludeUserId: guard.user.id,
+      }).catch(() => undefined);
+    }
+
     if (sale.payment.status === "pending") {
       const saleSupermarketId =
         guard.user.supermarketId ?? sale.stockChanges[0]?.supermarketId ?? null;

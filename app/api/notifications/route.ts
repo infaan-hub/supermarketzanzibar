@@ -10,9 +10,12 @@ import { badRequest, json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
 import {
   deleteExpiredNotifications,
+  sweepDailyLowStockDigest,
   sweepDailySalesDigest,
+  sweepEndedSubscriptionAdminAlerts,
   sweepOverduePendingPayments,
   sweepSubscriptionExpiry,
+  sweepWeeklyAdminDigest,
 } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +36,9 @@ export async function GET(request: NextRequest) {
     await sweepOverduePendingPayments(guard.user);
     await sweepSubscriptionExpiry(guard.user);
     await sweepDailySalesDigest(guard.user);
+    await sweepDailyLowStockDigest(guard.user);
+    await sweepWeeklyAdminDigest(guard.user);
+    await sweepEndedSubscriptionAdminAlerts(guard.user);
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({

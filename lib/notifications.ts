@@ -13,11 +13,16 @@ import { sendPushToUser } from "@/lib/push";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { formatBusinessDate, formatBusinessDateTime } from "@/lib/format";
 import {
+  effectiveSubscriptionEnd,
   subscriptionNotice,
   subscriptionNoticeDedupeKey,
 } from "@/lib/subscription";
 import { normalizeRole } from "@/lib/auth/roles";
-import { startOfZonedDay } from "@/lib/timezone";
+import {
+  addZonedDays,
+  startOfZonedDay,
+  startOfZonedWeek,
+} from "@/lib/timezone";
 
 export type NotificationSeverity = "critical" | "warning" | "info" | "success";
 
@@ -560,6 +565,217 @@ export async function sweepDailySalesDigest(user: {
   } catch (error) {
     if (!isMissingNotificationTable(error)) {
       console.error("Daily sales digest sweep failed:", error);
+    }
+  }
+}
+
+/** Discount share of the subtotal at/above which managers are alerted. */
+export const LARGE_DISCOUNT_THRESHOLD_PCT = 20;
+
+/**
+ * Whether a sale's discount is large enough to alert managers: at least
+ * {@link LARGE_DISCOUNT_THRESHOLD_PCT}% of the pre-discount subtotal.
+ * Pure helper so the rule is unit-testable without the database.
+ */
+export function isLargeDiscount(
+  subtotal: number,
+  discount: number,
+  thresholdPct: number = LARGE_DISCOUNT_THRESHOLD_PCT,
+): boolean {
+  if (!Number.isFinite(subtotal) || !Number.isFinite(discount)) return false;
+  if (subtotal <= 0 || discount <= 0) return false;
+  return (discount / subtotal) * 100 >= thresholdPct;
+}
+
+/**
+ * Consolidated daily low-stock summary for a store's managers and
+ * marketmasters: one row per person per day listing every active product
+ * at/below the low-stock threshold (instead of a ping per crossing).
+ * Runs lazily from sign-in/notifications and from the daily cron.
+ */
+export async function sweepDailyLowStockDigest(user: {
+  id: bigint;
+  role: string;
+  supermarketId: bigint | null;
+}): Promise<void> {
+  const role = normalizeRole(user.role);
+  if (role !== "manager" && role !== "marketmaster") return;
+  if (!user.supermarketId) return;
+
+  try {
+    const supermarketId = user.supermarketId;
+    const dayStart = startOfZonedDay(new Date());
+    const [products, supermarket] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          supermarketId,
+          isActive: true,
+          quantity: { lte: LOW_STOCK_THRESHOLD },
+        },
+        select: { name: true, quantity: true },
+        orderBy: [{ quantity: "asc" }, { name: "asc" }],
+        take: 100,
+      }),
+      prisma.supermarket.findUnique({
+        where: { id: supermarketId },
+        select: { name: true },
+      }),
+    ]);
+    if (products.length === 0) return;
+
+    const outCount = products.filter((p) => p.quantity <= 0).length;
+    const lowCount = products.length - outCount;
+    const shown = products
+      .slice(0, 5)
+      .map((p) => `${p.name} (${p.quantity})`)
+      .join(", ");
+    const more = products.length > 5 ? `, +${products.length - 5} more` : "";
+
+    await createNotification({
+      recipientId: user.id,
+      supermarketId,
+      type: "DAILY_LOW_STOCK_DIGEST",
+      severity: outCount > 0 ? "critical" : "warning",
+      title: "Daily low-stock summary",
+      body: `${supermarket?.name ?? "Your store"} — ${formatBusinessDate(dayStart)}: ${products.length} product(s) need restock (${outCount} out of stock, ${lowCount} low): ${shown}${more}.`,
+      linkPath: "/products",
+      entityType: "SUPERMARKET",
+      entityId: supermarketId.toString(),
+      dedupeKey: `DAILY_LOW_STOCK_DIGEST:${supermarketId.toString()}:${dayStart.getTime()}:${user.id.toString()}`,
+      dedupeOnce: true,
+    });
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Daily low-stock digest sweep failed:", error);
+    }
+  }
+}
+
+/**
+ * Alert administrators when a store's subscription has actually ended
+ * (staff are told too, but admins are the ones who must renew it).
+ * Deduped once per store per effective end date. Runs lazily from an
+ * admin's sign-in/notifications list and from the daily cron.
+ */
+export async function sweepEndedSubscriptionAdminAlerts(user: {
+  id: bigint;
+  role: string;
+}): Promise<void> {
+  if (normalizeRole(user.role) !== "admin") return;
+
+  try {
+    const now = new Date();
+    const stores = await prisma.supermarket.findMany({
+      where: { subscriptionEndAt: { not: null } },
+      select: {
+        id: true,
+        name: true,
+        subscriptionEndAt: true,
+        subscriptionBonusDays: true,
+      },
+    });
+    for (const store of stores) {
+      const effectiveEnd = effectiveSubscriptionEnd(
+        store.subscriptionEndAt,
+        store.subscriptionBonusDays,
+      );
+      if (!effectiveEnd || now.getTime() < effectiveEnd.getTime()) continue;
+      await notifyAdmins({
+        type: "SUBSCRIPTION_ENDED_ADMIN",
+        severity: "critical",
+        title: "Store subscription ended",
+        body: `The "${store.name}" subscription ended on ${formatBusinessDateTime(effectiveEnd)}. Its managers and marketmasters cannot sign in until it is renewed.`,
+        linkPath: `/admin/store/${store.id.toString()}`,
+        entityType: "SUPERMARKET",
+        entityId: store.id.toString(),
+        supermarketId: store.id,
+        dedupeKeyBase: `SUBSCRIPTION_ENDED_ADMIN:${store.id.toString()}:${effectiveEnd.getTime()}`,
+        dedupeOnce: true,
+      });
+    }
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Ended subscription admin alert sweep failed:", error);
+    }
+  }
+}
+
+/**
+ * Weekly cross-store rollup for administrators, delivered on Mondays
+ * (business timezone) summarizing the previous Mon–Sun week: sales and
+ * confirmed revenue, ended subscriptions, locked accounts, and low
+ * stock. Deduped once per admin per week. Runs lazily from an admin's
+ * sign-in/notifications list and from the daily cron (which only acts
+ * on Mondays).
+ */
+export async function sweepWeeklyAdminDigest(user: {
+  id: bigint;
+  role: string;
+}): Promise<void> {
+  if (normalizeRole(user.role) !== "admin") return;
+
+  try {
+    const now = new Date();
+    const thisWeekStart = startOfZonedWeek(now);
+    // Mondays only: today (business tz) must be the week start.
+    if (startOfZonedDay(now).getTime() !== thisWeekStart.getTime()) return;
+    const prevWeekStart = addZonedDays(thisWeekStart, -7);
+
+    const range = { gte: prevWeekStart, lt: thisWeekStart };
+    const [salesCount, revenueAgg, lowStockCount, lockedCount, stores] =
+      await Promise.all([
+        prisma.sale.count({
+          where: {
+            createdAt: range,
+            status: { not: "cancelled" },
+          },
+        }),
+        prisma.sale.aggregate({
+          where: {
+            createdAt: range,
+            status: { not: "cancelled" },
+            payment: { is: { status: "confirmed" } },
+          },
+          _sum: { finalAmount: true },
+        }),
+        prisma.product.count({
+          where: { isActive: true, quantity: { lte: LOW_STOCK_THRESHOLD } },
+        }),
+        prisma.user.count({ where: { loginLockedAt: { not: null } } }),
+        prisma.supermarket.findMany({
+          where: { subscriptionEndAt: { not: null } },
+          select: { subscriptionEndAt: true, subscriptionBonusDays: true },
+        }),
+      ]);
+
+    const endedCount = stores.filter((store) => {
+      const effectiveEnd = effectiveSubscriptionEnd(
+        store.subscriptionEndAt,
+        store.subscriptionBonusDays,
+      );
+      return effectiveEnd !== null && now.getTime() >= effectiveEnd.getTime();
+    }).length;
+
+    const revenue = revenueAgg._sum.finalAmount
+      ? Number(revenueAgg._sum.finalAmount)
+      : 0;
+
+    await createNotification({
+      recipientId: user.id,
+      supermarketId: null,
+      type: "ADMIN_WEEKLY_DIGEST",
+      severity: endedCount > 0 || lockedCount > 0 ? "warning" : "info",
+      title: "Weekly marketplace summary",
+      body: `${formatBusinessDate(prevWeekStart)} – ${formatBusinessDate(addZonedDays(thisWeekStart, -1))}: ${salesCount} sale(s), TZS ${revenue.toLocaleString()} confirmed revenue. ${endedCount} store(s) with an ended subscription, ${lockedCount} locked account(s), ${lowStockCount} product(s) at low-stock level.`,
+      linkPath: "/admin",
+      entityType: null,
+      entityId: null,
+      dedupeKey: `ADMIN_WEEKLY_DIGEST:${prevWeekStart.getTime()}:${user.id.toString()}`,
+      dedupeOnce: true,
+    });
+  } catch (error) {
+    if (!isMissingNotificationTable(error)) {
+      console.error("Weekly admin digest sweep failed:", error);
     }
   }
 }

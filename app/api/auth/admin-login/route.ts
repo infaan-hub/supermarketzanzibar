@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => null)) as {
       username?: string;
       password?: string;
+      deviceId?: string;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
     const result = await loginUser(body.username ?? "", body.password ?? "", {
       adminOnly: true,
       ip: extractClientIp(request),
+      deviceId: typeof body.deviceId === "string" ? body.deviceId : null,
     });
 
     const res = json({

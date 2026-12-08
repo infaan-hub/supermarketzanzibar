@@ -15,6 +15,7 @@ export async function POST(request: NextRequest) {
       username?: string;
       password?: string;
       supermarketId?: string | null;
+      deviceId?: string;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
     const result = await loginUser(body.username ?? "", body.password ?? "", {
       supermarketId,
       ip: extractClientIp(request),
+      deviceId: typeof body.deviceId === "string" ? body.deviceId : null,
     });
 
     const res = json({

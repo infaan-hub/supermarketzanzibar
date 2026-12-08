@@ -269,6 +269,25 @@ function queryString(options?: ListOptions): string {
 /* Auth                                                               */
 /* ------------------------------------------------------------------ */
 
+const DEVICE_ID_KEY = "sz_device_id";
+
+/** Stable per-browser device id sent at sign-in for new-device alerts. */
+export function getOrCreateDeviceId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const existing = window.localStorage.getItem(DEVICE_ID_KEY);
+    if (existing) return existing;
+    const created =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `device-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(DEVICE_ID_KEY, created);
+    return created;
+  } catch {
+    return null;
+  }
+}
+
 export async function loginRequest(
   username: string,
   password: string,
@@ -278,7 +297,12 @@ export async function loginRequest(
     method: "POST",
     skipAuth: true,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password, supermarketId }),
+    body: JSON.stringify({
+      username,
+      password,
+      supermarketId,
+      deviceId: getOrCreateDeviceId(),
+    }),
   });
 }
 
@@ -290,7 +314,7 @@ export async function adminLoginRequest(
     method: "POST",
     skipAuth: true,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, deviceId: getOrCreateDeviceId() }),
   });
 }
 
