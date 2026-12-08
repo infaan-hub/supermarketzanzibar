@@ -9,7 +9,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ArrowRightIcon, MarketplaceMark } from "@/components/ui/icons";
+import { useToast } from "@/components/ui/toast";
+import {
+  ArrowRightIcon,
+  MarketplaceMark,
+  ShareIcon,
+} from "@/components/ui/icons";
+import { createReceiptImageBlob } from "@/lib/receipt-image";
 import { PosHeader } from "@/components/pos/pos-ui";
 import {
   ReceiptPrinter,
@@ -73,6 +79,8 @@ export function MarketPosReceipt({
   supermarket,
 }: MarketPosReceiptProps) {
   const { settings } = useStoreSettings();
+  const toast = useToast();
+  const [sharing, setSharing] = React.useState(false);
   const [stage, setStage] = React.useState<ReceiptPrinterStage>("processing");
   const timersRef = React.useRef<number[]>([]);
 
@@ -114,6 +122,78 @@ export function MarketPosReceipt({
     timersRef.current.push(timer);
   }
 
+  async function handleShare() {
+    if (sharing || stage !== "complete") return;
+    setSharing(true);
+    try {
+      const blob = await createReceiptImageBlob({
+        saleId: receipt.saleId,
+        controlNumber: receipt.controlNumber,
+        storeName,
+        storeLocationLine: storeLocationLine || undefined,
+        paidBadge,
+        paymentMethodLabel: paymentMethodLabel(receipt.paymentMethod),
+        paymentStatusText,
+        customer,
+        customerEmail: receipt.customerEmail,
+        dateLabel: formatBusinessDateTime(receipt.createdAt),
+        items: receipt.items.map((item) => ({
+          name: item.productName,
+          quantity: item.quantity,
+          priceLabel:
+            item.price !== undefined ? formatMoney(item.price) : undefined,
+          amountLabel: formatMoney(item.total),
+        })),
+        subtotalLabel: formatMoney(receipt.subtotal),
+        discountLabel: discount > 0 ? formatMoney(discount) : undefined,
+        deliveryLabel: deliveryFee > 0 ? formatMoney(deliveryFee) : undefined,
+        grandTotalLabel: formatMoney(receipt.grandTotal),
+        footerText: settings.receiptFooter?.trim()
+          ? settings.receiptFooter
+          : "Thank you for shopping with Marketplace!",
+      });
+      if (!blob) throw new Error("Unable to create the receipt image.");
+
+      const filename = `receipt-${receipt.saleId}.png`;
+      const shareText = `${storeName} · Order #${receipt.saleId}\nTotal paid ${formatMoney(receipt.grandTotal)}`;
+      const file = new File([blob], filename, { type: "image/png" });
+
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `Receipt #${receipt.saleId}`,
+          text: shareText,
+        });
+        toast.success("Receipt image shared.");
+        return;
+      }
+
+      // No file sharing on this browser: download the image so it can be
+      // attached in WhatsApp or any other app.
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success(
+        "Receipt image downloaded — attach it in WhatsApp or any app to share.",
+      );
+    } catch (err) {
+      // The user closed the native share sheet.
+      if (err instanceof Error && err.name === "AbortError") return;
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Unable to share the receipt image.",
+      );
+    } finally {
+      setSharing(false);
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-[780px] space-y-5">
       <PosHeader
@@ -135,6 +215,17 @@ export function MarketPosReceipt({
               disabled={stage !== "complete"}
             >
               Print
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleShare()}
+              disabled={stage !== "complete"}
+              isLoading={sharing}
+              aria-label="Share receipt image"
+            >
+              <ShareIcon className="h-3.5 w-3.5" />
+              Share
             </Button>
             <Link href={newSaleHref}>
               <Button size="sm">{newSaleLabel}</Button>
