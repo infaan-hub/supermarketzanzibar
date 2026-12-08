@@ -9,7 +9,7 @@ export default function AdminLoginPage() {
     <Suspense fallback={null}>
       <LoginForm
         heading="Administrator sign in"
-        description="For platform administrators only. Store managers and marketmasters sign in at their own supermarket's login page."
+        description="For platform administrators only. Store managers and marketmasters sign in at their own store's login page."
         submit={adminLoginRequest}
       />
     </Suspense>

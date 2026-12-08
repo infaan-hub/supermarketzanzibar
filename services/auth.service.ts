@@ -188,10 +188,10 @@ async function subscriptionBlockMessage(
   };
   const status = subscriptionStatus(window);
   if (status === "not-set") {
-    return "This supermarket has no active subscription. Contact your administrator to subscribe before signing in.";
+    return "This store has no active subscription. Contact your administrator to subscribe before signing in.";
   }
   if (status === "scheduled" && window.startAt) {
-    return `This supermarket subscription has not started yet. It starts on ${formatBusinessDateTime(window.startAt)}.`;
+    return `This store subscription has not started yet. It starts on ${formatBusinessDateTime(window.startAt)}.`;
   }
   if (status === "ended") {
     const effectiveEnd = effectiveSubscriptionEnd(
@@ -339,7 +339,7 @@ export async function loginUser(
         });
       }
       throw new AuthError(
-        "This account is not assigned to this supermarket.",
+        "This account is not assigned to this store.",
         403,
         "forbidden",
       );
@@ -473,7 +473,7 @@ export async function refreshTokens(refreshToken: string) {
     if (blockMessage) {
       await sweepSubscriptionExpiry(user).catch(() => undefined);
       throw new AuthError(
-        "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+        "Your store subscription is not active. Please sign in again after your administrator renews it.",
         401,
         "invalid_credentials",
       );

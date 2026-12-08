@@ -64,19 +64,19 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
         <div className="w-full max-w-[380px] space-y-5 rounded-lg border border-border bg-white p-6 text-center shadow-card">
           <h1 className="text-base font-semibold text-foreground">
             {state.status === "missing"
-              ? "Supermarket not found"
-              : "Unable to load this supermarket"}
+              ? "Store not found"
+              : "Unable to load this store"}
           </h1>
           <p className="text-sm text-muted">
             {state.status === "missing"
-              ? "This sign-in page does not belong to a registered supermarket. Choose your supermarket to continue."
-              : "Please check your connection and try again from the supermarket picker."}
+              ? "This sign-in page does not belong to a registered store. Choose your store to continue."
+              : "Please check your connection and try again from the store picker."}
           </p>
           <Link
             href="/"
             className="inline-block rounded-md bg-[#171717] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#262626]"
           >
-            Choose your supermarket
+            Choose your store
           </Link>
         </div>
       </div>
@@ -86,7 +86,7 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
   const { supermarket } = state;
   const descriptionParts = [
     supermarket.location || null,
-    "Managers and marketmasters assigned to this supermarket only.",
+    "Managers and marketmasters assigned to this store only.",
   ].filter(Boolean);
 
   return (

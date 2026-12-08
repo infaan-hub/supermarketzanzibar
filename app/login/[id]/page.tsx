@@ -55,7 +55,7 @@ export async function generateMetadata({
   if (!supermarket) {
     const title = "Supermarket sign in";
     const description =
-      "Staff sign-in for your supermarket on Marketplace Zanzibar.";
+      "Staff sign-in for your store on Marketplace Zanzibar.";
     return {
       title: "Marketplace",
       description,
@@ -82,7 +82,7 @@ export async function generateMetadata({
   const description =
     `Sign in to ${supermarket.name}` +
     (placeParts.length > 0 ? ` · ${placeParts.join(" · ")}` : "") +
-    ". Managers and marketmasters assigned to this supermarket only.";
+    ". Managers and marketmasters assigned to this store only.";
   // The gateway artwork (photo circle, name, Scan Here QR, tagline) is
   // this URL's Open Graph image, so WhatsApp/link previews show it.
   const image = `${origin}/api/supermarkets/${id}/og-image?v=${supermarket.updatedAt.getTime()}`;

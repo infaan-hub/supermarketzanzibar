@@ -95,10 +95,10 @@ function HomeInner() {
           </span>
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              Choose your supermarket
+              Choose your store
             </h1>
             <p className="text-sm text-muted">
-              Each supermarket has its own sign-in page for its managers and
+              Each store has its own sign-in page for its managers and
               marketmasters.
             </p>
           </div>
@@ -116,7 +116,7 @@ function HomeInner() {
         {loadError ? (
           <div className="rounded-lg border border-border bg-white p-6 text-center shadow-card">
             <p className="text-sm text-muted">
-              Unable to load supermarkets. Please try again.
+              Unable to load stores. Please try again.
             </p>
             <Button
               size="sm"
@@ -131,7 +131,7 @@ function HomeInner() {
         ) : supermarkets.length === 0 ? (
           <div className="rounded-lg border border-border bg-white p-6 text-center shadow-card">
             <p className="text-sm text-muted">
-              No supermarkets are registered yet. Ask an administrator for
+              No stores are registered yet. Ask an administrator for
               access.
             </p>
           </div>
@@ -173,7 +173,7 @@ function HomeInner() {
                   </div>
                 </div>
                 <p className="mt-3 text-xs font-medium text-primary">
-                  Sign in to this supermarket
+                  Sign in to this store
                 </p>
               </Link>
             ))}

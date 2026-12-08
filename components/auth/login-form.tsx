@@ -178,7 +178,7 @@ export function LoginForm({
 
         <p className="text-center text-xs text-muted">
           <Link href="/" className="font-medium text-foreground hover:text-primary hover:underline">
-            Choose your supermarket
+            Choose your store
           </Link>
         </p>
       </div>

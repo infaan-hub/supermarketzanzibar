@@ -134,7 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             detail.toLowerCase().includes("subscription") ||
               detail.toLowerCase().includes("locked")
               ? detail
-              : "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+              : "Your store subscription is not active. Please sign in again after your administrator renews it.",
           );
           loginRedirectRef.current = loginPathForRole(
             userRole,

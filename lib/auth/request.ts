@@ -125,7 +125,7 @@ export async function authenticateTokenString(
       return {
         ok: false,
         error:
-          "Your supermarket subscription is not active. Please sign in again after your administrator renews it.",
+          "Your store subscription is not active. Please sign in again after your administrator renews it.",
         expired: true,
       };
     }
