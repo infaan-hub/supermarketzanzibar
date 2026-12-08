@@ -3,7 +3,11 @@
 import type { DashboardOverview, DashboardRange } from "@/types/api";
 import { DASHBOARD_RANGE_OPTIONS } from "@/lib/dashboard-range";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
-import { formatRelativeDateTime } from "@/lib/format";
+import {
+  formatBusinessDate,
+  formatBusinessTime,
+  formatRelativeDateTime,
+} from "@/lib/format";
 import { getZonedParts } from "@/lib/timezone";
 import { useNow } from "@/hooks/useNow";
 import { AlertsMenu } from "./alerts-menu";
@@ -62,6 +66,15 @@ export function DashboardHeader({
               Live Marketplace orders, popular products, and stock activity.
             </p>
           )}
+        </div>
+
+        <div className="shrink-0 text-left sm:text-right">
+          <p className="text-xs font-medium tabular-nums text-foreground">
+            {formatBusinessDate(generatedAt)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {formatBusinessTime(generatedAt)} EAT · Updated {updatedLabel}
+          </p>
         </div>
       </div>
 
