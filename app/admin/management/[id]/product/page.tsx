@@ -1,8 +1,8 @@
 // Admin per-supermarket products (`/admin/management/:id/product`).
 //
-// Lists only this supermarket's products, registers new products under
-// this supermarket with opening stock, and adds stock to existing
-// products. Every write is assigned to this supermarket server-side too.
+// Lists only this store's products, registers new products under
+// this store with opening stock, and adds stock to existing
+// products. Every write is assigned to this store server-side too.
 
 "use client";
 
@@ -139,7 +139,7 @@ export default function AdminManagementProductsPage({
           setStoreError(
             err instanceof Error
               ? err.message
-              : "Unable to load this supermarket.",
+              : "Unable to load this store.",
           );
         }
       }
@@ -201,7 +201,7 @@ export default function AdminManagementProductsPage({
         ...prev.filter((p) => p.id !== created.id),
       ]);
       toast.success(
-        `Product "${created.name}" added to ${supermarket?.name ?? "this supermarket"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
+        `Product "${created.name}" added to ${supermarket?.name ?? "this store"}${photoNote} (barcode ${created.barcode ?? "assigned"}).`,
       );
       void loadProducts("", 1);
     } catch (err) {
@@ -270,11 +270,11 @@ export default function AdminManagementProductsPage({
     return (
       <div className="mx-auto w-full max-w-[1200px] space-y-6">
         <EmptyState
-          title="Supermarket not found"
-          description={storeError ?? "This supermarket does not exist."}
+          title="Store not found"
+          description={storeError ?? "This store does not exist."}
           action={
             <Link href="/admin/management">
-              <Button>Back to all supermarkets</Button>
+              <Button>Back to all stores</Button>
             </Link>
           }
         />
@@ -396,7 +396,7 @@ export default function AdminManagementProductsPage({
               </div>
             </div>
             <Button type="submit" isLoading={creating}>
-              Add product to {supermarket?.name ?? "this supermarket"}
+              Add product to {supermarket?.name ?? "this store"}
             </Button>
           </form>
         </CardContent>
@@ -409,7 +409,7 @@ export default function AdminManagementProductsPage({
             setSearch(event.target.value);
             setPage(1);
           }}
-          placeholder="Search this supermarket's products…"
+          placeholder="Search this store's products…"
           aria-label="Search products"
           className="max-w-md"
         />
@@ -449,7 +449,7 @@ export default function AdminManagementProductsPage({
             description={
               debouncedSearch.trim()
                 ? "Try a different product name or barcode."
-                : "Add the first product above — it will belong only to this supermarket."
+                : "Add the first product above — it will belong only to this store."
             }
           />
         ) : (

@@ -2,7 +2,7 @@
 //
 // Shows one supermarket's own figures and its management sections:
 // products (add product + stock), categories, staff roster, and stock
-// movements. Everything here is scoped to this supermarket only.
+// movements. Everything here is scoped to this store only.
 
 "use client";
 
@@ -108,7 +108,7 @@ export default function AdminManagementStorePage({
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load this supermarket.",
+              : "Unable to load this store.",
           );
         }
       } finally {
@@ -132,15 +132,15 @@ export default function AdminManagementStorePage({
     return (
       <div className="mx-auto w-full max-w-[1200px] space-y-6">
         <PageHeader
-          title="Supermarket management"
-          description="This supermarket could not be loaded."
+          title="Store management"
+          description="This store could not be loaded."
         />
         <EmptyState
-          title="Supermarket not found"
-          description={error ?? "This supermarket does not exist."}
+          title="Store not found"
+          description={error ?? "This store does not exist."}
           action={
             <Link href="/admin/management">
-              <Button>Back to all supermarkets</Button>
+              <Button>Back to all stores</Button>
             </Link>
           }
         />
@@ -178,28 +178,28 @@ export default function AdminManagementStorePage({
       <div className="grid gap-4 sm:grid-cols-2">
         <SectionCard
           title="Products"
-          description="Add products with opening stock, view this supermarket's catalogue, and add stock to existing products."
+          description="Add products with opening stock, view this store's catalogue, and add stock to existing products."
           href={`/admin/management/${id}/product`}
           actionLabel="Manage products"
           icon={<SupermarketLogoIcon className="h-4 w-4" />}
         />
         <SectionCard
           title="Categories"
-          description="Create and manage the categories used by this supermarket's products."
+          description="Create and manage the categories used by this store's products."
           href={`/admin/management/${id}/category`}
           actionLabel="Manage categories"
           icon={<ClipboardCheckIcon className="h-4 w-4" />}
         />
         <SectionCard
           title="Staff roster"
-          description="Assign this supermarket's managers (max 2) and marketmasters (max 3)."
-          href={`/admin/supermarket/${id}`}
+          description="Assign this store's managers (max 2) and marketmasters (max 3)."
+          href={`/admin/store/${id}`}
           actionLabel="Manage staff"
           icon={<SupermarketLogoIcon className="h-4 w-4" />}
         />
         <SectionCard
           title="Stock movements"
-          description="Full stock movement ledger for this supermarket only."
+          description="Full stock movement ledger for this store only."
           href={`/admin/management/${id}/stock`}
           actionLabel="View movements"
           icon={<BarcodeIcon className="h-4 w-4" />}
@@ -221,7 +221,7 @@ export default function AdminManagementStorePage({
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-foreground"
         >
           <ReceiptIcon className="h-3.5 w-3.5" />
-          Sales across all supermarkets
+          Sales across all stores
         </Link>
       </div>
     </div>

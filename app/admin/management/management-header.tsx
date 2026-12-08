@@ -53,7 +53,7 @@ export function ManagementStoreHeader({
         className="inline-flex items-center gap-1.5 text-xs font-medium text-muted transition-colors hover:text-foreground"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />
-        All supermarkets
+        All stores
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -82,7 +82,7 @@ export function ManagementStoreHeader({
       </div>
 
       <nav
-        aria-label="Supermarket management sections"
+        aria-label="Store management sections"
         className="flex flex-wrap gap-1.5 border-b border-border pb-3"
       >
         {tabs.map((tab) => (

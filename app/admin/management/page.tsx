@@ -36,7 +36,7 @@ export default function AdminManagementPage() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load supermarkets.",
+              : "Unable to load stores.",
           );
         }
       } finally {
@@ -62,15 +62,15 @@ export default function AdminManagementPage() {
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6">
       <PageHeader
-        title="Supermarket Management"
-        description="Enter a supermarket to manage its own products, categories, and stock."
+        title="Store Management"
+        description="Enter a store to manage its own products, categories, and stock."
       />
 
       <Input
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Search by name, location, or phone…"
-        aria-label="Search supermarkets"
+        aria-label="Search stores"
         className="max-w-md"
       />
 
@@ -90,11 +90,11 @@ export default function AdminManagementPage() {
         </Card>
       ) : visible.length === 0 ? (
         <EmptyState
-          title="No supermarkets found"
-          description="Register a supermarket first, then enter it here to manage its products and categories."
+          title="No stores found"
+          description="Register a store first, then enter it here to manage its products and categories."
           action={
-            <Link href="/admin/supermarket">
-              <Button>Go to supermarket registry</Button>
+            <Link href="/admin/store">
+              <Button>Go to store registry</Button>
             </Link>
           }
         />
@@ -144,7 +144,7 @@ export default function AdminManagementPage() {
 
                 <Link href={`/admin/management/${supermarket.id}`}>
                   <Button size="sm" className="w-full">
-                    Enter supermarket
+                    Enter store
                     <ArrowRightIcon className="ml-1.5 h-3.5 w-3.5" />
                   </Button>
                 </Link>

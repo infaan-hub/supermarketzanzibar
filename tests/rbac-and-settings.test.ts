@@ -175,17 +175,21 @@ describe("RBAC path and role guards", () => {
     expect(canAccessPath("admin", "/users")).toBe(true);
     expect(canAccessPath("admin", "/settings")).toBe(true);
     expect(canAccessPath("admin", "/supermarket")).toBe(true);
+    expect(canAccessPath("admin", "/store")).toBe(true);
     expect(canAccessPath("admin", "/admin/supermarket")).toBe(true);
+    expect(canAccessPath("admin", "/admin/store")).toBe(true);
 
     expect(canAccessPath("marketmaster", "/admin")).toBe(false);
     expect(canAccessPath("marketmaster", "/admin/pos")).toBe(false);
     expect(canAccessPath("marketmaster", "/users")).toBe(false);
     expect(canAccessPath("marketmaster", "/settings")).toBe(false);
     expect(canAccessPath("marketmaster", "/supermarket")).toBe(false);
+    expect(canAccessPath("marketmaster", "/store")).toBe(false);
     expect(canAccessPath("manager", "/admin/users")).toBe(false);
     expect(canAccessPath("manager", "/users")).toBe(false);
     expect(canAccessPath("manager", "/settings")).toBe(false);
     expect(canAccessPath("manager", "/supermarket")).toBe(false);
+    expect(canAccessPath("manager", "/store")).toBe(false);
     expect(canAccessPath("supplier", "/admin")).toBe(false);
   });
 

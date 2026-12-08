@@ -1,7 +1,7 @@
 // Admin per-supermarket categories (`/admin/management/:id/category`).
 //
-// Lists, creates, renames, and deletes only this supermarket's own
-// categories. Products of this supermarket can use these categories (or
+// Lists, creates, renames, and deletes only this store's own
+// categories. Products of this store can use these categories (or
 // platform categories); other supermarkets' categories never appear here.
 
 "use client";
@@ -66,7 +66,7 @@ export default function AdminManagementCategoriesPage({
           setStoreError(
             err instanceof Error
               ? err.message
-              : "Unable to load this supermarket.",
+              : "Unable to load this store.",
           );
         }
       }
@@ -91,7 +91,7 @@ export default function AdminManagementCategoriesPage({
       setName("");
       setDescription("");
       toast.success(
-        `Category "${created.name}" added to ${supermarket?.name ?? "this supermarket"}.`,
+        `Category "${created.name}" added to ${supermarket?.name ?? "this store"}.`,
       );
       refresh();
     } catch (err) {
@@ -155,11 +155,11 @@ export default function AdminManagementCategoriesPage({
     return (
       <div className="mx-auto w-full max-w-[1200px] space-y-6">
         <EmptyState
-          title="Supermarket not found"
+          title="Store not found"
           description={storeError}
           action={
             <Link href="/admin/management">
-              <Button>Back to all supermarkets</Button>
+              <Button>Back to all stores</Button>
             </Link>
           }
         />
@@ -205,7 +205,7 @@ export default function AdminManagementCategoriesPage({
               />
             </div>
             <Button type="submit" isLoading={creating}>
-              Add category to {supermarket?.name ?? "this supermarket"}
+              Add category to {supermarket?.name ?? "this store"}
             </Button>
           </form>
         </CardContent>
@@ -225,7 +225,7 @@ export default function AdminManagementCategoriesPage({
       ) : categories.length === 0 ? (
         <EmptyState
           title="No categories yet"
-          description="Add the first category above — it will belong only to this supermarket."
+          description="Add the first category above — it will belong only to this store."
         />
       ) : (
         <Card>

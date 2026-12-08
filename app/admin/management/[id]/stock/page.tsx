@@ -1,6 +1,6 @@
 // Admin per-supermarket stock movements (`/admin/management/:id/stock`).
 //
-// Lists only this supermarket's stock movements (the API scopes by the
+// Lists only this store's stock movements (the API scopes by the
 // products' owning supermarket), with search, IN/OUT filter, totals, and
 // pagination.
 
@@ -76,7 +76,7 @@ export default function AdminManagementStockPage({
           setStoreError(
             err instanceof Error
               ? err.message
-              : "Unable to load this supermarket.",
+              : "Unable to load this store.",
           );
         }
       }
@@ -121,11 +121,11 @@ export default function AdminManagementStockPage({
     return (
       <div className="mx-auto w-full max-w-[1200px] space-y-6">
         <EmptyState
-          title="Supermarket not found"
+          title="Store not found"
           description={storeError}
           action={
             <Link href="/admin/management">
-              <Button>Back to all supermarkets</Button>
+              <Button>Back to all stores</Button>
             </Link>
           }
         />
@@ -200,7 +200,7 @@ export default function AdminManagementStockPage({
       ) : movements.length === 0 ? (
         <EmptyState
           title="No stock movements yet"
-          description="Movements for this supermarket's products will appear here."
+          description="Movements for this store's products will appear here."
         />
       ) : (
         <Card>
