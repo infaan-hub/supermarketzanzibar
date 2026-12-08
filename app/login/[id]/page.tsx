@@ -82,10 +82,14 @@ export async function generateMetadata({
   const description =
     `Sign in to ${supermarket.name}` +
     (placeParts.length > 0 ? ` · ${placeParts.join(" · ")}` : "") +
-    ". Managers and marketmasters assigned to this store only.";
-  // The gateway artwork (photo circle, name, Scan Here QR, tagline) is
-  // this URL's Open Graph image, so WhatsApp/link previews show it.
-  const image = `${origin}/api/supermarkets/${id}/og-image?v=${supermarket.updatedAt.getTime()}`;
+    ".";
+  // Open Graph uses the store's own photo (not generated gateway artwork).
+  const hasImage = Boolean(
+    supermarket.imageName || supermarket.imageContentType,
+  );
+  const image = hasImage
+    ? `${origin}/api/admin/supermarkets/${id}/image?v=${supermarket.updatedAt.getTime()}`
+    : `${origin}/icon-512.png`;
 
   return {
     // Document title stays the system name so iOS pre-fills the
@@ -109,7 +113,7 @@ export async function generateMetadata({
       url: loginUrl,
       title,
       description,
-      images: [{ url: image, width: 1200, height: 630, alt: supermarket.name }],
+      images: [{ url: image, alt: supermarket.name }],
     },
     twitter: {
       card: "summary",
