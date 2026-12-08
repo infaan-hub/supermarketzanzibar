@@ -3,8 +3,8 @@
 // Each label is a premium card (white stock, brand-green accent) carrying the
 // product name, category, price, barcode image and mono caption.
 // Single-label downloads stay one 100x62mm page per label for label printers;
-// product-wide downloads use the standard 16-up A4 sheet: 2 columns x 8 rows
-// of 99.1 x 33.9mm compact labels.
+// product-wide downloads use a 32-up A4 sheet: 2 columns x 16 rows of
+// 99.1 x 17.8mm compact labels.
 
 import {
   PDFDocument,
@@ -23,18 +23,18 @@ const mm = (value: number) => value * MM;
 const LABEL_WIDTH = mm(100);
 const LABEL_HEIGHT = mm(62);
 
-// A4 sheet geometry: standard 16-up label stock (e.g. Avery L7162).
+// A4 sheet geometry: 32-up label stock, portrait 2 columns x 16 rows.
 const A4_WIDTH = mm(210);
 const A4_HEIGHT = mm(297);
 const SHEET_LABEL_WIDTH = mm(99.1);
-const SHEET_LABEL_HEIGHT = mm(33.9);
 const SHEET_COLUMNS = 2;
-const SHEET_ROWS = 8;
+const SHEET_ROWS = 16;
 const SHEET_PER_PAGE = SHEET_COLUMNS * SHEET_ROWS;
 const SHEET_MARGIN_X = mm(4.65);
-const SHEET_MARGIN_Y = mm(12.9);
+const SHEET_MARGIN_Y = mm(6);
+const SHEET_LABEL_HEIGHT = (A4_HEIGHT - SHEET_MARGIN_Y * 2) / SHEET_ROWS; // ~17.8mm
 const SHEET_COLUMN_PITCH = mm(101.6); // 99.1mm label + 2.5mm gap
-const SHEET_ROW_PITCH = mm(33.9); // rows touch on L7162 stock
+const SHEET_ROW_PITCH = SHEET_LABEL_HEIGHT; // rows touch
 
 const BRAND_GREEN = rgb(0.298, 0.686, 0.314); // #4CAF50
 const INK = rgb(0.11, 0.11, 0.12); // #1c1c1e
@@ -220,9 +220,10 @@ function drawLabel(
 }
 
 /**
- * Compact 99.1 x 33.9mm label used on the 16-up A4 sheet. Keeps the same
+ * Compact 99.1 x 17.8mm label used on the 32-up A4 sheet. Keeps the same
  * information hierarchy (supermarket, product, price, barcode, caption) at
- * smaller type sizes.
+ * smaller type sizes, with the category carried inline after the product
+ * name and the supermarket location/phone sub-line omitted at this size.
  */
 function drawCompactLabel(
   page: PDFPage,
@@ -240,109 +241,125 @@ function drawCompactLabel(
 
   // White card with a hairline cut line and a slim brand-green accent.
   page.drawRectangle({
-    x: originX + mm(1),
-    y: originY + mm(1),
-    width: width - mm(2),
-    height: height - mm(2),
+    x: originX + mm(0.8),
+    y: originY + mm(0.8),
+    width: width - mm(1.6),
+    height: height - mm(1.6),
     color: rgb(1, 1, 1),
     borderColor: HAIRLINE,
     borderWidth: 0.6,
   });
   page.drawRectangle({
-    x: originX + mm(1),
-    y: top - mm(1.8),
-    width: width - mm(2),
-    height: mm(0.7),
+    x: originX + mm(0.8),
+    y: top - mm(1.5),
+    width: width - mm(1.6),
+    height: mm(0.6),
     color: BRAND_GREEN,
   });
 
-  const innerLeft = originX + mm(3);
-  const innerRight = originX + width - mm(3);
+  const innerLeft = originX + mm(2.5);
+  const innerRight = originX + width - mm(2.5);
   const innerWidth = innerRight - innerLeft;
 
   const supermarket = label.supermarket ?? null;
   const hasSupermarket = Boolean(supermarket?.name);
 
+  const priceLabel = label.priceLabel ?? null;
+  const priceWidth = priceLabel
+    ? bold.widthOfTextAtSize(priceLabel, 6.5)
+    : 0;
+  const priceReserve = priceWidth > 0 ? priceWidth + mm(3) : 0;
+
+  // With supermarket branding, the price sits on the supermarket line;
+  // otherwise it shares the product line. The product baseline follows.
+  let productBaseline = top - mm(5.8);
+  let priceOnProductLine = true;
+
   if (hasSupermarket && supermarket) {
     let textX = innerLeft;
     if (logoImage) {
-      const logoSize = mm(3.4);
+      const logoSize = mm(2.4);
       page.drawImage(logoImage, {
         x: innerLeft,
-        y: top - mm(5.4),
+        y: top - mm(4.9),
         width: logoSize,
         height: logoSize,
       });
       textX += logoSize + mm(1.2);
     }
+    const brandBaseline = top - mm(3.7);
     page.drawText(
-      fitText(supermarket.name, bold, 6, innerRight - textX),
+      fitText(supermarket.name, bold, 5, innerRight - textX - priceReserve),
       {
         x: textX,
-        y: top - mm(4.6),
-        size: 6,
+        y: brandBaseline,
+        size: 5,
         font: bold,
         color: INK,
       },
     );
-    const sub = [supermarket.location, supermarket.phone]
-      .filter(Boolean)
-      .join(" · ");
-    if (sub) {
-      page.drawText(fitText(sub, regular, 4.8, innerRight - textX), {
-        x: textX,
-        y: top - mm(7.5),
-        size: 4.8,
-        font: regular,
-        color: MUTED,
+    if (priceLabel) {
+      page.drawText(priceLabel, {
+        x: innerRight - priceWidth,
+        y: brandBaseline,
+        size: 6.5,
+        font: bold,
+        color: INK,
       });
     }
+    productBaseline = top - mm(7.6);
+    priceOnProductLine = false;
   }
 
-  const priceLabel = label.priceLabel ?? null;
-  const priceWidth = priceLabel
-    ? bold.widthOfTextAtSize(priceLabel, 7.5)
-    : 0;
-  const titleMaxWidth =
-    innerWidth - (priceWidth > 0 ? priceWidth + mm(3) : 0);
-  const titleY = top - mm(hasSupermarket ? 11.4 : 6.8);
-  const categoryY = top - mm(hasSupermarket ? 14.4 : 10);
-
-  page.drawText(
-    fitText(label.productName ?? "Product barcode", bold, 7.5, titleMaxWidth),
-    {
-      x: innerLeft,
-      y: titleY,
-      size: 7.5,
-      font: bold,
-      color: INK,
-    },
+  const productPriceReserve = priceOnProductLine ? priceReserve : 0;
+  const categoryName = label.categoryName ?? null;
+  const categoryReserve = categoryName ? mm(18) : 0;
+  const productText = fitText(
+    label.productName ?? "Product barcode",
+    bold,
+    7,
+    innerWidth - productPriceReserve - categoryReserve,
   );
+  page.drawText(productText, {
+    x: innerLeft,
+    y: productBaseline,
+    size: 7,
+    font: bold,
+    color: INK,
+  });
 
-  if (label.categoryName) {
+  if (categoryName) {
+    const productWidth = bold.widthOfTextAtSize(productText, 7);
+    const categoryX = innerLeft + productWidth + mm(1.8);
     page.drawText(
-      fitText(label.categoryName, regular, 5.5, titleMaxWidth),
+      fitText(
+        categoryName,
+        regular,
+        5,
+        innerRight - productPriceReserve - categoryX,
+      ),
       {
-        x: innerLeft,
-        y: categoryY,
-        size: 5.5,
+        x: categoryX,
+        y: productBaseline,
+        size: 5,
         font: regular,
         color: MUTED,
       },
     );
   }
 
-  if (priceLabel) {
+  if (priceOnProductLine && priceLabel) {
     page.drawText(priceLabel, {
       x: innerRight - priceWidth,
-      y: titleY,
-      size: 7.5,
+      y: productBaseline,
+      size: 6.5,
       font: bold,
       color: INK,
     });
   }
 
-  const maxHeight = mm(hasSupermarket ? 12 : 16);
+  const barcodeBottom = originY + mm(hasSupermarket ? 3.2 : 4.4);
+  const maxHeight = mm(hasSupermarket ? 6 : 6.6);
   const imageScale = Math.min(
     innerWidth / image.width,
     maxHeight / image.height,
@@ -351,17 +368,17 @@ function drawCompactLabel(
   const imageHeight = image.height * imageScale;
   page.drawImage(image, {
     x: originX + (width - imageWidth) / 2,
-    y: originY + mm(5),
+    y: barcodeBottom,
     width: imageWidth,
     height: imageHeight,
   });
 
-  const caption = fitText(label.value, mono, 5.5, innerWidth);
-  const captionWidth = mono.widthOfTextAtSize(caption, 5.5);
+  const caption = fitText(label.value, mono, 5, innerWidth);
+  const captionWidth = mono.widthOfTextAtSize(caption, 5);
   page.drawText(caption, {
     x: originX + (width - captionWidth) / 2,
-    y: originY + mm(2.6),
-    size: 5.5,
+    y: originY + mm(1.7),
+    size: 5,
     font: mono,
     color: MUTED,
   });
@@ -449,7 +466,7 @@ export async function renderBarcodeLabelsPdf(
 }
 
 /**
- * Render standard 16-up A4 label sheets: 2 columns x 8 rows of 99.1 x 33.9mm
+ * Render 32-up A4 label sheets: 2 columns x 16 rows of 99.1 x 17.8mm
  * compact labels, for printing a product's whole label run on A4 stock and
  * cutting the cards out.
  */

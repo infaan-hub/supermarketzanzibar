@@ -504,7 +504,7 @@ function InventoryPdfScene() {
           ))}
         </div>
         <p className="mt-2 text-center text-[9px] font-semibold tracking-wide text-black/60 uppercase">
-          A4 sheet · 16 labels
+          A4 sheet · 32 labels
         </p>
       </div>
       <div className="onboarding-pop mt-4 flex items-center gap-2.5 rounded-xl border border-[#4CAF50]/40 bg-[#4CAF50]/15 px-3 py-2.5">

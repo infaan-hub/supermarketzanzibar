@@ -1,9 +1,10 @@
-// GET /api/barcodes/label/pdf/all?productId=... - download every barcode
-// registered for one product as a single A4 PDF.
+// GET /api/barcodes/label/pdf/all?productId=... - download every stock
+// barcode registered for one product as a single A4 PDF.
 //
-// The labels are tiled 16 per A4 sheet (2 columns x 8 rows, 99.1 x 33.9mm),
-// so a product's whole label run can be printed on A4 label stock and cut up.
-// The per-label route keeps the 100mm x 62mm label-printer page size.
+// The per-unit stock labels (primary product barcode excluded) are tiled
+// 32 per A4 sheet (2 columns x 16 rows, 99.1 x 17.8mm), so a product's whole
+// label run can be printed on A4 label stock and cut up. The per-label route
+// keeps the 100mm x 62mm label-printer page size.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -59,19 +60,21 @@ export async function GET(request: Request) {
       return notFound("Product not found.");
     }
 
+    // Per-unit stock labels only: the primary product barcode is excluded
+    // from the sheet (it stays available as a single-label download).
     let registeredLabels: Array<{ barcode: string }> = [];
     try {
       registeredLabels = await prisma.productBarcode.findMany({
-        where: { productId, soldAt: null },
-        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+        where: { productId, soldAt: null, isPrimary: false },
+        orderBy: { createdAt: "asc" },
         select: { barcode: true },
       });
     } catch (error) {
       if (!isMissingBarcodeTable(error)) throw error;
       try {
         registeredLabels = await prisma.productBarcode.findMany({
-          where: { productId },
-          orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+          where: { productId, isPrimary: false },
+          orderBy: { createdAt: "asc" },
           select: { barcode: true },
         });
       } catch (fallbackError) {
@@ -79,15 +82,13 @@ export async function GET(request: Request) {
       }
     }
 
-    // Primary first, then every per-unit stock label, without duplicates.
     const values = new Set<string>();
-    if (product.barcode) values.add(product.barcode);
     for (const label of registeredLabels) {
       if (label.barcode) values.add(label.barcode);
     }
 
     if (values.size === 0) {
-      return badRequest("This product has no barcodes to export.");
+      return badRequest("This product has no stock barcodes to export.");
     }
 
     const priceLabel = formatPrice(product.price);

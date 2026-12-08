@@ -269,7 +269,7 @@ export default function BarcodesStudioPage() {
                         onClick={() => void downloadAllBarcodes(item)}
                         disabled={downloadingProductId === item.productId}
                         aria-label={`Download all barcodes for ${item.productName} as one A4 PDF`}
-                        title="Download every barcode for this product as one A4 PDF (16 labels per page)"
+                        title="Download every stock barcode for this product as one A4 PDF (32 labels per page)"
                         className="pointer-events-auto font-semibold text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:text-primary-hover disabled:cursor-wait disabled:opacity-60"
                       >
                         {downloadingProductId === item.productId
