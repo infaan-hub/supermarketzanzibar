@@ -1,6 +1,7 @@
 // Stock Movement Audit Ledger (`/stock/movements`).
 //
-// Filterable history of every IN and OUT inventory movement with CSV export.
+// Filterable history of every IN and OUT inventory movement with a premium
+// PDF export carrying Marketplace Zanzibar and store branding.
 
 "use client";
 
@@ -11,11 +12,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { ArrowLeftIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, DownloadIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonText } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import {
   Table,
   TableBody,
@@ -28,8 +30,18 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
-import { fetchMovementStaff, fetchStockMovements } from "@/lib/api";
-import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref, roleLabel } from "@/lib/auth/roles";
+import {
+  fetchMovementStaff,
+  fetchPublicSupermarket,
+  fetchStockMovements,
+} from "@/lib/api";
+import {
+  isAdminRole,
+  isManagerOnlyRole,
+  isMarketMasterRole,
+  portalHref,
+  roleLabel,
+} from "@/lib/auth/roles";
 import { formatBusinessDateTime } from "@/lib/format";
 import type {
   MovementStaffOption,
@@ -37,38 +49,126 @@ import type {
   StockMovementsResponse,
 } from "@/types/api";
 
-function exportCsv(rows: StockMovementRow[]) {
-  const header = ["ID", "Date", "Type", "Product", "Barcode", "Category", "Quantity", "Sale ID", "Performed By", "Role", "Supermarket"];
-  const lines = rows.map((r) =>
-    [
-      r.id,
-      r.date,
-      r.movementType,
-      `"${r.productName.replace(/"/g, '""')}"`,
-      r.barcode,
-      `"${(r.category ?? "").replace(/"/g, '""')}"`,
-      r.quantity,
-      r.saleId ?? "",
-      `"${(r.performedBy?.name ?? "").replace(/"/g, '""')}"`,
-      r.performedBy?.role ?? "",
-      `"${(r.performedBy?.supermarketName ?? "").replace(/"/g, '""')}"`,
-    ].join(","),
+const EXPORT_PAGE_SIZE = 200;
+// Keeps a single export responsive while still covering realistic ledgers.
+// The PDF notes when the cap is reached so the user can narrow the filters.
+const EXPORT_MAX_ROWS = 1000;
+
+type MovementQuery = NonNullable<Parameters<typeof fetchStockMovements>[0]>;
+
+const INPUT_DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+function prettyDateInput(value: string): string {
+  if (!value) return "";
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return INPUT_DATE_FORMAT.format(parsed);
+}
+
+function slugify(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "store"
   );
-  const blob = new Blob([[header.join(","), ...lines].join("\n")], {
-    type: "text/csv;charset=utf-8",
+}
+
+/** All filtered rows (up to the export cap), paged through the API. */
+async function fetchMovementsForExport(
+  base: MovementQuery,
+): Promise<{ movements: StockMovementRow[]; total: number }> {
+  const first = await fetchStockMovements({
+    ...base,
+    page: 1,
+    take: EXPORT_PAGE_SIZE,
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `stock-movements-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const movements = [...first.movements];
+  const total = first.pagination.total;
+  const pages = Math.ceil(total / EXPORT_PAGE_SIZE);
+
+  for (
+    let page = 2;
+    page <= pages && movements.length < EXPORT_MAX_ROWS;
+    page += 1
+  ) {
+    const next = await fetchStockMovements({
+      ...base,
+      page,
+      take: EXPORT_PAGE_SIZE,
+    });
+    if (next.movements.length === 0) break;
+    movements.push(...next.movements);
+  }
+
+  return { movements: movements.slice(0, EXPORT_MAX_ROWS), total };
+}
+
+async function fetchAssetBytes(url: string): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Load any store photo (PNG/JPEG/WebP/GIF) into PNG bytes at a print-friendly
+ * size, since pdf-lib only embeds PNG/JPEG and canvas covers the rest.
+ */
+async function fetchImageAsPng(url: string): Promise<Uint8Array | null> {
+  try {
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error("Store image failed to load."));
+        element.src = objectUrl;
+      });
+      const sourceWidth = image.naturalWidth || 1;
+      const sourceHeight = image.naturalHeight || 1;
+      const scale = Math.min(1, 640 / Math.max(sourceWidth, sourceHeight));
+      const width = Math.max(1, Math.round(sourceWidth * scale));
+      const height = Math.max(1, Math.round(sourceHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.drawImage(image, 0, 0, width, height);
+
+      const base64 = canvas.toDataURL("image/png").split(",")[1];
+      if (!base64) return null;
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      return bytes;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return null;
+  }
 }
 
 function StockMovementsContent() {
   const { user } = useAuth();
+  const toast = useToast();
   const searchParams = useSearchParams();
   const initialProductId = searchParams.get("productId") ?? "";
 
@@ -90,6 +190,7 @@ function StockMovementsContent() {
   const [data, setData] = useState<StockMovementsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -140,6 +241,142 @@ function StockMovementsContent() {
   const movements = data?.movements ?? [];
   const summary = data?.summary;
 
+  const exportPdf = useCallback(async () => {
+    if (movements.length === 0 || exportingPdf) return;
+    setExportingPdf(true);
+    const generatedAt = new Date();
+
+    try {
+      const query: MovementQuery = {
+        search: search.trim() || undefined,
+        type: type || undefined,
+        performedById: staffFilter || undefined,
+        productId: productId || undefined,
+        start: start || undefined,
+        end: end || undefined,
+        supermarketId: scopedSupermarketId,
+      };
+
+      const [{ movements: exportMovements, total }, logoPng] =
+        await Promise.all([
+          fetchMovementsForExport(query),
+          fetchAssetBytes("/logo-mark.png"),
+        ]);
+
+      if (exportMovements.length === 0) {
+        throw new Error("No stock movements match your filters.");
+      }
+
+      const storeId = scopedSupermarketId ?? user?.supermarket_id ?? undefined;
+      let store: {
+        name: string;
+        location: string;
+        phone: string;
+        imagePng: Uint8Array | null;
+      } | null = null;
+
+      if (storeId) {
+        try {
+          const response = await fetchPublicSupermarket(storeId);
+          const supermarket = response.supermarket;
+          store = {
+            name: supermarket.name,
+            location: supermarket.location,
+            phone: supermarket.phone,
+            imagePng: supermarket.image_url
+              ? await fetchImageAsPng(supermarket.image_url)
+              : null,
+          };
+        } catch {
+          // Keep the export working with text-only store details.
+          store = {
+            name:
+              exportMovements.find((movement) => movement.supermarketName)
+                ?.supermarketName ?? "Your store",
+            location: "",
+            phone: "",
+            imagePng: null,
+          };
+        }
+      }
+
+      const staffName = staffOptions.find(
+        (option) => option.id === staffFilter,
+      )?.name;
+      const dateLabel =
+        start || end
+          ? `${prettyDateInput(start) || "Beginning"} to ${
+              prettyDateInput(end) || "Today"
+            }`
+          : "All dates";
+      const focus = [
+        search.trim() ? `search "${search.trim()}"` : "",
+        productId ? "single product" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      const filters = [
+        `Type: ${
+          type === "IN"
+            ? "Stock IN only"
+            : type === "OUT"
+              ? "Stock OUT only"
+              : "All movement types"
+        }`,
+        `Staff: ${staffName ?? (staffFilter ? "Selected staff" : "All staff")}`,
+        `Dates: ${dateLabel}`,
+      ];
+      if (focus) filters.push(`Focus: ${focus}`);
+
+      const { renderStockMovementsPdf } = await import(
+        "@/lib/stock-movements-pdf"
+      );
+      const bytes = await renderStockMovementsPdf({
+        movements: exportMovements,
+        movementsTotal: total,
+        store,
+        filters,
+        generatedAt,
+        logoPng,
+      });
+
+      const blob = new Blob([new Uint8Array(bytes)], {
+        type: "application/pdf",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `stock-movements-${slugify(
+        store?.name ?? "all-stores",
+      )}-${generatedAt.toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Stock movement PDF downloaded.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Unable to export stock movements.",
+      );
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [
+    exportingPdf,
+    movements.length,
+    productId,
+    scopedSupermarketId,
+    search,
+    staffFilter,
+    staffOptions,
+    start,
+    end,
+    toast,
+    type,
+    user?.supermarket_id,
+  ]);
+
   return (
     <div className="mx-auto max-w-[1400px] space-y-6">
       <SupermarketSummary />
@@ -164,10 +401,14 @@ function StockMovementsContent() {
             <Button
               size="sm"
               variant="default"
+              className="min-w-[7rem]"
+              aria-label={exportingPdf ? "Preparing PDF" : "Export PDF"}
               disabled={movements.length === 0}
-              onClick={() => exportCsv(movements)}
+              isLoading={exportingPdf}
+              onClick={() => void exportPdf()}
             >
-              Export CSV
+              <DownloadIcon className="h-3 w-3" />
+              Export PDF
             </Button>
           </>
         }

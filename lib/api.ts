@@ -889,16 +889,11 @@ export async function fetchStock(
 export async function fetchStockMovements(
   options?: ListOptions & { performedById?: string },
 ): Promise<StockMovementsResponse> {
-  const base = queryString(options).replace(/^\?/, "");
-  const extra = [
-    options?.supermarketId
-      ? `supermarketId=${encodeURIComponent(options.supermarketId)}`
-      : "",
-    options?.performedById
-      ? `performedById=${encodeURIComponent(options.performedById)}`
-      : "",
-  ].filter(Boolean);
-  const qs = [base, ...extra].filter(Boolean).join("&");
+  const params = new URLSearchParams(queryString(options).replace(/^\?/, ""));
+  if (options?.performedById) {
+    params.set("performedById", options.performedById);
+  }
+  const qs = params.toString();
   return request<StockMovementsResponse>(
     `/api/stock/movements${qs ? `?${qs}` : ""}`,
   );

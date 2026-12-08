@@ -41,6 +41,11 @@ class StockAdjustmentError extends Error {
   }
 }
 
+/** Currency amounts are reported to the nearest cent (TZS displays whole). */
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 export async function GET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
@@ -113,10 +118,21 @@ export async function GET(request: NextRequest) {
               name: true,
               barcode: true,
               price: true,
+              costPrice: true,
+              quantity: true,
               category: { select: { name: true } },
+              supermarket: { select: { name: true } },
             },
           },
-          saleItem: { select: { saleId: true } },
+          // Sale-linked movements carry the line revenue and the sale-level
+          // discount, so the ledger can report realised profit per movement.
+          saleItem: {
+            select: {
+              saleId: true,
+              total: true,
+              sale: { select: { totalAmount: true, discount: true } },
+            },
+          },
           performedBy: {
             select: {
               id: true,
@@ -146,29 +162,64 @@ export async function GET(request: NextRequest) {
     const totalOut = outAgg._sum.quantity ?? 0;
 
     return json({
-      movements: movements.map((m) => ({
-        id: m.id.toString(),
-        productId: m.productId.toString(),
-        productName: m.product.name,
-        barcode: m.product.barcode,
-        category: m.product.category?.name ?? null,
-        movementType: m.movementType,
-        quantity: m.quantity,
-        unitPrice: Number(m.product.price),
-        performedBy: m.performedBy
-          ? {
-              id: m.performedBy.id.toString(),
-              name: m.performedBy.fullName,
-              role: m.performedBy.role,
-              supermarketId: m.performedBy.supermarketId
-                ? m.performedBy.supermarketId.toString()
-                : null,
-              supermarketName: m.performedBy.supermarket?.name ?? null,
-            }
-          : null,
-        saleId: m.saleItem ? m.saleItem.saleId.toString() : null,
-        date: m.date,
-      })),
+      movements: movements.map((m) => {
+        const unitPrice = Number(m.product.price);
+        const unitCost = Number(m.product.costPrice);
+        const cost = roundMoney(unitCost * m.quantity);
+
+        // Realised profit only exists for POS sales: line revenue less the
+        // cost of the units and the sale-level discount allocated to the line
+        // by its share of the pre-discount subtotal (same rule as the
+        // dashboard's Product Profit & Stock panel).
+        const saleTotal = m.saleItem ? Number(m.saleItem.total) : null;
+        const saleSubtotal = m.saleItem
+          ? Number(m.saleItem.sale.totalAmount)
+          : 0;
+        const saleDiscount = m.saleItem
+          ? Number(m.saleItem.sale.discount)
+          : 0;
+        const discount =
+          saleTotal !== null && saleSubtotal > 0
+            ? roundMoney(
+                Math.min(
+                  saleTotal,
+                  Math.max(0, (saleTotal / saleSubtotal) * saleDiscount),
+                ),
+              )
+            : 0;
+        const profit =
+          saleTotal !== null ? roundMoney(saleTotal - cost - discount) : null;
+
+        return {
+          id: m.id.toString(),
+          productId: m.productId.toString(),
+          productName: m.product.name,
+          barcode: m.product.barcode,
+          category: m.product.category?.name ?? null,
+          supermarketName: m.product.supermarket?.name ?? null,
+          movementType: m.movementType,
+          quantity: m.quantity,
+          unitPrice,
+          unitCost,
+          cost,
+          profit,
+          discount,
+          stock: m.product.quantity,
+          performedBy: m.performedBy
+            ? {
+                id: m.performedBy.id.toString(),
+                name: m.performedBy.fullName,
+                role: m.performedBy.role,
+                supermarketId: m.performedBy.supermarketId
+                  ? m.performedBy.supermarketId.toString()
+                  : null,
+                supermarketName: m.performedBy.supermarket?.name ?? null,
+              }
+            : null,
+          saleId: m.saleItem ? m.saleItem.saleId.toString() : null,
+          date: m.date,
+        };
+      }),
       summary: {
         totalIn,
         totalOut,

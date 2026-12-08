@@ -439,9 +439,21 @@ export interface StockMovementRow {
   productName: string;
   barcode: string;
   category: string | null;
+  /** Owning store (useful when an admin views the all-stores ledger). */
+  supermarketName?: string | null;
   movementType: string;
   quantity: number;
   unitPrice?: number;
+  /** Product cost price at read time. */
+  unitCost?: number;
+  /** Quantity x unit cost for this movement. */
+  cost?: number;
+  /** Sale line revenue less cost and allocated discount; null for non-sales. */
+  profit?: number | null;
+  /** Sale-level discount allocated to this movement's line. */
+  discount?: number;
+  /** Current on-hand stock for the product. */
+  stock?: number;
   performedBy?: {
     id: string;
     name: string;

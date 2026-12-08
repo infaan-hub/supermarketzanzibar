@@ -57,7 +57,7 @@ npm run dev
 - `/payments` — Payment reconciliation & approval workflow
 - `/products` & `/products/[id]` — Product catalogue, editing, margin analytics, and Code 128 pack/carton barcodes
 - `/categories` — Category management (each store's own categories only)
-- `/stock` & `/stock/movements` — Visual item camera counter, barcode `IN`/`OUT`, Damaged/Lost/Count adjustments, and CSV-exportable movement ledger
+- `/stock` & `/stock/movements` — Visual item camera counter, barcode `IN`/`OUT`, Damaged/Lost/Count adjustments, and a filterable movement ledger with a premium Marketplace-branded PDF export (store photo/contact, IN/OUT, cost, profit, discount and current stock)
 - `/barcodes` — Bulk Code 128 shelf & sticker print studio
 - `/reports` — End-of-Day Z-Report & Gross Profit Analytics
 - `/users` — Admin user & RBAC management
