@@ -1,6 +1,6 @@
 "use client";
 
-// Admin supermarket gateway: the designed sign-in pass for one supermarket
+// Admin store gateway: the designed sign-in pass for one store
 // shown on `/admin/management/<id>` — circular photo, supermarket name,
 // "Scan Here", a QR code to its `/login/<id>` page, and its tagline — plus
 // the copyable login link and a WhatsApp share that sends the gateway
@@ -35,12 +35,12 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export function SupermarketGateway({
-  supermarket,
+export function StoreGateway({
+  store,
 }: {
-  supermarket: Supermarket;
+  store: Supermarket;
 }) {
-  const { settings } = useStoreSettings(supermarket.id);
+  const { settings } = useStoreSettings(store.id);
   const toast = useToast();
   const [qr, setQr] = React.useState<{ url: string; svg: string } | null>(null);
   const [qrFailed, setQrFailed] = React.useState(false);
@@ -50,7 +50,7 @@ export function SupermarketGateway({
 
   React.useEffect(() => {
     let cancelled = false;
-    fetchSupermarketLoginQr(supermarket.id)
+    fetchSupermarketLoginQr(store.id)
       .then((res) => {
         if (!cancelled) setQr(res);
       })
@@ -60,7 +60,7 @@ export function SupermarketGateway({
     return () => {
       cancelled = true;
     };
-  }, [supermarket.id]);
+  }, [store.id]);
 
   React.useEffect(
     () => () => {
@@ -73,12 +73,12 @@ export function SupermarketGateway({
     typeof window !== "undefined"
       ? window.location.origin
       : "https://infaanmarketplace.vercel.app",
-    supermarket.id,
+    store.id,
   );
   const loginUrl = qr?.url ?? fallbackUrl;
   const tagline =
     settings.storeTagline.trim() ||
-    [supermarket.location, supermarket.phone].filter(Boolean).join(" · ") ||
+    [store.location, store.phone].filter(Boolean).join(" · ") ||
     "Marketplace Zanzibar";
   const qrSrc = qr
     ? `data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`
@@ -119,7 +119,7 @@ export function SupermarketGateway({
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
-        const initials = supermarket.name
+        const initials = store.name
           .trim()
           .split(/\s+/)
           .filter(Boolean)
@@ -131,8 +131,8 @@ export function SupermarketGateway({
         ctx.fillText(initials || "?", cx, cy + 34);
       };
       let drewPhoto = false;
-      if (supermarket.image_url) {
-        const photo = await loadImage(supermarket.image_url).catch(
+      if (store.image_url) {
+        const photo = await loadImage(store.image_url).catch(
           () => null,
         );
         if (photo) {
@@ -160,13 +160,13 @@ export function SupermarketGateway({
       ctx.fillStyle = "#111827";
       ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
       while (
-        ctx.measureText(supermarket.name).width > size - 160 &&
+        ctx.measureText(store.name).width > size - 160 &&
         fontSize > 34
       ) {
         fontSize -= 4;
         ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
       }
-      ctx.fillText(supermarket.name, cx, 432);
+      ctx.fillText(store.name, cx, 432);
 
       // "SCAN HERE" label.
       ctx.fillStyle = "#6b7280";
@@ -178,7 +178,7 @@ export function SupermarketGateway({
       // QR code (fetch it now if the card's QR hasn't loaded yet).
       let qrImageSrc = qrSrc;
       if (!qrImageSrc) {
-        const fetched = await fetchSupermarketLoginQr(supermarket.id).catch(
+        const fetched = await fetchSupermarketLoginQr(store.id).catch(
           () => null,
         );
         if (fetched) {
@@ -195,7 +195,7 @@ export function SupermarketGateway({
       ctx.fillStyle = "#374151";
       ctx.font = "400 34px system-ui, sans-serif";
       ctx.fillText(tagline, cx, 952);
-      const detail = [supermarket.location, supermarket.phone]
+      const detail = [store.location, store.phone]
         .filter(Boolean)
         .join(" · ");
       if (detail) {
@@ -212,11 +212,11 @@ export function SupermarketGateway({
       );
       if (!blob) return null;
       const safeName =
-        supermarket.name
+        store.name
           .trim()
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "") || "supermarket";
+          .replace(/^-+|-+$/g, "") || "store";
       return new File([blob], `${safeName}-gateway.png`, {
         type: "image/png",
       });
@@ -232,7 +232,7 @@ export function SupermarketGateway({
     if (sharing) return;
     setSharing(true);
     try {
-      const text = `Sign in to ${supermarket.name} here: ${loginUrl}`;
+      const text = `Sign in to ${store.name} here: ${loginUrl}`;
       const file = await buildGatewayPngFile();
       if (
         file &&
@@ -242,7 +242,7 @@ export function SupermarketGateway({
         try {
           await navigator.share({
             files: [file],
-            title: supermarket.name,
+            title: store.name,
             text,
           });
           return;
@@ -263,7 +263,7 @@ export function SupermarketGateway({
         );
       }
       window.open(
-        whatsappShareUrl(loginUrl, supermarket.name),
+        whatsappShareUrl(loginUrl, store.name),
         "_blank",
         "noopener,noreferrer",
       );
@@ -301,15 +301,15 @@ export function SupermarketGateway({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-subtle text-muted">
             <QrCodeIcon className="h-4 w-4" />
           </span>
-          Supermarket gateway
+          Store gateway
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 p-3 pt-3 sm:p-5 sm:pt-5">
         <div className="mx-auto w-full max-w-[300px] rounded-3xl border border-border bg-gradient-to-b from-surface-subtle to-background px-4 py-5 text-center shadow-sm">
-          {supermarket.image_url ? (
+          {store.image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={supermarket.image_url}
+              src={store.image_url}
               alt=""
               className="mx-auto h-20 w-20 rounded-full object-cover ring-2 ring-primary/50"
             />
@@ -319,7 +319,7 @@ export function SupermarketGateway({
             </span>
           )}
           <p className="mt-3 font-display text-lg font-bold leading-tight text-foreground">
-            {supermarket.name}
+            {store.name}
           </p>
           <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-muted">
             Scan Here
@@ -330,7 +330,7 @@ export function SupermarketGateway({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrSrc}
-                  alt={`QR code to the ${supermarket.name} sign-in page`}
+                  alt={`QR code to the ${store.name} sign-in page`}
                   className="h-44 w-44"
                 />
               </div>
@@ -407,7 +407,7 @@ export function SupermarketGateway({
             On phones the gateway image and sign-in link are shared
             together in one go. On desktop the image downloads first —
             attach it in WhatsApp (paperclip) so it goes with the link.
-            Staff scan the code or tap the link to reach {supermarket.name}
+            Staff scan the code or tap the link to reach {store.name}
             &rsquo;s own sign-in page.
           </p>
         </div>

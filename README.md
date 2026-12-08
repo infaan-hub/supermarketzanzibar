@@ -47,7 +47,7 @@ npm run dev
 - `/login/[id]` — Per-store sign-in for its assigned managers and marketmasters only; each URL carries its own Open Graph tags (store photo, name, location, and phone) for link previews
 - `/admin-admin/login` — Administrator sign-in (admin accounts only)
 - `/dashboard` (portal dashboards at `/admin`, `/manager`, `/market`) — Analytics dashboard in the `Africa/Dar_es_Salaam` timezone, per-supermarket for admins
-- `/admin/management` — Enter any supermarket to manage its products, categories, and stock (`/admin/management/:id/product`, `/admin/management/:id/category`); each supermarket page also shows its gateway card (photo, Scan Here QR to `/login/:id`, tagline), the copyable sign-in link, and a Share on WhatsApp button that sends the gateway image together with the link
+- `/admin/management` — Enter any supermarket to manage its products, categories, and stock (`/admin/management/:id/product`, `/admin/management/:id/category`); each store page also shows its gateway card (photo, Scan Here QR to `/login/:id`, tagline), the copyable sign-in link, and a Share on WhatsApp button that sends the gateway image together with the link
 - `/pos` — Unified Point of Sale (barcode scanning + idempotent atomic checkout)
 - `/shopping-cart` — Dedicated basket review
 - `/sales` & `/sales/[id]` — Order directory, line items, and Cancel & Restock
