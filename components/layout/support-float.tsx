@@ -1,14 +1,15 @@
-// Floating 24/7 support button for managers and marketmasters: opens a
-// small panel with WhatsApp chat and call actions for Marketplace
-// platform help (+255 711 252 758). Rendered by the shell on portal
-// pages (and the root entry) for those roles only.
+// Floating 24/7 support button for the public entry pages only: the store
+// chooser (`/`) and a store's sign-in page (`/login/<id>`). Opens a small
+// panel with WhatsApp chat and call actions for Marketplace platform help
+// (+255 711 252 758). Signed-in portals keep the support entry in the
+// sidebar instead.
 
 "use client";
 
 import * as React from "react";
-import { useAuth } from "@/components/auth/auth-provider";
+import { usePathname } from "next/navigation";
 import { ChatIcon, CloseIcon, PhoneIcon } from "@/components/ui/icons";
-import { normalizeRole } from "@/lib/auth/roles";
+import { isStoreLoginPath } from "@/lib/auth/roles";
 import {
   SUPPORT_PHONE_LABEL,
   SUPPORT_PHONE_URL,
@@ -16,14 +17,13 @@ import {
 } from "@/lib/support";
 
 export function SupportFloat() {
-  const { user } = useAuth();
+  const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
 
-  const role = normalizeRole(user?.role);
-  if (role !== "manager" && role !== "marketmaster") return null;
+  if (pathname !== "/" && !isStoreLoginPath(pathname)) return null;
 
   return (
-    <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 sm:right-5 sm:bottom-6 print:hidden">
+    <div className="fixed right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 sm:right-5 sm:bottom-6 print:hidden">
       {open && (
         <>
           <button

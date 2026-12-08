@@ -72,6 +72,7 @@ export function Shell({ title, children }: ShellProps) {
         <div className="min-h-dvh bg-canvas">
           <main className="mx-auto w-full max-w-[1400px] px-4 py-6">{children}</main>
         </div>
+        <SupportFloat />
         <IosInstallGuard />
       </>
     );
@@ -111,7 +112,6 @@ export function Shell({ title, children }: ShellProps) {
           if (!isDesktop) setSidebarOpen(false);
         }}
       />
-      <SupportFloat />
       <OfflineQueueSync />
       <IosInstallGuard />
     </div>
