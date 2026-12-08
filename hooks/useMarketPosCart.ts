@@ -63,6 +63,7 @@ export interface MarketPosReceipt {
 
 export const MARKET_POS_SCANS_KEY = "ss_market_pos_scans";
 export const MARKET_POS_PAYMENT_KEY = "ss_market_pos_payment";
+export const MARKET_POS_DISCOUNT_KEY = "ss_market_pos_discount";
 export const MARKET_POS_RECEIPT_KEY = "ss_market_pos_receipt";
 
 function readJson<T>(key: string, fallback: T): T {
@@ -90,6 +91,10 @@ export function useMarketPosCart() {
   const [paymentMethod, setPaymentMethod] = useState<MarketPosPaymentMethod>(
     () => readJson<MarketPosPaymentMethod>(MARKET_POS_PAYMENT_KEY, "cash"),
   );
+  const [discount, setDiscountState] = useState<number>(() => {
+    const saved = readJson<number>(MARKET_POS_DISCOUNT_KEY, 0);
+    return Number.isFinite(saved) && saved > 0 ? saved : 0;
+  });
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<MarketPosReceipt | null>(null);
@@ -113,6 +118,21 @@ export function useMarketPosCart() {
       // ignore
     }
   }, [paymentMethod]);
+
+  useEffect(() => {
+    try {
+      if (discount > 0) {
+        window.localStorage.setItem(
+          MARKET_POS_DISCOUNT_KEY,
+          JSON.stringify(discount),
+        );
+      } else {
+        window.localStorage.removeItem(MARKET_POS_DISCOUNT_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [discount]);
 
   const groups = useMemo(() => {
     const byProduct = new Map<string, MarketPosGroup>();
@@ -141,7 +161,7 @@ export function useMarketPosCart() {
     () => scans.reduce((sum, scan) => sum + scan.price, 0),
     [scans],
   );
-  const grandTotal = subtotal;
+  const grandTotal = Math.max(0, subtotal - discount);
   const itemCount = scans.length;
   const baseUnitCount = useMemo(
     () =>
@@ -177,6 +197,16 @@ export function useMarketPosCart() {
     [],
   );
 
+  /** Set the optional discount amount, clamped to the cart subtotal. */
+  const setDiscount = useCallback((value: number) => {
+    const clean = Number.isFinite(value) ? Math.max(0, value) : 0;
+    const currentSubtotal = scansRef.current.reduce(
+      (sum, scan) => sum + scan.price,
+      0,
+    );
+    setDiscountState(Math.min(clean, currentSubtotal));
+  }, []);
+
   const removeScan = useCallback((barcode: string) => {
     const next = scansRef.current.filter(
       (scan) => scan.barcode !== barcode,
@@ -202,6 +232,7 @@ export function useMarketPosCart() {
     setScans([]);
     setCheckoutError(null);
     setReceipt(null);
+    setDiscountState(0);
     try {
       window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
     } catch {
@@ -228,6 +259,7 @@ export function useMarketPosCart() {
       const result = await submitCheckout({
         barcodes,
         paymentMethod,
+        discount: discount > 0 ? discount : undefined,
         customerFullName: "Walk-in Customer",
         idempotencyKey,
       });
@@ -264,6 +296,7 @@ export function useMarketPosCart() {
 
       scansRef.current = [];
       setScans([]);
+      setDiscountState(0);
       try {
         window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
       } catch {
@@ -278,6 +311,7 @@ export function useMarketPosCart() {
           {
             barcodes,
             paymentMethod,
+            discount: discount > 0 ? discount : undefined,
             customerFullName: "Walk-in Customer",
             idempotencyKey,
           },
@@ -289,7 +323,7 @@ export function useMarketPosCart() {
               total: scan.price,
             })),
             subtotal,
-            discount: 0,
+            discount,
             grandTotal,
             paymentMethod,
             customerFullName: "Walk-in Customer",
@@ -303,7 +337,7 @@ export function useMarketPosCart() {
           customerFullName: "Walk-in Customer",
           customerEmail: "",
           subtotal,
-          discount: 0,
+          discount,
           grandTotal,
           items: queued.receipt.items,
           paymentMethod,
@@ -322,6 +356,7 @@ export function useMarketPosCart() {
         }
         scansRef.current = [];
         setScans([]);
+        setDiscountState(0);
         try {
           window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
         } catch {
@@ -337,7 +372,7 @@ export function useMarketPosCart() {
     } finally {
       setCheckingOut(false);
     }
-  }, [paymentMethod, scans, subtotal, grandTotal]);
+  }, [paymentMethod, scans, subtotal, grandTotal, discount]);
 
   return {
     scans,
@@ -352,6 +387,8 @@ export function useMarketPosCart() {
     baseUnitCount,
     subtotal,
     grandTotal,
+    discount,
+    setDiscount,
     hasBarcode,
     addScan,
     removeScan,

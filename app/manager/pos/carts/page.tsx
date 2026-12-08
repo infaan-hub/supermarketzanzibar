@@ -9,6 +9,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { CloseIcon, TrashIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,6 +38,8 @@ export default function ManagerPosCartPage() {
     baseUnitCount,
     subtotal,
     grandTotal,
+    discount,
+    setDiscount,
     removeScan,
     removeLastProductScan,
     clearScans,
@@ -187,6 +190,32 @@ export default function ManagerPosCartPage() {
                 disabled={checkingOut}
               />
 
+              <div>
+                <label
+                  htmlFor="pos-discount"
+                  className="text-[13px] font-semibold text-white sm:text-sm"
+                >
+                  Discount{" "}
+                  <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <Input
+                  id="pos-discount"
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  placeholder="0"
+                  value={discount === 0 ? "" : discount}
+                  onChange={(e) =>
+                    setDiscount(
+                      e.target.value === "" ? 0 : Number(e.target.value),
+                    )
+                  }
+                  disabled={checkingOut}
+                  className="mt-1.5 h-9 text-xs sm:h-11 sm:text-sm"
+                />
+              </div>
+
               <div className="space-y-1 border-t border-dashed border-white/10 pt-2 text-xs sm:space-y-1.5 sm:pt-3">
                 <div className="flex justify-between text-muted">
                   <span>Scanned labels</span>
@@ -200,6 +229,14 @@ export default function ManagerPosCartPage() {
                     {formatMoney(subtotal)}
                   </span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-muted">
+                    <span>Discount</span>
+                    <span className="tabular-nums text-foreground">
+                      −{formatMoney(discount)}
+                    </span>
+                  </div>
+                )}
                 <PosTotalBar
                   label="Total due"
                   value={formatMoney(grandTotal)}
