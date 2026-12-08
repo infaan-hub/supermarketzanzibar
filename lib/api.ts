@@ -29,6 +29,7 @@ import type {
   SaleDetail,
   SalesResponse,
   MovementStaffResponse,
+  MyStoreAccountsResponse,
   StockAdjustmentRequest,
   StockAdjustmentResponse,
   StockMovementsResponse,
@@ -782,6 +783,35 @@ export async function uploadSupermarketImage(
     method: "POST",
     body: formData,
   });
+}
+
+export async function deleteSupermarketImage(
+  id: string,
+): Promise<{ id: string; image_available: boolean; updatedAt: string }> {
+  return request(`/api/admin/supermarkets/${encodeURIComponent(id)}/image`, {
+    method: "DELETE",
+  });
+}
+
+/** Manager-only: update own store's phone/location (name stays admin-only). */
+export async function updateMySupermarket(input: {
+  phone?: string;
+  location?: string;
+}): Promise<Supermarket> {
+  const response = await request<{ supermarket: Supermarket }>(
+    "/api/supermarkets/me",
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+  return response.supermarket;
+}
+
+/** Manager-only: the manager/marketmaster accounts of the manager's store. */
+export async function fetchMyStoreAccounts(): Promise<MyStoreAccountsResponse> {
+  return request<MyStoreAccountsResponse>("/api/supermarkets/me/accounts");
 }
 
 /* ------------------------------------------------------------------ */

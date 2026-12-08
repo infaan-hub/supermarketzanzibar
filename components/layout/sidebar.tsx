@@ -9,6 +9,7 @@ import { useNotifications } from "@/components/notifications/notifications-provi
 import {
   canAccessPath,
   isAdminRole,
+  normalizeRole,
   portalHref,
   roleLabel,
 } from "@/lib/auth/roles";
@@ -65,6 +66,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "System",
     items: [
       { href: "/profile", label: "My Profile", icon: <ProfileIcon /> },
+      { href: "/setting", label: "Settings", icon: <SettingsIcon /> },
       { href: "/notification", label: "Notification Tests", icon: <BellIcon /> },
       { href: "/settings", label: "Settings", icon: <SettingsIcon /> },
     ],
@@ -117,6 +119,10 @@ export function Sidebar({
             .filter((item) => {
               if (isAdmin && item.href === "/stock") {
                 return false;
+              }
+              // The manager settings page (`/manager/setting`) is manager-only.
+              if (item.href === "/setting") {
+                return normalizeRole(user?.role) === "manager";
               }
               return canAccessPath(user?.role, item.href);
             })

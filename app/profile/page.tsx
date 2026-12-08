@@ -379,7 +379,7 @@ export default function ProfilePage() {
         <Card>
           <CardHeader className="p-2.5 pb-1 sm:p-4 sm:pb-1.5 lg:p-5">
             <CardTitle className="text-xs sm:text-sm lg:text-[15px]">
-              Supermarket Subscription
+              Store Subscription
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1.5 p-2.5 pt-0 text-[10px] leading-snug sm:space-y-2 sm:p-4 lg:p-5 lg:text-sm">
@@ -387,7 +387,7 @@ export default function ProfilePage() {
               <p className="text-muted">Checking subscription…</p>
             ) : !mySupermarket ? (
               <p className="text-muted">
-                No supermarket is assigned to this account.
+                No store is assigned to this account.
               </p>
             ) : (
               <>

@@ -1,14 +1,39 @@
 // GET    /api/admin/supermarkets/[id]/image - Serve supermarket photo.
-// POST   /api/admin/supermarkets/[id]/image - Upload/replace supermarket photo (admin only).
-// DELETE /api/admin/supermarkets/[id]/image - Remove supermarket photo (admin only).
+// POST   /api/admin/supermarkets/[id]/image - Upload/replace supermarket photo
+//        (admin, or the manager of that store from manager settings).
+// DELETE /api/admin/supermarkets/[id]/image - Remove supermarket photo
+//        (admin, or the manager of that store). Manager changes notify admins.
 
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { badRequest, json, notFound, serverError } from "@/lib/http";
-import { requireAdmin } from "@/lib/auth/request";
+import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
+import { requireAuth, type GuardResult } from "@/lib/auth/request";
+import { normalizeRole } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit";
+import { notifyAdmins } from "@/lib/notifications";
+
+/** Admins may change any store image; a manager only their own store's. */
+async function requireAdminOrOwningManager(
+  request: NextRequest,
+  supermarketId: bigint,
+): Promise<GuardResult> {
+  const guard = await requireAuth(request);
+  if (!guard.ok) return guard;
+  const role = normalizeRole(guard.user.role);
+  if (role === "admin") return guard;
+  if (
+    role === "manager" &&
+    guard.user.supermarketId?.toString() === supermarketId.toString()
+  ) {
+    return guard;
+  }
+  return {
+    ok: false,
+    response: forbidden("This store image belongs to another supermarket."),
+  };
+}
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = new Set([
@@ -61,12 +86,12 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const guard = await requireAdmin(request);
-  if (!guard.ok) return guard.response;
-
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
   if (!supermarketId) return badRequest("Invalid supermarket ID.");
+
+  const guard = await requireAdminOrOwningManager(request, supermarketId);
+  if (!guard.ok) return guard.response;
 
   let formData: FormData;
   try {
@@ -121,6 +146,22 @@ export async function POST(
       summary: `Uploaded image "${updated.imageName}" for supermarket "${updated.name}".`,
     });
 
+    // A manager changing their store image must alert the administrators.
+    if (normalizeRole(guard.user.role) === "manager") {
+      const actor = guard.user.fullName || guard.user.username;
+      await notifyAdmins({
+        type: "STORE_IMAGE_UPDATED",
+        severity: "info",
+        title: "Store image changed by manager",
+        body: `"${updated.name}" store image was changed by ${actor}.`,
+        linkPath: `/admin/store/${updated.id.toString()}`,
+        entityType: "SUPERMARKET",
+        entityId: updated.id.toString(),
+        supermarketId: updated.id,
+        excludeUserId: guard.user.id,
+      }).catch(() => undefined);
+    }
+
     return json({
       id: updated.id.toString(),
       image_available: true,
@@ -144,18 +185,18 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const guard = await requireAdmin(request);
-  if (!guard.ok) return guard.response;
-
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
   if (!supermarketId) return badRequest("Invalid supermarket ID.");
+
+  const guard = await requireAdminOrOwningManager(request, supermarketId);
+  if (!guard.ok) return guard.response;
 
   try {
     const updated = await prisma.supermarket.update({
       where: { id: supermarketId },
       data: { imageData: null, imageName: "", imageContentType: "" },
-      select: { id: true, updatedAt: true },
+      select: { id: true, name: true, updatedAt: true },
     });
 
     await recordAuditLog({
@@ -165,6 +206,21 @@ export async function DELETE(
       entityId: updated.id.toString(),
       summary: "Removed supermarket image.",
     });
+
+    if (normalizeRole(guard.user.role) === "manager") {
+      const actor = guard.user.fullName || guard.user.username;
+      await notifyAdmins({
+        type: "STORE_IMAGE_REMOVED",
+        severity: "info",
+        title: "Store image removed by manager",
+        body: `"${updated.name}" store image was removed by ${actor}.`,
+        linkPath: `/admin/store/${updated.id.toString()}`,
+        entityType: "SUPERMARKET",
+        entityId: updated.id.toString(),
+        supermarketId: updated.id,
+        excludeUserId: guard.user.id,
+      }).catch(() => undefined);
+    }
 
     return json({
       id: updated.id.toString(),

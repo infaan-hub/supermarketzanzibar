@@ -254,6 +254,7 @@ describe("RBAC path and role guards", () => {
     expect(portalHref("manager", "/stock")).toBe("/manager/stock");
     expect(portalHref("manager", "/products")).toBe("/manager/products");
     expect(portalHref("manager", "/manager/stock")).toBe("/manager/stock");
+    expect(portalHref("manager", "/setting")).toBe("/manager/setting");
     expect(portalHref("manager", "/")).toBe("/");
 
     expect(portalHref("marketmaster", "/dashboard")).toBe("/market");

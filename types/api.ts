@@ -293,6 +293,18 @@ export interface SupermarketDetailResponse {
   marketmasters: SupermarketStaffMember[];
 }
 
+/** Team list on the manager settings page (own store only, read-only). */
+export interface MyStoreAccountMember extends SupermarketStaffMember {
+  last_login: string | null;
+  is_current_user: boolean;
+}
+
+export interface MyStoreAccountsResponse {
+  supermarketId: string;
+  managers: MyStoreAccountMember[];
+  marketmasters: MyStoreAccountMember[];
+}
+
 export interface SupermarketSummaryRow extends Supermarket {
   productsCount: number;
   salesOrders: number;
