@@ -16,7 +16,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useCategories } from "@/hooks/useCategories";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
-import { isProductRole } from "@/lib/auth/roles";
+import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
+import { useSupermarketScope } from "@/hooks/useSupermarketScope";
+import { isAdminRole, isProductRole } from "@/lib/auth/roles";
 import {
   createCategory,
   deleteCategory,
@@ -29,10 +31,16 @@ export default function CategoriesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const canManage = isProductRole(user?.role);
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
+  const scopedSupermarketId =
+    isAdminRole(user?.role) && scopeSupermarketId !== "all"
+      ? scopeSupermarketId
+      : undefined;
 
   const [search, setSearch] = useState("");
   const { data, loading, error, refresh } = useCategories(
     search.trim() || undefined,
+    scopedSupermarketId,
   );
 
   const [name, setName] = useState("");
@@ -69,9 +77,16 @@ export default function CategoriesPage() {
         });
         toast.success(`Category renamed to "${categoryName}".`);
       } else {
+        if (isAdminRole(user?.role) && !scopedSupermarketId) {
+          setFormError(
+            "Select a supermarket above before creating a category.",
+          );
+          return;
+        }
         await createCategory({
           name: categoryName,
           description: description.trim(),
+          supermarketId: scopedSupermarketId,
         });
         toast.success(`Category "${categoryName}" created.`);
       }
@@ -153,12 +168,15 @@ export default function CategoriesPage() {
         title="Categories"
         description="Organize products for POS filtering and reporting."
         actions={
-          <Input
-            placeholder="Search categories…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full sm:w-72"
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SupermarketScopeSelect />
+            <Input
+              placeholder="Search categories…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full sm:w-72"
+            />
+          </div>
         }
       />
 

@@ -120,24 +120,19 @@ export function canManageCategory(
 }
 
 /**
- * Category list visibility for picker-style lists: store staff see their
- * own supermarket's categories plus platform (NULL) ones; platform roles
- * see everything. When `exactSupermarketId` is given (management views),
- * only that supermarket's own categories are visible.
+ * Category list visibility: categories belong to exactly one supermarket
+ * — there are no shared platform categories. Store staff see only their
+ * own supermarket's; platform roles see every supermarket's own
+ * categories (narrowed to one store when `exactSupermarketId` is given).
  */
 export function categoryListWhere(
   user: CurrentUser,
   exactSupermarketId?: bigint | null,
 ): Prisma.CategoryWhereInput {
   const scope = resolveStoreScope(user, exactSupermarketId);
-  if (scope.type === "all") return {};
+  if (scope.type === "all") return { supermarketId: { not: null } };
   if (scope.type === "none") return { id: { in: [] } };
-  if (exactSupermarketId && !isStoreStaffRole(user.role)) {
-    return { supermarketId: scope.supermarketId };
-  }
-  return {
-    OR: [{ supermarketId: scope.supermarketId }, { supermarketId: null }],
-  };
+  return { supermarketId: scope.supermarketId };
 }
 
 /** Minimal sale shape needed for access decisions. */

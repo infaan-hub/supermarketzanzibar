@@ -1,11 +1,10 @@
 // GET  /api/categories - List categories with product counts.
 // POST /api/categories - Create a new category (marketmaster/manager/admin).
 //
-// Categories belong to a supermarket (`supermarketId`); NULL is a platform
-// category shared by every store (legacy taxonomy). Store staff create and
-// see only their supermarket's categories plus platform ones; admins may
-// create platform categories or assign one to a supermarket (the
-// `/admin/management/:id/category` area passes the supermarket id).
+// Categories belong to exactly one supermarket; there are no shared
+// platform categories. Store staff create and see only their own
+// supermarket's categories; admins assign each new category to a
+// supermarket (the `/admin/management/:id/category` area passes the id).
 
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
@@ -107,7 +106,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Owning supermarket: staff always create under their own store; admins
-  // pass the supermarket explicitly (omitted = platform category).
+  // must assign the category to a supermarket (no shared categories).
   let explicitSupermarketId: bigint | null = null;
   if (
     body.supermarketId !== undefined &&
@@ -128,7 +127,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  let supermarketId: bigint | null;
+  let supermarketId: bigint;
   if (isStoreStaffRole(guard.user.role)) {
     const own = ownSupermarketId(guard.user);
     if (!own) {
@@ -147,18 +146,21 @@ export async function POST(request: NextRequest) {
     }
     supermarketId = own;
   } else {
+    if (!explicitSupermarketId) {
+      return validationError({
+        supermarketId: ["Select a supermarket for this category."],
+      });
+    }
     supermarketId = explicitSupermarketId;
   }
 
   try {
-    if (supermarketId !== null) {
-      const supermarket = await prisma.supermarket.findUnique({
-        where: { id: supermarketId },
-        select: { id: true },
-      });
-      if (!supermarket) {
-        return validationError({ supermarketId: ["Supermarket not found."] });
-      }
+    const supermarket = await prisma.supermarket.findUnique({
+      where: { id: supermarketId },
+      select: { id: true },
+    });
+    if (!supermarket) {
+      return validationError({ supermarketId: ["Supermarket not found."] });
     }
 
     const category = await prisma.category.create({

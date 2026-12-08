@@ -129,11 +129,11 @@ describe("supermarket isolation scope resolution", () => {
     expect(canManageCategory(admin, 20n)).toBe(true);
   });
 
-  it("scopes category lists: staff see own + platform, exact views see one store", () => {
-    expect(categoryListWhere(managerA)).toEqual({
-      OR: [{ supermarketId: 10n }, { supermarketId: null }],
+  it("scopes category lists per supermarket with no shared platform categories", () => {
+    expect(categoryListWhere(managerA)).toEqual({ supermarketId: 10n });
+    expect(categoryListWhere(admin)).toEqual({
+      supermarketId: { not: null },
     });
-    expect(categoryListWhere(admin)).toEqual({});
     expect(categoryListWhere(admin, 20n)).toEqual({ supermarketId: 20n });
     expect(categoryListWhere(unassignedManager)).toEqual({ id: { in: [] } });
   });
