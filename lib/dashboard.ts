@@ -103,6 +103,11 @@ interface InventoryRow {
   out_of_stock: number;
 }
 
+interface DiscountRow {
+  product_id: bigint;
+  discount_provided: string;
+}
+
 async function inventoryTotals(
   supermarketId?: bigint,
 ): Promise<DashboardInventory> {
@@ -158,6 +163,7 @@ export async function getDashboardOverview(
     supermarketBreakdown,
     profitabilityProducts,
     periodSalesByProduct,
+    discountRows,
   ] = await Promise.all([
     prisma.$queryRaw<TrendRow[]>`
       SELECT
@@ -292,6 +298,26 @@ export async function getDashboardOverview(
       where: { sale: revenueWhere(period.start, period.end, supermarketId) },
       _sum: { quantity: true, total: true },
     }),
+    // Sale-level discounts allocated to products by line share, same scope
+    // as confirmed revenue above.
+    prisma.$queryRaw<DiscountRow[]>`
+      SELECT
+        si.product_id,
+        COALESCE(SUM(si.total * s.discount / NULLIF(s.total_amount, 0)), 0)::text AS discount_provided
+      FROM supermarketzanzibar_saleitem si
+      JOIN supermarketzanzibar_sale s ON s.id = si.sale_id
+      LEFT JOIN supermarketzanzibar_payment p ON p.sale_id = s.id
+      LEFT JOIN supermarketzanzibar_customuser u ON u.id = s.user_id
+      WHERE s.created_at >= ${period.start}
+        AND s.created_at < ${period.end}
+        AND s.status <> 'cancelled'
+        ${saleScopeSql}
+        AND (
+          p.status = 'confirmed'
+          OR (p.id IS NULL AND s.payment_confirmed = true)
+        )
+      GROUP BY si.product_id
+    `,
   ]);
 
   const revenueByBucket = new Map<
@@ -397,6 +423,12 @@ export async function getDashboardOverview(
       },
     ]),
   );
+  const discountByProduct = new Map(
+    discountRows.map((row) => [
+      row.product_id.toString(),
+      toNumber(row.discount_provided),
+    ]),
+  );
   const profitabilityItems = profitabilityProducts.map((product) => {
     const price = toNumber(product.price);
     const costPrice = toNumber(product.costPrice);
@@ -405,6 +437,8 @@ export async function getDashboardOverview(
       quantity: 0,
       revenue: 0,
     };
+    const discountProvided =
+      discountByProduct.get(product.id.toString()) ?? 0;
     return {
       productId: product.id.toString(),
       name: product.name,
@@ -417,7 +451,8 @@ export async function getDashboardOverview(
       marginPercent: price > 0 ? (marginPerUnit / price) * 100 : 0,
       unitsSold: sold.quantity,
       revenue: sold.revenue,
-      profitEarned: sold.quantity * marginPerUnit,
+      discountProvided,
+      profitEarned: sold.quantity * marginPerUnit - discountProvided,
       stockCostValue: product.quantity * costPrice,
       potentialProfit: product.quantity * marginPerUnit,
     };
@@ -442,6 +477,10 @@ export async function getDashboardOverview(
       ),
       profitEarned: profitabilityItems.reduce(
         (sum, item) => sum + item.profitEarned,
+        0,
+      ),
+      discountProvided: profitabilityItems.reduce(
+        (sum, item) => sum + item.discountProvided,
         0,
       ),
     },

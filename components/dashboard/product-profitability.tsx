@@ -30,6 +30,10 @@ export function ProductProfitability({
       label: `Profit earned (${rangeLabel})`,
       value: formatMoneyAdaptive(totals.profitEarned),
     },
+    {
+      label: `Discount provided (${rangeLabel})`,
+      value: formatMoneyAdaptive(totals.discountProvided),
+    },
   ];
 
   return (
@@ -40,7 +44,7 @@ export function ProductProfitability({
         action={<PanelLink href="/products">View products</PanelLink>}
       />
 
-      <div className="grid grid-cols-2 border-b border-white/[0.06] sm:grid-cols-4">
+      <div className="grid grid-cols-2 border-b border-white/[0.06] sm:grid-cols-5">
         {totalStats.map((stat) => (
           <div key={stat.label} className="px-4 py-3 sm:px-5">
             <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted">
@@ -60,7 +64,7 @@ export function ProductProfitability({
         />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-xs">
+          <table className="w-full min-w-[760px] text-left text-xs">
             <thead>
               <tr className="border-b border-white/[0.06] text-muted">
                 <th className="py-2.5 pl-4 pr-3 font-medium sm:pl-5">Product</th>
@@ -69,6 +73,7 @@ export function ProductProfitability({
                 <th className="px-3 py-2.5 text-right font-medium">Cost</th>
                 <th className="px-3 py-2.5 text-right font-medium">Profit / unit</th>
                 <th className="px-3 py-2.5 text-right font-medium">Sold</th>
+                <th className="px-3 py-2.5 text-right font-medium">Discount</th>
                 <th className="px-3 py-2.5 text-right font-medium">Profit earned</th>
                 <th className="py-2.5 pl-3 pr-4 text-right font-medium sm:pr-5">Stock value</th>
               </tr>
@@ -107,6 +112,9 @@ export function ProductProfitability({
                   </td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-muted">
                     {formatCount(item.unitsSold)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted">
+                    {formatMoney(item.discountProvided)}
                   </td>
                   <td
                     className={cn(

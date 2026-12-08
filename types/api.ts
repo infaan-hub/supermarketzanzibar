@@ -693,7 +693,9 @@ export interface DashboardProductProfitItem {
   unitsSold: number;
   /** Revenue from those sales (period). */
   revenue: number;
-  /** Profit earned in the period (units sold × current margin). */
+  /** Discount allocated to this product's sales in the period. */
+  discountProvided: number;
+  /** Profit earned in the period (units sold × current margin, minus discounts). */
   profitEarned: number;
   /** Stock value at cost (quantity × cost). */
   stockCostValue: number;
@@ -711,6 +713,7 @@ export interface DashboardProductProfitability {
     retailValue: number;
     potentialProfit: number;
     profitEarned: number;
+    discountProvided: number;
   };
 }
 
