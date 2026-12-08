@@ -17,7 +17,6 @@ import {
   ShareIcon,
   SupermarketLogoIcon,
 } from "@/components/ui/icons";
-import { useStoreSettings } from "@/hooks/useStoreSettings";
 import { useToast } from "@/components/ui/toast";
 import { fetchSupermarketLoginQr } from "@/lib/api";
 import {
@@ -35,12 +34,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Fixed gateway description shown on the card, the shared image, and
+ *  the WhatsApp message for every store. */
+const STORE_GATEWAY_TAGLINE = "Fresh Food, Groceries & Everyday Essentials";
+
 export function StoreGateway({
   store,
 }: {
   store: Supermarket;
 }) {
-  const { settings } = useStoreSettings(store.id);
   const toast = useToast();
   const [qr, setQr] = React.useState<{ url: string; svg: string } | null>(null);
   const [qrFailed, setQrFailed] = React.useState(false);
@@ -76,10 +78,7 @@ export function StoreGateway({
     store.id,
   );
   const loginUrl = qr?.url ?? fallbackUrl;
-  const tagline =
-    settings.storeTagline.trim() ||
-    [store.location, store.phone].filter(Boolean).join(" · ") ||
-    "Marketplace Zanzibar";
+  const tagline = STORE_GATEWAY_TAGLINE;
   const qrSrc = qr
     ? `data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`
     : null;
@@ -232,7 +231,8 @@ export function StoreGateway({
     if (sharing) return;
     setSharing(true);
     try {
-      const text = `Sign in to ${store.name} here: ${loginUrl}`;
+      const text = `${STORE_GATEWAY_TAGLINE}
+Sign in to ${store.name} here: ${loginUrl}`;
       const file = await buildGatewayPngFile();
       if (
         file &&
@@ -263,7 +263,7 @@ export function StoreGateway({
         );
       }
       window.open(
-        whatsappShareUrl(loginUrl, store.name),
+        whatsappShareUrl(loginUrl, store.name, STORE_GATEWAY_TAGLINE),
         "_blank",
         "noopener,noreferrer",
       );
