@@ -17,7 +17,6 @@ import {
   ShareIcon,
   SupermarketLogoIcon,
 } from "@/components/ui/icons";
-import { useToast } from "@/components/ui/toast";
 import { fetchSupermarketLoginQr } from "@/lib/api";
 import {
   supermarketLoginUrl,
@@ -39,7 +38,6 @@ export function StoreGateway({
 }: {
   store: Supermarket;
 }) {
-  const toast = useToast();
   const [qr, setQr] = React.useState<{ url: string; svg: string } | null>(null);
   const [qrFailed, setQrFailed] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -218,53 +216,6 @@ export function StoreGateway({
     }
   }
 
-  /** Shares the gateway image + sign-in link via the native share sheet
-   *  (pick WhatsApp there); where file-sharing is unavailable (desktop),
-   *  downloads the image and opens wa.me with the link ready to send. */
-  async function handleWhatsAppShare() {
-    if (sharing) return;
-    setSharing(true);
-    try {
-      const text = `Sign in to ${store.name} here: ${loginUrl}`;
-      const file = await buildGatewayPngFile();
-      if (
-        file &&
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: store.name,
-            text,
-          });
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === "AbortError") return;
-          // fall through to the WhatsApp link
-        }
-      }
-      // Desktop fallback: wa.me links cannot carry attachments, so save
-      // the gateway image first and open WhatsApp with the link ready —
-      // attach the downloaded image (paperclip) to send both together.
-      // (The sent link's preview also shows this same gateway image via
-      // the login URL's Open Graph tags.)
-      if (file) {
-        downloadGatewayFile(file);
-        toast.success(
-          "Gateway image downloaded — attach it in WhatsApp to send it with the link.",
-        );
-      }
-      window.open(
-        whatsappShareUrl(loginUrl, store.name),
-        "_blank",
-        "noopener,noreferrer",
-      );
-    } finally {
-      setSharing(false);
-    }
-  }
-
   function downloadGatewayFile(file: File) {
     const url = URL.createObjectURL(file);
     const anchor = document.createElement("a");
@@ -367,15 +318,15 @@ export function StoreGateway({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleWhatsAppShare()}
-              disabled={sharing}
-              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover disabled:opacity-60"
+            <a
+              href={whatsappShareUrl(loginUrl, store.name)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
             >
               <ShareIcon className="h-4 w-4" />
-              {sharing ? "Preparing…" : "Share on WhatsApp"}
-            </button>
+              Share on WhatsApp
+            </a>
             <button
               type="button"
               onClick={() => void handleDownloadImage()}
@@ -396,11 +347,9 @@ export function StoreGateway({
           </div>
 
           <p className="text-center text-[11px] leading-relaxed text-muted">
-            On phones the gateway image and sign-in link are shared
-            together in one go. On desktop the image downloads first —
-            attach it in WhatsApp (paperclip) so it goes with the link.
-            Staff scan the code or tap the link to reach {store.name}
-            &rsquo;s own sign-in page.
+            Share on WhatsApp sends the sign-in link above. Use Gateway
+            image to download the QR pass separately. Staff scan the code
+            or tap the link to reach {store.name}&rsquo;s own sign-in page.
           </p>
         </div>
       </CardContent>
