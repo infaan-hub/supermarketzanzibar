@@ -420,6 +420,27 @@ describe("text receipt formatting", () => {
   });
 });
 
+describe("public URL configuration", () => {
+  it("ignores pasted URL lists so Open Graph images stay absolute", () => {
+    const previous = process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_APP_URL =
+      "https://infaanmarketplace.vercel.app/, http://localhost:3000";
+    try {
+      expect(env.appUrl).toBe("https://infaanmarketplace.vercel.app");
+      expect(env.publicUrl).toBe("https://infaanmarketplace.vercel.app");
+      expect(`${env.publicUrl}/icon-512.png`).toBe(
+        "https://infaanmarketplace.vercel.app/icon-512.png",
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.NEXT_PUBLIC_APP_URL;
+      } else {
+        process.env.NEXT_PUBLIC_APP_URL = previous;
+      }
+    }
+  });
+});
+
 describe("support contact links", () => {
   it("points WhatsApp chat and call at the 24/7 support number", () => {
     expect(SUPPORT_WHATSAPP_DIGITS).toBe("255711252758");

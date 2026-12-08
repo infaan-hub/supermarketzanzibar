@@ -6,11 +6,15 @@ import { ToastProvider } from "@/components/ui/toast";
 import { Shell } from "@/components/layout/shell";
 import { env } from "@/lib/env";
 
+const APP_TITLE = "Marketplace Zanzibar — POS, Inventory & Store Management";
+const APP_DESCRIPTION =
+  "Marketplace Zanzibar point of sale, barcode inventory, and sales analytics for every store.";
+const APP_ICON_URL = `${env.publicUrl}/icon-512.png`;
+
 export const metadata: Metadata = {
-  metadataBase: new URL(env.appUrl),
-  title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
-  description:
-    "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
+  metadataBase: new URL(env.publicUrl),
+  title: APP_TITLE,
+  description: APP_DESCRIPTION,
   applicationName: "Marketplace",
   manifest: "/manifest.webmanifest",
   icons: {
@@ -35,10 +39,26 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-capable": "yes",
   },
   openGraph: {
-    title: "Marketplace Zanzibar — POS, Inventory & Marketplace",
-    description:
-      "Marketplace Zanzibar point of sale, barcode inventory, and order analytics platform",
-    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Marketplace Zanzibar" }],
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    siteName: "Marketplace",
+    type: "website",
+    locale: "en_TZ",
+    url: "/",
+    images: [
+      {
+        url: APP_ICON_URL,
+        width: 512,
+        height: 512,
+        alt: "Marketplace app icon",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: [{ url: APP_ICON_URL, alt: "Marketplace app icon" }],
   },
 };
 

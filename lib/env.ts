@@ -13,6 +13,29 @@ function optional(value: string | undefined): string {
   return (value ?? "").trim();
 }
 
+/** Every absolute http(s) origin inside a configured value, in order.
+ *  Tolerates pasted lists like "https://prod.example, http://localhost:3000"
+ *  where only the first URL is the real origin. */
+function configuredOrigins(): string[] {
+  const origins: string[] = [];
+  for (const candidate of optional(process.env.NEXT_PUBLIC_APP_URL).split(
+    /[\s,]+/,
+  )) {
+    if (!/^https?:\/\//i.test(candidate)) continue;
+    try {
+      const url = new URL(candidate);
+      if (!origins.includes(url.origin)) origins.push(url.origin);
+    } catch {
+      // Ignore unparseable fragments.
+    }
+  }
+  return origins;
+}
+
+function isLocalOrigin(origin: string): boolean {
+  return /(^|\/\/)(localhost|127\.0\.0\.1)(:|\/|$)/.test(origin);
+}
+
 export const env = {
   get databaseUrl(): string {
     return required("DATABASE_URL", process.env.DATABASE_URL);
@@ -20,24 +43,18 @@ export const env = {
   get jwtSecret(): string {
     return required("JWT_SECRET", process.env.JWT_SECRET);
   },
+  /** Canonical app origin for metadata (`metadataBase`), never a pasted list. */
   get appUrl(): string {
-    return optional(process.env.NEXT_PUBLIC_APP_URL) || "http://localhost:3000";
+    return configuredOrigins()[0] || "http://localhost:3000";
   },
   /** Public origin baked into QR codes, share links, and Open Graph URLs.
    *  `NEXT_PUBLIC_APP_URL` wins unless it points at localhost (a common
    *  local `.env` value); the production deployment URL is the fallback. */
   get publicUrl(): string {
-    const configured = optional(process.env.NEXT_PUBLIC_APP_URL).replace(
-      /\/+$/,
-      "",
+    const configured = configuredOrigins().find(
+      (origin) => !isLocalOrigin(origin),
     );
-    if (
-      configured &&
-      !/(^|\/\/)(localhost|127\.0\.0\.1)(:|\/|$)/.test(configured)
-    ) {
-      return configured;
-    }
-    return "https://infaanmarketplace.vercel.app";
+    return configured || "https://infaanmarketplace.vercel.app";
   },
   get nodeEnv(): string {
     return process.env.NODE_ENV ?? "development";
