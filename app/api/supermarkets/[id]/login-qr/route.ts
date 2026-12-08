@@ -1,12 +1,15 @@
 // GET /api/supermarkets/[id]/login-qr - QR code (SVG) encoding one
 // supermarket's public sign-in URL (`/login/<id>`), for the admin
-// management gateway card. Admin only; the URL itself is public.
+// management gateway card and the manager settings gateway. Admins may
+// load any store's QR; a manager only their own store's. The URL itself
+// is public.
 
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
-import { json, notFound, serverError } from "@/lib/http";
-import { requireAdmin } from "@/lib/auth/request";
+import { forbidden, json, notFound, serverError } from "@/lib/http";
+import { requireAuth } from "@/lib/auth/request";
+import { normalizeRole } from "@/lib/auth/roles";
 import { qrCodeSvg } from "@/lib/media";
 import { supermarketLoginUrl } from "@/lib/supermarket-links";
 
@@ -26,12 +29,19 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const guard = await requireAdmin(request);
-  if (!guard.ok) return guard.response;
-
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
   if (!supermarketId) return notFound("Supermarket not found.");
+
+  const guard = await requireAuth(request);
+  if (!guard.ok) return guard.response;
+  const role = normalizeRole(guard.user.role);
+  const isOwningManager =
+    role === "manager" &&
+    guard.user.supermarketId?.toString() === supermarketId.toString();
+  if (role !== "admin" && !isOwningManager) {
+    return forbidden("This store's sign-in QR belongs to another supermarket.");
+  }
 
   try {
     const supermarket = await prisma.supermarket.findUnique({

@@ -485,7 +485,7 @@ export async function fetchPublicSupermarket(
   );
 }
 
-/** Admin gateway QR for one supermarket's public sign-in URL. */
+/** Gateway QR for one supermarket's public sign-in URL (admin, or the store's manager). */
 export async function fetchSupermarketLoginQr(
   id: string,
 ): Promise<{ url: string; svg: string }> {
