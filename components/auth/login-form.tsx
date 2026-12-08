@@ -25,11 +25,14 @@ export function LoginForm({
   description,
   submit,
   extra,
+  showStoreChooser = true,
 }: {
   heading: string;
   description?: string;
   submit: (username: string, password: string) => Promise<LoginResponse>;
   extra?: React.ReactNode;
+  /** Store login pages hide the footer link back to the store picker. */
+  showStoreChooser?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -176,11 +179,16 @@ export function LoginForm({
           </form>
         </div>
 
-        <p className="text-center text-xs text-muted">
-          <Link href="/" className="font-medium text-foreground hover:text-primary hover:underline">
-            Choose your store
-          </Link>
-        </p>
+        {showStoreChooser && (
+          <p className="text-center text-xs text-muted">
+            <Link
+              href="/"
+              className="font-medium text-foreground hover:text-primary hover:underline"
+            >
+              Choose your store
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );

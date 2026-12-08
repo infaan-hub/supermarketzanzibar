@@ -96,6 +96,7 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
         heading={`Sign in to ${supermarket.name}`}
         description={descriptionParts.join(" · ")}
         submit={(username, password) => loginRequest(username, password, supermarket.id)}
+        showStoreChooser={false}
       />
     </>
   );
