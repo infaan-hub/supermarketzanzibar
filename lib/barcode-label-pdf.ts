@@ -215,7 +215,7 @@ function drawLabel(
     y: originY + mm(6.8),
     size: 7.5,
     font: mono,
-    color: MUTED,
+    color: INK,
   });
 }
 
@@ -380,7 +380,7 @@ function drawCompactLabel(
     y: originY + mm(1.7),
     size: 5,
     font: mono,
-    color: MUTED,
+    color: INK,
   });
 }
 
