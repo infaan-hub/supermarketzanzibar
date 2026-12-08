@@ -14,8 +14,12 @@ import {
   roleLabel,
 } from "@/lib/auth/roles";
 import { CART_CHANGE_EVENT, readCartItemCount } from "@/hooks/usePosCart";
-import { MarketplaceMark } from "@/components/ui/icons";
+import { ChatIcon, MarketplaceMark } from "@/components/ui/icons";
 import { DownloadAppButton } from "./download-app";
+import {
+  SUPPORT_PHONE_LABEL,
+  SUPPORT_WHATSAPP_CHAT_URL,
+} from "@/lib/support";
 
 type NavItem = {
   href: string;
@@ -285,6 +289,35 @@ export function Sidebar({
 
             {/* Download App button (opens the install bottom sheet) */}
             <DownloadAppButton onNavigate={onNavigate} />
+
+            {/* 24/7 Support (managers/marketmasters — WhatsApp chat) */}
+            {(normalizeRole(user?.role) === "manager" ||
+              normalizeRole(user?.role) === "marketmaster") && (
+              <div className="pt-1">
+                <a
+                  href={SUPPORT_WHATSAPP_CHAT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onNavigate}
+                  title={`24/7 support on WhatsApp — ${SUPPORT_PHONE_LABEL}`}
+                  className="group relative flex items-center py-1.5 text-[13px] font-medium text-[#a1a1aa] transition-colors hover:text-[#4CAF50]"
+                >
+                  <span className="flex w-[60px] shrink-0 items-center justify-center">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl text-white/90 transition-all group-hover:bg-white/10 group-hover:text-[#4CAF50]">
+                      <span className="h-4 w-4">
+                        <ChatIcon />
+                      </span>
+                    </span>
+                  </span>
+                  <span className="ml-3.5 flex-1 truncate text-left">
+                    24/7 Support
+                  </span>
+                  <span className="mr-1 rounded-full bg-[#25D366]/15 px-2 py-0.5 text-[10px] font-bold text-[#25D366]">
+                    24/7
+                  </span>
+                </a>
+              </div>
+            )}
 
             {/* Inline Logout row matching the reference sidebar */}
             <div className="pt-1">

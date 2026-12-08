@@ -64,6 +64,12 @@ import {
   recordFailedLoginAttempt,
   stockCrossing,
 } from "../lib/notifications";
+import {
+  SUPPORT_PHONE_LABEL,
+  SUPPORT_PHONE_URL,
+  SUPPORT_WHATSAPP_CHAT_URL,
+  SUPPORT_WHATSAPP_DIGITS,
+} from "../lib/support";
 
 describe("RBAC path and role guards", () => {
   it("registers manager and marketmaster while removing cashier, inventory_staff, and driver", () => {
@@ -411,6 +417,20 @@ describe("text receipt formatting", () => {
     expect(output).toContain("Discount");
     expect(output).not.toContain("Tax");
     expect(output).not.toContain("$");
+  });
+});
+
+describe("support contact links", () => {
+  it("points WhatsApp chat and call at the 24/7 support number", () => {
+    expect(SUPPORT_WHATSAPP_DIGITS).toBe("255711252758");
+    expect(SUPPORT_PHONE_LABEL).toBe("+255 711 252 758");
+    expect(SUPPORT_PHONE_URL).toBe("tel:+255711252758");
+    expect(SUPPORT_WHATSAPP_CHAT_URL).toContain(
+      "https://wa.me/255711252758?text=",
+    );
+    expect(decodeURIComponent(SUPPORT_WHATSAPP_CHAT_URL)).toContain(
+      "Marketplace Support",
+    );
   });
 });
 

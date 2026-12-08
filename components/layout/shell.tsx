@@ -9,6 +9,7 @@ import {
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { AppNavBar, useAppNavBarShown } from "./app-nav-bar";
+import { SupportFloat } from "./support-float";
 import { IosInstallGuard } from "./ios-install-guard";
 import { OfflineQueueSync } from "@/components/pos/offline-queue-sync";
 
@@ -59,6 +60,7 @@ export function Shell({ title, children }: ShellProps) {
     return (
       <>
         <div className="min-h-dvh bg-canvas">{children}</div>
+        <SupportFloat />
         <IosInstallGuard />
       </>
     );
@@ -109,6 +111,7 @@ export function Shell({ title, children }: ShellProps) {
           if (!isDesktop) setSidebarOpen(false);
         }}
       />
+      <SupportFloat />
       <OfflineQueueSync />
       <IosInstallGuard />
     </div>
