@@ -19,12 +19,8 @@ export function supermarketLoginUrl(
 export function whatsappShareUrl(
   loginUrl: string,
   supermarketName: string,
-  description?: string,
 ): string {
-  const text = description
-    ? `${description}
-Sign in to ${supermarketName} here: ${loginUrl}`
-    : `Sign in to ${supermarketName} here: ${loginUrl}`;
+  const text = `Sign in to ${supermarketName} here: ${loginUrl}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 

@@ -2,7 +2,7 @@
 
 // Admin store gateway: the designed sign-in pass for one store
 // shown on `/admin/management/<id>` — circular photo, supermarket name,
-// "Scan Here", a QR code to its `/login/<id>` page, and its tagline — plus
+// "Scan Here", a QR code to its `/login/<id>` page — plus
 // the copyable login link and a WhatsApp share that sends the gateway
 // image together with the link.
 
@@ -33,10 +33,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.src = src;
   });
 }
-
-/** Fixed gateway description shown on the card, the shared image, and
- *  the WhatsApp message for every store. */
-const STORE_GATEWAY_TAGLINE = "Fresh Food, Groceries & Everyday Essentials";
 
 export function StoreGateway({
   store,
@@ -78,7 +74,6 @@ export function StoreGateway({
     store.id,
   );
   const loginUrl = qr?.url ?? fallbackUrl;
-  const tagline = STORE_GATEWAY_TAGLINE;
   const qrSrc = qr
     ? `data:image/svg+xml;utf8,${encodeURIComponent(qr.svg)}`
     : null;
@@ -94,7 +89,7 @@ export function StoreGateway({
     copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
   }
 
-  /** Renders the gateway card (photo circle, name, Scan Here, QR, tagline)
+  /** Renders the gateway card (photo circle, name, Scan Here, QR)
    *  to a PNG file for sharing/downloading. Null when QR is unavailable. */
   async function buildGatewayPngFile(): Promise<File | null> {
     try {
@@ -189,22 +184,21 @@ export function StoreGateway({
       const qrImg = await loadImage(qrImageSrc);
       ctx.drawImage(qrImg, cx - 190, 522, 380, 380);
 
-      // Tagline + location/phone + the sign-in URL printed on the image
+      // Location/phone (when set) + the sign-in URL printed on the image
       // itself, so the link travels with the picture in every chat app.
-      ctx.fillStyle = "#374151";
-      ctx.font = "400 34px system-ui, sans-serif";
-      ctx.fillText(tagline, cx, 952);
       const detail = [store.location, store.phone]
         .filter(Boolean)
         .join(" · ");
+      let textY = 952;
       if (detail) {
         ctx.fillStyle = "#6b7280";
         ctx.font = "400 28px system-ui, sans-serif";
-        ctx.fillText(detail, cx, 994);
+        ctx.fillText(detail, cx, textY);
+        textY += 42;
       }
       ctx.fillStyle = "#2e7d32";
       ctx.font = "600 25px ui-monospace, monospace";
-      ctx.fillText(loginUrl, cx, 1034);
+      ctx.fillText(loginUrl, cx, textY);
 
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/png"),
@@ -231,8 +225,7 @@ export function StoreGateway({
     if (sharing) return;
     setSharing(true);
     try {
-      const text = `${STORE_GATEWAY_TAGLINE}
-Sign in to ${store.name} here: ${loginUrl}`;
+      const text = `Sign in to ${store.name} here: ${loginUrl}`;
       const file = await buildGatewayPngFile();
       if (
         file &&
@@ -263,7 +256,7 @@ Sign in to ${store.name} here: ${loginUrl}`;
         );
       }
       window.open(
-        whatsappShareUrl(loginUrl, store.name, STORE_GATEWAY_TAGLINE),
+        whatsappShareUrl(loginUrl, store.name),
         "_blank",
         "noopener,noreferrer",
       );
@@ -345,7 +338,6 @@ Sign in to ${store.name} here: ${loginUrl}`;
               />
             )}
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted">{tagline}</p>
         </div>
 
         <div className="mx-auto w-full max-w-[420px] space-y-3">

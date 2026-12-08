@@ -543,19 +543,6 @@ describe("supermarket login links", () => {
     expect(text).toBe(
       "Sign in to Infaan Supermarket here: https://infaanmarketplace.vercel.app/login/1",
     );
-    const withDescription = decodeURIComponent(
-      whatsappShareUrl(
-        "https://infaanmarketplace.vercel.app/login/3",
-        "Test Store",
-        "Fresh Food, Groceries & Everyday Essentials",
-      ).slice("https://wa.me/?text=".length),
-    );
-    expect(withDescription).toContain(
-      "Fresh Food, Groceries & Everyday Essentials",
-    );
-    expect(withDescription).toContain(
-      "https://infaanmarketplace.vercel.app/login/3",
-    );
   });
 
   it("recalls no gateway outside a browser (SSR safe)", () => {
