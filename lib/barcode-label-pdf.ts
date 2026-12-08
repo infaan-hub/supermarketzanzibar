@@ -387,12 +387,20 @@ function drawCompactLabel(
 async function embedBarcodeImage(
   pdf: PDFDocument,
   value: string,
+  barHeight = 18,
 ): Promise<PDFImage> {
   const png = await bwipjs.toBuffer({
     bcid: "code128",
     text: value,
-    scale: 3,
-    height: 18,
+    // Render at 6px per module (not 3) so the embedded raster stays crisp
+    // when printers/camera decoders resample it; at 3px per module the
+    // resampled bar edges jitter enough to defeat ZXing-based scanners.
+    scale: 6,
+    // Bar height in the source image sets its aspect ratio. The compact
+    // sheet passes a short height so the height-limited draw comes out
+    // wide (about 0.25mm per module) instead of tall-and-narrow modules
+    // that phone cameras cannot resolve.
+    height: barHeight,
     includetext: false,
     paddingwidth: 2,
     paddingheight: 2,
@@ -486,7 +494,7 @@ export async function renderBarcodeLabelSheetPdf(
       const x = SHEET_MARGIN_X + column * SHEET_COLUMN_PITCH;
       const y =
         A4_HEIGHT - SHEET_MARGIN_Y - (row + 1) * SHEET_ROW_PITCH;
-      const image = await embedBarcodeImage(pdf, label.value);
+      const image = await embedBarcodeImage(pdf, label.value, 6);
       const logoImage = await embedSupermarketLogo(pdf, label);
       drawCompactLabel(
         page,

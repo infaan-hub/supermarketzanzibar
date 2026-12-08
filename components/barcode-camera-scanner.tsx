@@ -273,12 +273,16 @@ export function BarcodeCameraScanner({
     let stream: MediaStream | null = null;
     try {
       try {
+        // Prefer full HD: small sheet labels only span a few dozen pixels
+        // at 720p when held at a comfortable distance, which makes some
+        // barcodes unscannable. Devices that cannot do 1080p negotiate the
+        // next best size because these are ideal constraints.
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
           },
         });
       } catch (cameraError) {
@@ -310,18 +314,26 @@ export function BarcodeCameraScanner({
       video.playsInline = true;
       await video.play();
 
-      const { BrowserMultiFormatReader, BarcodeFormat } = await import(
-        "@zxing/browser"
-      );
+      const [{ BrowserMultiFormatReader, BarcodeFormat }, { DecodeHintType }] =
+        await Promise.all([
+          import("@zxing/browser"),
+          import("@zxing/library"),
+        ]);
       if (runId !== runIdRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
 
-      const reader = new BrowserMultiFormatReader(undefined, {
-        delayBetweenScanAttempts: 200,
-        delayBetweenScanSuccess: 300,
-      });
+      // TRY_HARDER makes ZXing spend extra effort on marginal frames
+      // (small, slightly blurred or angled barcodes) that the default
+      // single-pass decode often misses.
+      const reader = new BrowserMultiFormatReader(
+        new Map([[DecodeHintType.TRY_HARDER, true]]),
+        {
+          delayBetweenScanAttempts: 200,
+          delayBetweenScanSuccess: 300,
+        },
+      );
       reader.possibleFormats = [
         BarcodeFormat.CODE_128,
         BarcodeFormat.CODE_39,
