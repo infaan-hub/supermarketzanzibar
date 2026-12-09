@@ -43,6 +43,12 @@ export default function CategoriesPage() {
   // Store staff (manager/marketmaster) always add to their own supermarket;
   // admins pick the target supermarket in the form itself.
   const ownSupermarketId = !isAdmin ? (user?.supermarket_id ?? null) : null;
+  // Per-category manage rights mirror the server: admins manage any
+  // category; store staff only their own supermarket's. Legacy platform
+  // categories (no supermarket) are visible to everyone but admin-managed.
+  const canManageRow = (c: Category) =>
+    isAdmin ||
+    (!!c.supermarketId && c.supermarketId === user?.supermarket_id);
 
   const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
   const [createSupermarketId, setCreateSupermarketId] = useState("");
@@ -317,7 +323,7 @@ export default function CategoriesPage() {
                 </p>
                 <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted">
                   <span>Added {formatDate(c.createdAt)}</span>
-                  {canManage && (
+                  {canManageRow(c) && (
                     <div className="flex gap-2">
                       <button
                         type="button"

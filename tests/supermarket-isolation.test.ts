@@ -129,12 +129,16 @@ describe("supermarket isolation scope resolution", () => {
     expect(canManageCategory(admin, 20n)).toBe(true);
   });
 
-  it("scopes category lists per supermarket with no shared platform categories", () => {
-    expect(categoryListWhere(managerA)).toEqual({ supermarketId: 10n });
-    expect(categoryListWhere(admin)).toEqual({
-      supermarketId: { not: null },
+  it("scopes category lists per supermarket while keeping legacy platform categories visible", () => {
+    // Store staff: own store's categories plus legacy platform (NULL) ones.
+    expect(categoryListWhere(managerA)).toEqual({
+      OR: [{ supermarketId: 10n }, { supermarketId: null }],
     });
-    expect(categoryListWhere(admin, 20n)).toEqual({ supermarketId: 20n });
+    // Platform roles with no store filter see every category.
+    expect(categoryListWhere(admin)).toEqual({});
+    expect(categoryListWhere(admin, 20n)).toEqual({
+      OR: [{ supermarketId: 20n }, { supermarketId: null }],
+    });
     expect(categoryListWhere(unassignedManager)).toEqual({ id: { in: [] } });
   });
 
