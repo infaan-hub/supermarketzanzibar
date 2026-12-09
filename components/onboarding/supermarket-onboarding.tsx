@@ -76,7 +76,7 @@ const INVENTORY_SCENES = [
   },
   {
     title: "Download & print labels",
-    caption: "Download a print-ready A4 sheet and label the shelf stock.",
+    caption: "Download print-ready label cards and label the shelf stock.",
   },
 ] as const;
 
@@ -504,7 +504,7 @@ function InventoryPdfScene() {
           ))}
         </div>
         <p className="mt-2 text-center text-[9px] font-semibold tracking-wide text-black/60 uppercase">
-          A4 sheet · 32 labels
+          100 × 62 mm · one label per page
         </p>
       </div>
       <div className="onboarding-pop mt-4 flex items-center gap-2.5 rounded-xl border border-[#4CAF50]/40 bg-[#4CAF50]/15 px-3 py-2.5">
@@ -829,7 +829,7 @@ export function SupermarketOnboarding({
                     points={[
                       "Add a product with its opening stock in one form",
                       "Top up units any time — counts update instantly",
-                      "View or download print-ready barcode label sheets",
+                      "View or download print-ready barcode label cards",
                     ]}
                   />
                   <InventoryTutorial supermarket={supermarket} />

@@ -1,15 +1,13 @@
-// GET /api/barcodes/label/pdf/all?productId=... - download every stock
-// barcode registered for one product as a single A4 PDF.
+// GET /api/barcodes/label/pdf/all?productId=... - download every barcode
+// registered for one product as a single multi-page PDF.
 //
-// The per-unit stock labels (primary product barcode excluded) are tiled
-// 32 per A4 sheet (4 columns x 8 rows of 49 x 34.4mm small cards), so a
-// product's whole label run can be printed on A4 stock and cut up. The
-// per-label route keeps the 100mm x 62mm label-printer page size.
+// Each barcode — the primary product barcode first, then every stock label —
+// gets its own 100mm x 62mm card page, matching the individual label route.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, notFound, serverError } from "@/lib/http";
-import { renderBarcodeLabelSheetPdf } from "@/lib/barcode-label-pdf";
+import { renderBarcodeLabelsPdf } from "@/lib/barcode-label-pdf";
 import { isMissingBarcodeTable } from "@/services/barcode.service";
 
 function formatPrice(value: unknown): string | null {
@@ -44,15 +42,6 @@ export async function GET(request: Request) {
       where: { id: productId },
       include: {
         category: true,
-        supermarket: {
-          select: {
-            name: true,
-            location: true,
-            phone: true,
-            imageData: true,
-            imageContentType: true,
-          },
-        },
       },
     });
 
@@ -60,20 +49,20 @@ export async function GET(request: Request) {
       return notFound("Product not found.");
     }
 
-    // Per-unit stock labels only: the primary product barcode is excluded
-    // from the sheet (it stays available as a single-label download).
+    // Every label for the product: the primary barcode plus all per-unit
+    // stock labels, primary first, without duplicates.
     let registeredLabels: Array<{ barcode: string }> = [];
     try {
       registeredLabels = await prisma.productBarcode.findMany({
-        where: { productId, soldAt: null, isPrimary: false },
-        orderBy: { createdAt: "asc" },
+        where: { productId, soldAt: null },
+        orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
         select: { barcode: true },
       });
     } catch (error) {
       if (!isMissingBarcodeTable(error)) throw error;
       try {
         registeredLabels = await prisma.productBarcode.findMany({
-          where: { productId, isPrimary: false },
+          where: { productId },
           orderBy: { createdAt: "asc" },
           select: { barcode: true },
         });
@@ -83,33 +72,22 @@ export async function GET(request: Request) {
     }
 
     const values = new Set<string>();
+    if (product.barcode) values.add(product.barcode);
     for (const label of registeredLabels) {
       if (label.barcode) values.add(label.barcode);
     }
 
     if (values.size === 0) {
-      return badRequest("This product has no stock barcodes to export.");
+      return badRequest("This product has no barcodes to export.");
     }
 
     const priceLabel = formatPrice(product.price);
-    const supermarket = product.supermarket
-      ? {
-          name: product.supermarket.name,
-          location: product.supermarket.location,
-          phone: product.supermarket.phone,
-          logoData: product.supermarket.imageData
-            ? new Uint8Array(product.supermarket.imageData)
-            : null,
-          logoContentType: product.supermarket.imageContentType || null,
-        }
-      : null;
-    const bytes = await renderBarcodeLabelSheetPdf(
+    const bytes = await renderBarcodeLabelsPdf(
       Array.from(values).map((value) => ({
         value,
         productName: product.name,
         categoryName: product.category?.name ?? null,
         priceLabel,
-        supermarket,
       })),
     );
 
