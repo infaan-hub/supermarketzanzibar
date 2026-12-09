@@ -78,7 +78,7 @@ async function handlePOST(request: NextRequest) {
     // Isolation: store staff adjust only their own supermarket's stock.
     if (isStoreStaffRole(guard.user.role)) {
       if (!canAccessProduct(guard.user, existing.supermarketId)) {
-        return forbidden("This product belongs to another supermarket.");
+        return forbidden("This product belongs to another store.");
       }
     }
 

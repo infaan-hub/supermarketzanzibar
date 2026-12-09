@@ -128,7 +128,7 @@ export function StockPageContent({
     useStock(scopedSupermarketId);
 
   const [countForm, setCountForm] = useState<CountForm>(EMPTY_COUNT_FORM);
-  // Categories for a counted product follow its owning supermarket
+  // Categories for a counted product follow its owning store
   // (admins pick it in the form; store staff always use their own store),
   // matching the server-side ownership check when the product is created.
   const countSupermarketId = isAdmin
@@ -161,7 +161,7 @@ export function StockPageContent({
       c.supermarketId === countSupermarketId,
   );
 
-  // If the owning supermarket changes, drop a category selection that does
+  // If the owning store changes, drop a category selection that does
   // not belong to the new store.
   useEffect(() => {
     if (
@@ -221,7 +221,7 @@ export function StockPageContent({
       return;
     }
     if (isAdmin && !countForm.supermarketId) {
-      setCountError("Select the supermarket that owns this product.");
+      setCountError("Select the store that owns this product.");
       return;
     }
 
@@ -460,7 +460,7 @@ export function StockPageContent({
                     htmlFor="count-supermarket"
                     className="text-sm font-medium text-foreground"
                   >
-                    Owning supermarket
+                    Owning store
                   </label>
                   <Select
                     id="count-supermarket"
@@ -473,7 +473,7 @@ export function StockPageContent({
                     }
                     disabled={finalizing}
                   >
-                    <option value="">Select supermarket</option>
+                    <option value="">Select store</option>
                     {supermarkets.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}

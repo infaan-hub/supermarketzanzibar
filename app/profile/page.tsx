@@ -66,7 +66,7 @@ export default function ProfilePage() {
   const [iosInstallNeeded, setIosInstallNeeded] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
 
-  // Assigned supermarket + its subscription window (store staff only)
+  // Assigned store + its subscription window (store staff only)
   const [mySupermarket, setMySupermarket] = useState<Supermarket | null>(null);
   const [subscriptionLoaded, setSubscriptionLoaded] = useState(false);
 

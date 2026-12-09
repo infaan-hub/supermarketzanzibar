@@ -72,7 +72,7 @@ export default function PosPage() {
     "all" | "activity" | "in_stock" | "low_stock"
   >("all");
   const [posLogSearch, setPosLogSearch] = useState("");
-  // Admin POS Log is scoped to a supermarket: activity comes from stock
+  // Admin POS Log is scoped to a store: activity comes from stock
   // movements performed by that supermarket's managers/marketmasters.
   const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
   const [selectedSupermarketId, setSelectedSupermarketId] = useState("all");
@@ -118,7 +118,7 @@ export default function PosPage() {
           setAdminMovementsError(
             err instanceof Error
               ? err.message
-              : "Unable to load supermarket activity.",
+              : "Unable to load store activity.",
           );
         }
       })
@@ -911,7 +911,7 @@ export default function PosPage() {
                   className="font-display text-lg font-bold text-white"
                 >
                   {isViewOnly
-                    ? `POS Log — ${selectedSupermarket?.name ?? "All supermarkets"}`
+                    ? `POS Log — ${selectedSupermarket?.name ?? "All stores"}`
                     : `POS Log — All Added Products (${products.length})`}
                 </h2>
                 <p className="text-xs text-muted">
@@ -941,10 +941,10 @@ export default function PosPage() {
                     onChange={(event) =>
                       setSelectedSupermarketId(event.target.value)
                     }
-                    aria-label="Filter POS log by supermarket"
+                    aria-label="Filter POS log by store"
                     className="h-9 w-full sm:w-52"
                   >
-                    <option value="all">All supermarkets</option>
+                    <option value="all">All stores</option>
                     {supermarkets.map((supermarket) => (
                       <option key={supermarket.id} value={supermarket.id}>
                         {supermarket.name}

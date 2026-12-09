@@ -95,7 +95,7 @@ export default function ProductDetailPage({
     return visible;
   }, [categoriesData, effectiveSupermarketId, product]);
 
-  // Moving a product to another supermarket drops a category selection
+  // Moving a product to another store drops a category selection
   // that does not belong to the new store.
   useEffect(() => {
     if (
@@ -663,7 +663,7 @@ export default function ProductDetailPage({
               </div>
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">
-                  Owning Supermarket
+                  Owning store
                 </label>
                 {isAdmin ? (
                   <Select
@@ -671,7 +671,7 @@ export default function ProductDetailPage({
                     onChange={(e) => setSupermarketId(e.target.value)}
                     disabled={!canEdit}
                   >
-                    <option value="">Select supermarket</option>
+                    <option value="">Select store</option>
                     {supermarkets.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -685,10 +685,10 @@ export default function ProductDetailPage({
                 )}
                 {!product.supermarketId && (
                   <p className="text-xs text-muted">
-                    This product is not assigned to any supermarket yet, so
+                    This product is not assigned to any store yet, so
                     store staff cannot see or sell it.
                     {isAdmin
-                      ? " Assign it to a supermarket above."
+                      ? " Assign it to a store above."
                       : " Ask an administrator to assign it."}
                   </p>
                 )}

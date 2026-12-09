@@ -142,7 +142,7 @@ export async function getDashboardOverview(
   const now = new Date();
   const period = buildDashboardPeriod(rangeKey, now);
   const buckets = buildDashboardBuckets(period);
-  // Sales scope: only sales rung up by this supermarket's staff.
+  // Sales scope: only sales rung up by this store's staff.
   const saleScope: Prisma.SaleWhereInput = supermarketId
     ? { user: { is: { supermarketId } } }
     : {};

@@ -165,7 +165,7 @@ export default function UsersPage() {
     }
     if (isStoreStaffRoleValue(role) && !createSupermarketId) {
       setFormError(
-        "Select the supermarket this account belongs to. Managers and marketmasters can only access their assigned supermarket.",
+        "Select the store this account belongs to. Managers and marketmasters can only access their assigned store.",
       );
       return;
     }
@@ -504,7 +504,7 @@ export default function UsersPage() {
                   </label>
                   <Input
                     type="email"
-                    placeholder="name@supermarket.tz"
+                    placeholder="name@store.tz"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -542,10 +542,10 @@ export default function UsersPage() {
                     <Select
                       value={createSupermarketId}
                       onChange={(e) => setCreateSupermarketId(e.target.value)}
-                      aria-label="Assigned supermarket"
+                      aria-label="Assigned store"
                       required
                     >
-                      <option value="">Select supermarket</option>
+                      <option value="">Select store</option>
                       {supermarkets.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -553,7 +553,7 @@ export default function UsersPage() {
                       ))}
                     </Select>
                     <p className="text-[11px] text-muted">
-                      This account can only access this supermarket.
+                      This account can only access this store.
                     </p>
                   </div>
                 )}
@@ -637,7 +637,7 @@ export default function UsersPage() {
                         ? "/admin-admin/login"
                         : createSupermarketId
                           ? `/login/${createSupermarketId}`
-                          : "their supermarket login page"}
+                          : "their store login page"}
                     </span>{" "}
                     using their username (or email) and the login password
                     set above.
@@ -752,9 +752,9 @@ export default function UsersPage() {
                       value={editSupermarketId}
                       onChange={(e) => setEditSupermarketId(e.target.value)}
                       disabled={editingIsSelf}
-                      aria-label="Assigned supermarket"
+                      aria-label="Assigned store"
                     >
-                      <option value="">Select supermarket</option>
+                      <option value="">Select store</option>
                       {supermarkets.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -762,7 +762,7 @@ export default function UsersPage() {
                       ))}
                     </Select>
                     <p className="text-[11px] text-muted">
-                      This account can only access this supermarket.
+                      This account can only access this store.
                     </p>
                   </div>
                 )}

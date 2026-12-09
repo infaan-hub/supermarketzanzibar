@@ -97,7 +97,7 @@ async function handleGET(
     if (!detail) return notFound("Sale not found.");
     const shape = await getSaleAccessShape(saleId);
     if (shape && !canAccessSale(guard.user, shape)) {
-      return forbidden("This sale belongs to another supermarket.");
+      return forbidden("This sale belongs to another store.");
     }
     return json(detail);
   } catch (error) {
@@ -146,7 +146,7 @@ async function handlePATCH(
 
     const shape = await getSaleAccessShape(saleId);
     if (shape && !canAccessSale(guard.user, shape)) {
-      return forbidden("This sale belongs to another supermarket.");
+      return forbidden("This sale belongs to another store.");
     }
 
     const shouldRestock =

@@ -65,7 +65,7 @@ async function handleGET(
 
     // Supermarket isolation: store staff can only open their own products.
     if (!canAccessProduct(guard.user, product.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     // Heal quantity/label drift (stock received via adjustments or stock
@@ -152,7 +152,7 @@ async function handlePATCH(
     return badRequest("A JSON body is required.");
   }
 
-  // Supermarket isolation: only the owning supermarket's staff (or a
+  // Supermarket isolation: only the owning store's staff (or a
   // platform admin) may modify this product.
   let currentProduct: {
     id: bigint;
@@ -173,7 +173,7 @@ async function handlePATCH(
     return notFound("Product not found.");
   }
   if (!canAccessProduct(guard.user, currentProduct.supermarketId)) {
-    return forbidden("This product belongs to another supermarket.");
+    return forbidden("This product belongs to another store.");
   }
 
   const data: Prisma.ProductUpdateInput = {};
@@ -255,7 +255,7 @@ async function handlePATCH(
         category.supermarketId !== effectiveSupermarketId
       ) {
         return validationError({
-          categoryId: ["Category belongs to another supermarket."],
+          categoryId: ["Category belongs to another store."],
         });
       }
       data.category = { connect: { id: catId } };
@@ -263,28 +263,28 @@ async function handlePATCH(
   }
 
   // Ownership changes are admin-only (used to assign legacy unassigned
-  // products to a supermarket). A product must always belong to a store.
+  // products to a store). A product must always belong to a store.
   if (body.supermarketId !== undefined) {
     if (!isAdminRole(guard.user.role)) {
       return validationError({
-        supermarketId: ["Only an administrator can change the owning supermarket."],
+        supermarketId: ["Only an administrator can change the owning store."],
       });
     }
     if (body.supermarketId === null || body.supermarketId === "") {
       return validationError({
-        supermarketId: ["Select the supermarket that owns this product."],
+        supermarketId: ["Select the store that owns this product."],
       });
     }
     const ownerId = parseProductId(String(body.supermarketId));
     if (!ownerId) {
-      return validationError({ supermarketId: ["Invalid supermarket."] });
+      return validationError({ supermarketId: ["Invalid store."] });
     }
     const owner = await prisma.supermarket.findUnique({
       where: { id: ownerId },
       select: { id: true },
     });
     if (!owner) {
-      return validationError({ supermarketId: ["Supermarket not found."] });
+      return validationError({ supermarketId: ["Store not found."] });
     }
     data.supermarket = { connect: { id: ownerId } };
   }
@@ -371,7 +371,7 @@ async function handleDELETE(
       return notFound("Product not found.");
     }
     if (!canAccessProduct(guard.user, existing.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     // Permanent deletion (not an archive): remove the product and its

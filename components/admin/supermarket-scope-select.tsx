@@ -45,16 +45,16 @@ export function SupermarketScopeSelect({
         htmlFor="supermarket-scope"
         className="shrink-0 text-xs font-medium text-muted"
       >
-        Supermarket
+        Store
       </label>
       <Select
         id="supermarket-scope"
         value={supermarketId}
         onChange={(event) => setSupermarketId(event.target.value)}
         className="h-9 w-56"
-        aria-label="Filter by supermarket"
+        aria-label="Filter by store"
       >
-        <option value="all">All supermarkets</option>
+        <option value="all">All stores</option>
         {supermarkets.map((supermarket) => (
           <option key={supermarket.id} value={supermarket.id}>
             {supermarket.name}

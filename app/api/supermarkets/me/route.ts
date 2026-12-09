@@ -38,7 +38,7 @@ async function handleGET(request: NextRequest) {
     return json({ supermarket: serializeSupermarket(user.supermarket) });
   } catch (error) {
     console.error("Load assigned supermarket failed:", error);
-    return serverError("Unable to load your supermarket.");
+    return serverError("Unable to load your store.");
   }
 }
 

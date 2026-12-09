@@ -214,7 +214,7 @@ function ChartPlot({
         <figure className="relative m-0" aria-labelledby={summaryId}>
           <figcaption id={summaryId} className="sr-only">
             {series.length > 1
-              ? `Revenue trend for ${range.label} by supermarket: ${series
+              ? `Revenue trend for ${range.label} by store: ${series
                   .map(
                     (item) =>
                       `${item.name} ${formatMoney(
@@ -411,7 +411,7 @@ function ChartPlot({
           <table className="sr-only">
             <caption>
               Revenue by {granularityLabel(granularity)} for {range.label}
-              {series.length > 1 ? ", by supermarket" : ""}
+              {series.length > 1 ? ", by store" : ""}
             </caption>
             <thead>
               <tr>
@@ -490,7 +490,7 @@ export function SalesChart({
         titleId={titleId}
         title="Sales trend"
         description={`Confirmed revenue${
-          bySupermarket ? " by supermarket" : ""
+          bySupermarket ? " by store" : ""
         } · ${granularityLabel(trend.granularity)} · ${range.label}`}
         action={<PanelLink href="/sales">View sales</PanelLink>}
       />
@@ -512,7 +512,7 @@ export function SalesChart({
           <SeriesLegend series={series} />
           <p className="border-t border-border/70 px-4 py-2.5 text-[11px] text-muted sm:px-5">
             {bySupermarket
-              ? "One line per registered supermarket. Sales are attributed to the supermarket of the staff member who confirmed the order."
+              ? "One line per registered store. Sales are attributed to the store of the staff member who confirmed the order."
               : "Confirmed revenue only — cancelled sales and unconfirmed payments are excluded."}
           </p>
         </>

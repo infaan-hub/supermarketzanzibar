@@ -176,7 +176,7 @@ export async function issueTokenPair(
 }
 
 export interface LoginScope {
-  /** Store login: only managers/marketmasters assigned to this supermarket. */
+  /** Store login: only managers/marketmasters assigned to this store. */
   supermarketId?: bigint | null;
   /** Administrator login: only `admin` accounts. */
   adminOnly?: boolean;
@@ -322,7 +322,7 @@ export async function loginUser(
   // Scoped sign-in gates (checked only after the password matches, so they
   // never leak account existence to unauthenticated callers):
   // - administrator login: `admin` accounts only;
-  // - supermarket login: managers/marketmasters assigned to that supermarket
+  // - store login: managers/marketmasters assigned to that supermarket
   //   only (admins and viewers are rejected there);
   // - viewer accounts can sign in nowhere.
   if (scope.adminOnly) {
@@ -340,7 +340,7 @@ export async function loginUser(
         });
       }
       throw new AuthError(
-        "This account is not an administrator. Use your supermarket login page.",
+        "This account is not an administrator. Use your store login page.",
         403,
         "forbidden",
       );
@@ -355,7 +355,7 @@ export async function loginUser(
           type: "WRONG_LOGIN_PAGE",
           severity: "warning",
           title: "Repeated wrong-login attempts",
-          body: `"${identifier}" repeatedly tried to sign in at a supermarket login page that does not belong to their account.`,
+          body: `"${identifier}" repeatedly tried to sign in at a store login page that does not belong to their account.`,
           linkPath: "/users",
           entityType: "USER",
           entityId: identifier,
@@ -377,7 +377,7 @@ export async function loginUser(
     }
   } else {
     throw new AuthError(
-      "Select your supermarket or administrator login to sign in.",
+      "Select your store or administrator login to sign in.",
       400,
       "bad_request",
     );
@@ -688,7 +688,7 @@ export async function adminCreateUser(input: RegisterInput, requestedRole: strin
       select: { id: true },
     });
     if (!supermarket) {
-      throw new AuthError("Supermarket not found.", 404, "not_found");
+      throw new AuthError("Store not found.", 404, "not_found");
     }
     const seatError = await supermarketSeatError(supermarketId, role);
     if (seatError) {

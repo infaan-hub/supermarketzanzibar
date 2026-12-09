@@ -466,7 +466,7 @@ export default function AdminSupermarketDetailPage({
             <Input
               value={editName}
               onChange={(event) => setEditName(event.target.value)}
-              aria-label="Supermarket name"
+              aria-label="Store name"
               required
             />
             <Input

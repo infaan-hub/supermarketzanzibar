@@ -37,7 +37,7 @@ async function requireAdminOrOwningManager(
   }
   return {
     ok: false,
-    response: forbidden("This store image belongs to another supermarket."),
+    response: forbidden("This store image belongs to another store."),
   };
 }
 
@@ -110,7 +110,7 @@ async function handlePOST(
 ) {
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return badRequest("Invalid supermarket ID.");
+  if (!supermarketId) return badRequest("Invalid store ID.");
 
   const guard = await requireAdminOrOwningManager(request, supermarketId);
   if (!guard.ok) return guard.response;
@@ -128,7 +128,7 @@ async function handlePOST(
   }
 
   if (candidate.size > MAX_IMAGE_BYTES) {
-    return badRequest("Supermarket image must be 5 MB or smaller.");
+    return badRequest("Store image must be 5 MB or smaller.");
   }
 
   const contentType = (candidate.type || "").toLowerCase();
@@ -196,10 +196,10 @@ async function handlePOST(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"
     ) {
-      return notFound("Supermarket not found.");
+      return notFound("Store not found.");
     }
-    console.error("Upload supermarket image failed:", error);
-    return serverError("Unable to upload supermarket image.");
+    console.error("Upload store image failed:", error);
+    return serverError("Unable to upload store image.");
   }
 }
 
@@ -209,7 +209,7 @@ async function handleDELETE(
 ) {
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return badRequest("Invalid supermarket ID.");
+  if (!supermarketId) return badRequest("Invalid store ID.");
 
   const guard = await requireAdminOrOwningManager(request, supermarketId);
   if (!guard.ok) return guard.response;
@@ -226,7 +226,7 @@ async function handleDELETE(
       action: "SUPERMARKET_IMAGE_REMOVED",
       entityType: "SUPERMARKET",
       entityId: updated.id.toString(),
-      summary: "Removed supermarket image.",
+      summary: "Removed store image.",
     });
 
     if (normalizeRole(guard.user.role) === "manager") {
@@ -254,10 +254,10 @@ async function handleDELETE(
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2025"
     ) {
-      return notFound("Supermarket not found.");
+      return notFound("Store not found.");
     }
-    console.error("Remove supermarket image failed:", error);
-    return serverError("Unable to remove supermarket image.");
+    console.error("Remove store image failed:", error);
+    return serverError("Unable to remove store image.");
   }
 }
 

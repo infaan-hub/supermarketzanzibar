@@ -1,7 +1,7 @@
 // Admin per-supermarket stock movements (`/admin/management/:id/stock`).
 //
 // Lists only this store's stock movements (the API scopes by the
-// products' owning supermarket), with search, IN/OUT filter, totals, and
+// products' owning store), with search, IN/OUT filter, totals, and
 // pagination.
 
 "use client";

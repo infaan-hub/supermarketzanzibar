@@ -91,11 +91,11 @@ export default function SettingsPage() {
     toast.success(
       scopeSupermarketId === "all"
         ? "Global store & POS settings saved."
-        : "Supermarket settings saved.",
+        : "Store settings saved.",
     );
     if (changed.length > 0) {
       void reportSettingsChanged({
-        summary: `${changed.join(", ")} changed (${scopeSupermarketId === "all" ? "global settings" : "selected supermarket"}).`,
+        summary: `${changed.join(", ")} changed (${scopeSupermarketId === "all" ? "global settings" : "selected store"}).`,
         supermarketId:
           scopeSupermarketId === "all" ? null : scopeSupermarketId,
       }).catch(() => undefined);
@@ -121,7 +121,7 @@ export default function SettingsPage() {
         description={
           scopeSupermarketId === "all"
             ? "Configure global receipt branding, thermal paper width, and inventory alert thresholds."
-            : "Configure receipt branding, thermal paper width, and inventory alert thresholds for the selected supermarket."
+            : "Configure receipt branding, thermal paper width, and inventory alert thresholds for the selected store."
         }
       />
 

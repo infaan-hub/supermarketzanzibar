@@ -3,7 +3,7 @@
 // The all-supermarkets admin dashboard shows one section per registered
 // supermarket. Sales are attributed through the cashier's `User.supermarketId`
 // (the same rule as the scoped dashboard); inventory, top sellers, and stock
-// movements are attributed through the product's owning supermarket. Every
+// movements are attributed through the product's owning store. Every
 // product belongs to exactly one supermarket — there is no shared catalogue.
 
 import { Prisma } from "@prisma/client";

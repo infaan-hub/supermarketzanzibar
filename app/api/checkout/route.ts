@@ -247,7 +247,7 @@ async function handlePOST(request: NextRequest) {
           !canAccessProduct(guard.user, product.supermarketId)
         ) {
           throw new CheckoutError(
-            `"${product.name}" belongs to another supermarket and cannot be sold here.`,
+            `"${product.name}" belongs to another store and cannot be sold here.`,
             403,
           );
         }

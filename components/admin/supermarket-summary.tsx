@@ -41,7 +41,7 @@ export function SupermarketSummary() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load supermarket summary.",
+              : "Unable to load store summary.",
           );
         }
       })
@@ -60,10 +60,10 @@ export function SupermarketSummary() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Supermarkets summary</CardTitle>
+        <CardTitle>Stores summary</CardTitle>
         {totals && (
           <p className="mt-0.5 text-xs text-muted">
-            {totals.supermarkets} supermarkets · {totals.managers} managers ·{" "}
+            {totals.supermarkets} stores · {totals.managers} managers ·{" "}
             {totals.marketmasters} marketmasters · {totals.products} products ·{" "}
             {formatCount(totals.salesOrders)} confirmed orders ·{" "}
             {formatMoney(totals.salesRevenue)} revenue
@@ -79,9 +79,9 @@ export function SupermarketSummary() {
           </p>
         ) : !summary || summary.supermarkets.length === 0 ? (
           <p className="text-sm text-muted">
-            No supermarkets registered yet. Register one from{" "}
-            <Link href="/admin/supermarket" className="font-medium text-primary hover:underline">
-              Supermarkets
+            No stores registered yet. Register one from{" "}
+            <Link href="/admin/store" className="font-medium text-primary hover:underline">
+              Stores
             </Link>
             .
           </p>
@@ -90,7 +90,7 @@ export function SupermarketSummary() {
             <table className="w-full min-w-[760px] text-left text-xs">
               <thead>
                 <tr className="border-b border-border/70 text-muted">
-                  <th className="py-2 pr-3 font-medium">Supermarket</th>
+                  <th className="py-2 pr-3 font-medium">Store</th>
                   <th className="px-3 py-2 font-medium">Staff</th>
                   <th className="px-3 py-2 text-right font-medium">Products</th>
                   <th className="px-3 py-2 text-right font-medium">Sales</th>

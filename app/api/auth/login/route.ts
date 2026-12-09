@@ -25,11 +25,11 @@ export async function POST(request: NextRequest) {
 
     const supermarketId = parseSupermarketId(body.supermarketId);
     if (supermarketId === undefined) {
-      return json({ detail: "Invalid supermarket id." }, { status: 400 });
+      return json({ detail: "Invalid store id." }, { status: 400 });
     }
     if (supermarketId === null) {
       return json(
-        { detail: "Select your supermarket to sign in." },
+        { detail: "Select your store to sign in." },
         { status: 400 },
       );
     }

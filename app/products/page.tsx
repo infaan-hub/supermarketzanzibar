@@ -82,7 +82,7 @@ export default function ProductsPage() {
     loading: catsLoading,
     error: catsError,
   } = useCategories(undefined, scopedSupermarketId);
-  // Categories for the create form follow the product's owning supermarket
+  // Categories for the create form follow the product's owning store
   // (admins pick it in the form; store staff always use their own store), so
   // a category added for that store is selectable here — and categories of
   // other supermarkets (which the server would reject) never appear.
@@ -111,7 +111,7 @@ export default function ProductsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Admins must choose the owning supermarket for a new product (each
+  // Admins must choose the owning store for a new product (each
   // product belongs to exactly one supermarket). Default to the current
   // admin scope when it is narrowed to a single store.
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function ProductsPage() {
     [formCategoriesData, formSupermarketId],
   );
 
-  // If the owning supermarket changes, drop a category selection that does
+  // If the owning store changes, drop a category selection that does
   // not belong to the new store.
   useEffect(() => {
     if (
@@ -185,7 +185,7 @@ export default function ProductsPage() {
       ? newSupermarketId || scopedSupermarketId
       : scopedSupermarketId;
     if (isAdmin && !createSupermarketId) {
-      setCreateError("Select the supermarket that owns this product.");
+      setCreateError("Select the store that owns this product.");
       return;
     }
     setCreating(true);
@@ -434,10 +434,10 @@ export default function ProductsPage() {
                       <Select
                         value={newSupermarketId}
                         onChange={(e) => setNewSupermarketId(e.target.value)}
-                        aria-label="Owning supermarket"
+                        aria-label="Owning store"
                         required
                       >
-                        <option value="">Owning supermarket *</option>
+                        <option value="">Owning store *</option>
                         {supermarkets.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
@@ -637,12 +637,12 @@ export default function ProductsPage() {
           title={hasFilters ? "No products match" : "No products yet"}
           description={
             storeStaffUnassigned
-              ? "Your account is not assigned to a supermarket yet. Ask an administrator to assign one."
+              ? "Your account is not assigned to a store yet. Ask an administrator to assign one."
               : hasFilters
                 ? "Try adjusting your search, category, or stock filter."
                 : canManageProducts
-                  ? "Register the first product for this supermarket."
-                  : "No products have been registered for this supermarket yet."
+                  ? "Register the first product for this store."
+                  : "No products have been registered for this store yet."
           }
           action={
             canManageProducts && !storeStaffUnassigned ? (

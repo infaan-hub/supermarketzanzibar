@@ -116,13 +116,13 @@ export default function CategoriesPage() {
           : ownSupermarketId ?? undefined;
         if (isAdmin && !targetSupermarketId) {
           setFormError(
-            "Select the supermarket this category belongs to, then add the category.",
+            "Select the store this category belongs to, then add the category.",
           );
           return;
         }
         if (!isAdmin && !targetSupermarketId) {
           setFormError(
-            "Your account is not assigned to a supermarket, so you cannot add categories. Ask an administrator to assign your account to your store.",
+            "Your account is not assigned to a store, so you cannot add categories. Ask an administrator to assign your account to your store.",
           );
           return;
         }
@@ -235,10 +235,10 @@ export default function CategoriesPage() {
                       setCreateSupermarketId(event.target.value)
                     }
                     required
-                    aria-label="Supermarket for new category"
+                    aria-label="Store for new category"
                   >
                     <option value="" disabled>
-                      Select supermarket…
+                      Select store…
                     </option>
                     {supermarkets.map((supermarket) => (
                       <option key={supermarket.id} value={supermarket.id}>
@@ -268,7 +268,7 @@ export default function CategoriesPage() {
             </form>
             {!editingId && !isAdmin && (
               <p className="mt-2 text-xs text-muted">
-                The new category will belong to your supermarket.
+                The new category will belong to your store.
               </p>
             )}
             {formError && (

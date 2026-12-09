@@ -131,19 +131,19 @@ async function handlePATCH(
     data.isSuperuser = normalized === "admin";
   }
 
-  // Supermarket assignment: assign/unassign staff to a supermarket, capped
+  // Supermarket assignment: assign/unassign staff to a store, capped
   // at 2 managers and 3 marketmasters per supermarket (active accounts).
   let targetSupermarketId: bigint | null | undefined;
   if (body.supermarketId !== undefined) {
     const parsed = parseSupermarketId(body.supermarketId);
-    if (parsed === undefined) return badRequest("Invalid supermarket ID.");
+    if (parsed === undefined) return badRequest("Invalid store ID.");
     targetSupermarketId = parsed;
     if (parsed !== null) {
       const supermarket = await prisma.supermarket.findUnique({
         where: { id: parsed },
         select: { id: true },
       });
-      if (!supermarket) return badRequest("Supermarket not found.");
+      if (!supermarket) return badRequest("Store not found.");
     }
     if (parsed !== null) {
       data.supermarket = { connect: { id: parsed } };

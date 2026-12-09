@@ -31,7 +31,7 @@ async function handleDELETE(
       select: { product: { select: { supermarketId: true } } },
     });
     if (label && !canAccessProduct(guard.user, label.product.supermarketId)) {
-      return forbidden("This barcode belongs to another supermarket.");
+      return forbidden("This barcode belongs to another store.");
     }
 
     await deleteProductBarcode(id.trim());

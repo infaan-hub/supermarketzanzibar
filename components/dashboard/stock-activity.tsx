@@ -80,7 +80,7 @@ export function StockActivity({
         title="Stock activity"
         description={
           hasStoreBreakdown
-            ? "Latest inventory movements by supermarket"
+            ? "Latest inventory movements by store"
             : "Latest inventory movements"
         }
         action={<PanelLink href="/stock/movements">Full log</PanelLink>}

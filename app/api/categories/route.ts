@@ -107,8 +107,8 @@ async function handlePOST(request: NextRequest) {
     return validationError({ name: ["Category name must be 200 characters or fewer."] });
   }
 
-  // Owning supermarket: staff always create under their own store; admins
-  // must assign the category to a supermarket (no shared categories).
+  // Owning store: staff always create under their own store; admins
+  // must assign the category to a store (no shared categories).
   let explicitSupermarketId: bigint | null = null;
   if (
     body.supermarketId !== undefined &&
@@ -119,12 +119,12 @@ async function handlePOST(request: NextRequest) {
       explicitSupermarketId = BigInt(String(body.supermarketId));
     } catch {
       return validationError({
-        supermarketId: ["Supermarket must be a numeric id."],
+        supermarketId: ["Store must be a numeric id."],
       });
     }
     if (explicitSupermarketId <= 0n) {
       return validationError({
-        supermarketId: ["Supermarket must be a numeric id."],
+        supermarketId: ["Store must be a numeric id."],
       });
     }
   }
@@ -135,14 +135,14 @@ async function handlePOST(request: NextRequest) {
     if (!own) {
       return validationError({
         supermarketId: [
-          "Your account is not assigned to a supermarket, so you cannot create categories.",
+          "Your account is not assigned to a store, so you cannot create categories.",
         ],
       });
     }
     if (explicitSupermarketId && explicitSupermarketId !== own) {
       return validationError({
         supermarketId: [
-          "Categories can only be created under your own supermarket.",
+          "Categories can only be created under your own store.",
         ],
       });
     }
@@ -150,7 +150,7 @@ async function handlePOST(request: NextRequest) {
   } else {
     if (!explicitSupermarketId) {
       return validationError({
-        supermarketId: ["Select a supermarket for this category."],
+        supermarketId: ["Select a store for this category."],
       });
     }
     supermarketId = explicitSupermarketId;
@@ -162,7 +162,7 @@ async function handlePOST(request: NextRequest) {
       select: { id: true },
     });
     if (!supermarket) {
-      return validationError({ supermarketId: ["Supermarket not found."] });
+      return validationError({ supermarketId: ["Store not found."] });
     }
 
     const category = await prisma.category.create({

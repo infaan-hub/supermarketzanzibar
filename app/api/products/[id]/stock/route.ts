@@ -67,7 +67,7 @@ async function handlePOST(
     });
     if (!product) return notFound("Product not found.");
     if (!canAccessProduct(guard.user, product.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     const fullProduct = await prisma.$transaction(async (tx) => {

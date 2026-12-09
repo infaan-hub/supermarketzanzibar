@@ -47,7 +47,7 @@ async function handlePATCH(
     return badRequest("Invalid JSON body.");
   }
 
-  // Isolation: only the owning supermarket's staff (or an admin) may
+  // Isolation: only the owning store's staff (or an admin) may
   // manage this category.
   const existingCategory = await prisma.category.findUnique({
     where: { id: categoryId },
@@ -55,7 +55,7 @@ async function handlePATCH(
   });
   if (!existingCategory) return notFound("Category not found.");
   if (!canManageCategory(guard.user, existingCategory.supermarketId)) {
-    return forbidden("This category belongs to another supermarket.");
+    return forbidden("This category belongs to another store.");
   }
 
   const data: Prisma.CategoryUpdateInput = {};
@@ -76,7 +76,7 @@ async function handlePATCH(
   if (body.supermarketId !== undefined) {
     if (!isAdminRole(guard.user.role)) {
       return validationError({
-        supermarketId: ["Only an administrator can change the owning supermarket."],
+        supermarketId: ["Only an administrator can change the owning store."],
       });
     }
     if (body.supermarketId === null || body.supermarketId === "") {
@@ -84,14 +84,14 @@ async function handlePATCH(
     } else {
       const ownerId = parseId(String(body.supermarketId));
       if (!ownerId) {
-        return validationError({ supermarketId: ["Invalid supermarket."] });
+        return validationError({ supermarketId: ["Invalid store."] });
       }
       const owner = await prisma.supermarket.findUnique({
         where: { id: ownerId },
         select: { id: true },
       });
       if (!owner) {
-        return validationError({ supermarketId: ["Supermarket not found."] });
+        return validationError({ supermarketId: ["Store not found."] });
       }
       data.supermarket = { connect: { id: ownerId } };
     }
@@ -203,7 +203,7 @@ async function handleDELETE(
     });
     if (!existingCategory) return notFound("Category not found.");
     if (!canManageCategory(guard.user, existingCategory.supermarketId)) {
-      return forbidden("This category belongs to another supermarket.");
+      return forbidden("This category belongs to another store.");
     }
 
     const affectedProducts = await prisma.product.count({

@@ -1,4 +1,4 @@
-// GET /api/admin/supermarkets/summary - Cross-supermarket summary rollup
+// GET /api/admin/supermarkets/summary - Cross-store summary rollup
 // (admin only). Aggregates staff seats, owned products, confirmed sales,
 // and stock movements per registered supermarket. Every product belongs to
 // exactly one supermarket — there is no shared catalogue. Used by the admin
@@ -176,7 +176,7 @@ async function handleGET(request: NextRequest) {
     });
   } catch (error) {
     console.error("Supermarket summary failed:", error);
-    return serverError("Unable to load supermarket summary.");
+    return serverError("Unable to load store summary.");
   }
 }
 

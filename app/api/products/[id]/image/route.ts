@@ -128,7 +128,7 @@ async function handlePOST(
       return notFound("Product not found.");
     }
     if (!canAccessProduct(guard.user, existing.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     const buffer = Buffer.from(await candidate.arrayBuffer());
@@ -199,7 +199,7 @@ async function handleDELETE(
       return notFound("Product not found.");
     }
     if (!canAccessProduct(guard.user, existing.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     const updated = await prisma.product.update({

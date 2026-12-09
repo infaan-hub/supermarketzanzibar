@@ -323,7 +323,7 @@ async function handlePOST(request: NextRequest) {
 
   // Every product belongs to exactly one supermarket — there is no shared
   // catalogue. Store staff always register under their own supermarket;
-  // other roles (admin) must choose the owning supermarket explicitly.
+  // other roles (admin) must choose the owning store explicitly.
   let explicitSupermarketId: bigint | null = null;
   if (
     input.supermarketId !== undefined &&
@@ -333,10 +333,10 @@ async function handlePOST(request: NextRequest) {
     try {
       explicitSupermarketId = BigInt(String(input.supermarketId));
     } catch {
-      return validation("supermarketId", "Supermarket must be a numeric id.");
+      return validation("supermarketId", "Store must be a numeric id.");
     }
     if (explicitSupermarketId <= 0n) {
-      return validation("supermarketId", "Supermarket must be a numeric id.");
+      return validation("supermarketId", "Store must be a numeric id.");
     }
   }
 
@@ -346,13 +346,13 @@ async function handlePOST(request: NextRequest) {
     if (!own) {
       return validation(
         "supermarketId",
-        "Your account is not assigned to a supermarket, so you cannot register products.",
+        "Your account is not assigned to a store, so you cannot register products.",
       );
     }
     if (explicitSupermarketId && explicitSupermarketId !== own) {
       return validation(
         "supermarketId",
-        "Products can only be registered under your own supermarket.",
+        "Products can only be registered under your own store.",
       );
     }
     supermarketId = own;
@@ -361,7 +361,7 @@ async function handlePOST(request: NextRequest) {
     if (!supermarketId) {
       return validation(
         "supermarketId",
-        "Select the supermarket that owns this product.",
+        "Select the store that owns this product.",
       );
     }
   }
@@ -387,7 +387,7 @@ async function handlePOST(request: NextRequest) {
       ) {
         return validation(
           "categoryId",
-          "Category belongs to another supermarket.",
+          "Category belongs to another store.",
         );
       }
     }
@@ -398,7 +398,7 @@ async function handlePOST(request: NextRequest) {
         select: { id: true },
       });
       if (!supermarket)
-        return validation("supermarketId", "Supermarket not found.");
+        return validation("supermarketId", "Store not found.");
     }
 
     if (sourceBarcode) {
@@ -535,7 +535,7 @@ async function handlePOST(request: NextRequest) {
         type: "PRODUCT_ADDED",
         severity: "info",
         title: "New product added",
-        body: `${guard.user.fullName || guard.user.username} added "${fullProduct.name}" (${fullProduct.quantity} unit(s)) to your supermarket.`,
+        body: `${guard.user.fullName || guard.user.username} added "${fullProduct.name}" (${fullProduct.quantity} unit(s)) to your store.`,
         linkPath: `/products/${fullProduct.id.toString()}`,
         entityType: "PRODUCT",
         entityId: fullProduct.id.toString(),

@@ -6,7 +6,7 @@
 // what a client sends. Admins (and the read-only viewer) are platform-wide
 // and may use the optional scope parameter. Legacy products with a NULL
 // supermarketId belong to no store: store staff cannot see or use them, and
-// new products must always be assigned to a supermarket (enforced in the
+// new products must always be assigned to a store (enforced in the
 // product create route).
 
 import type { Prisma } from "@prisma/client";
@@ -45,12 +45,12 @@ export function storeAssignmentError(
 ): string | null {
   if (isStoreStaffRole(role)) {
     if (!supermarketId) {
-      return "Manager and marketmaster accounts must be assigned to a supermarket.";
+      return "Manager and marketmaster accounts must be assigned to a store.";
     }
     return null;
   }
   if (supermarketId) {
-    return "Only manager and marketmaster accounts can be assigned to a supermarket.";
+    return "Only manager and marketmaster accounts can be assigned to a store.";
   }
   return null;
 }

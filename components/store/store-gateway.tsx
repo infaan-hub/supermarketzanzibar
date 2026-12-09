@@ -147,7 +147,7 @@ export function StoreGateway({
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Supermarket name (shrinks to fit long names).
+      // Store name (shrinks to fit long names).
       let fontSize = 66;
       ctx.fillStyle = "#111827";
       ctx.font = `700 ${fontSize}px system-ui, sans-serif`;

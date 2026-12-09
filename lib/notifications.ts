@@ -246,7 +246,7 @@ function shouldRunSweep(kind: string, userId: bigint): boolean {
 }
 
 /**
- * Notify a supermarket's managers and marketmasters when a product's stock
+ * Notify a store's managers and marketmasters when a product's stock
  * crosses into low/out-of-stock due to a decrease.
  */
 export async function notifyStockLevelCrossing(params: {
@@ -282,7 +282,7 @@ export async function notifyStockLevelCrossing(params: {
 }
 
 /**
- * Notify a supermarket's managers that stock was added to one of its
+ * Notify a store's managers that stock was added to one of its
  * products. Fires for every stock-in entry point (add-stock, adjustments,
  * barcode terminal, product creation opening stock handled separately)
  * regardless of who performed it — manager, marketmaster, or admin; the
@@ -611,7 +611,7 @@ export async function sweepDailySalesDigest(user: {
       type: "DAILY_SALES_DIGEST",
       severity: "info",
       title: "Yesterday's sales summary",
-      body: `${supermarket?.name ?? "Your supermarket"} — ${formatBusinessDate(yesterdayStart)}: ${salesCount} sale(s), TZS ${revenue.toLocaleString()} confirmed.${topText} ${lowStockCount} product(s) at low-stock level.`,
+      body: `${supermarket?.name ?? "Your store"} — ${formatBusinessDate(yesterdayStart)}: ${salesCount} sale(s), TZS ${revenue.toLocaleString()} confirmed.${topText} ${lowStockCount} product(s) at low-stock level.`,
       linkPath: "/manager",
       entityType: "SUPERMARKET",
       entityId: supermarketId.toString(),

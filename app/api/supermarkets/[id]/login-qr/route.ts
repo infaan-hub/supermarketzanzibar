@@ -32,7 +32,7 @@ async function handleGET(
 ) {
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return notFound("Supermarket not found.");
+  if (!supermarketId) return notFound("Store not found.");
 
   const guard = await requireAuth(request);
   if (!guard.ok) return guard.response;
@@ -41,7 +41,7 @@ async function handleGET(
     role === "manager" &&
     guard.user.supermarketId?.toString() === supermarketId.toString();
   if (role !== "admin" && !isOwningManager) {
-    return forbidden("This store's sign-in QR belongs to another supermarket.");
+    return forbidden("This store's sign-in QR belongs to another store.");
   }
 
   try {
@@ -49,7 +49,7 @@ async function handleGET(
       where: { id: supermarketId },
       select: { id: true },
     });
-    if (!supermarket) return notFound("Supermarket not found.");
+    if (!supermarket) return notFound("Store not found.");
 
     const url = supermarketLoginUrl(env.publicUrl, supermarket.id.toString());
     const svg = qrCodeSvg(url, 6);
@@ -59,7 +59,7 @@ async function handleGET(
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    console.error("Load supermarket login QR failed:", error);
+    console.error("Load store login QR failed:", error);
     return serverError("Unable to generate the sign-in QR code.");
   }
 }

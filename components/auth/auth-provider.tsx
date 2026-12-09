@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [loading, setLoading] = React.useState(true);
   // One-off post-logout redirect (e.g. background subscription expiry →
-  // the staff member's own supermarket login, not the root picker).
+  // the staff member's own store login, not the root picker).
   const loginRedirectRef = React.useRef<string | null>(null);
 
   const hydrate = React.useCallback(async () => {

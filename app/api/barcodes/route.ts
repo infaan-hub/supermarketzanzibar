@@ -66,7 +66,7 @@ async function handleGET(request: NextRequest) {
       select: { supermarketId: true },
     });
     if (ownedProduct && !canAccessProduct(guard.user, ownedProduct.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     const barcodes = await listProductBarcodes(productId);
@@ -173,7 +173,7 @@ async function handlePOST(request: NextRequest) {
       select: { supermarketId: true },
     });
     if (ownedProduct && !canAccessProduct(guard.user, ownedProduct.supermarketId)) {
-      return forbidden("This product belongs to another supermarket.");
+      return forbidden("This product belongs to another store.");
     }
 
     const barcodeRecord = await createProductBarcode({

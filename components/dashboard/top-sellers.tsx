@@ -93,7 +93,7 @@ export function TopSellers({
         title="Popular Products"
         description={
           hasStoreBreakdown
-            ? `Top-selling items by supermarket · ${rangeLabel}`
+            ? `Top-selling items by store · ${rangeLabel}`
             : `Top-selling items · ${rangeLabel}`
         }
         action={<PanelLink href="/products">View More</PanelLink>}

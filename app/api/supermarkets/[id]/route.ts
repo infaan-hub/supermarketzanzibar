@@ -24,7 +24,7 @@ export async function GET(
 ) {
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return notFound("Supermarket not found.");
+  if (!supermarketId) return notFound("Store not found.");
 
   try {
     const supermarket = await prisma.supermarket.findUnique({
@@ -39,7 +39,7 @@ export async function GET(
         updatedAt: true,
       },
     });
-    if (!supermarket) return notFound("Supermarket not found.");
+    if (!supermarket) return notFound("Store not found.");
 
     const hasImage = Boolean(
       supermarket.imageName || supermarket.imageContentType,
@@ -62,7 +62,7 @@ export async function GET(
       { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     );
   } catch (error) {
-    console.error("Load supermarket failed:", error);
-    return serverError("Unable to load supermarket.");
+    console.error("Load store failed:", error);
+    return serverError("Unable to load store.");
   }
 }

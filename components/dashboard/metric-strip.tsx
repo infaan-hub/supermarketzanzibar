@@ -246,13 +246,13 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
   if (stores.length > 0) {
     return (
       <section
-        aria-label="Key metrics by supermarket"
+        aria-label="Key metrics by store"
         className="space-y-4 sm:space-y-5"
       >
         <div className="flex flex-col gap-2 border-b border-border/70 pb-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-              All supermarkets
+              All stores
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm text-muted">
               <span
@@ -287,7 +287,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
             </p>
           </div>
           <p className="shrink-0 text-[11px] text-muted">
-            {data.range.label} · per supermarket below
+            {data.range.label} · per store below
           </p>
         </div>
 
@@ -303,7 +303,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
                     {store.name}
                   </h2>
                   <p className="truncate text-[11px] text-muted">
-                    {store.location || "Registered supermarket"}
+                    {store.location || "Registered store"}
                   </p>
                 </div>
               </div>
@@ -327,7 +327,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
           </div>
         ))}
         <p className="text-[11px] leading-relaxed text-muted">
-          Store figures use the supermarket assigned to the cashier who
+          Store figures use the store assigned to the cashier who
           confirmed the order. Online orders without a cashier supermarket
           appear only in the all-supermarkets total.
         </p>

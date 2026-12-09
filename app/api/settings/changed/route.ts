@@ -24,7 +24,7 @@ async function handlePOST(request: NextRequest) {
 
   const supermarketId = parseSupermarketId(body?.supermarketId);
   if (supermarketId === undefined) {
-    return badRequest("Invalid supermarket ID.");
+    return badRequest("Invalid store ID.");
   }
 
   await notifyAdmins({

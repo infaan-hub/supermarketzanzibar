@@ -1,6 +1,6 @@
 // GET    /api/admin/supermarkets/[id] - Supermarket detail with staff roster (admin only).
 // PATCH  /api/admin/supermarkets/[id] - Update name/location/phone (admin only).
-// DELETE /api/admin/supermarkets/[id] - Delete a supermarket and everything in it (admin only).
+// DELETE /api/admin/supermarkets/[id] - Delete a store and everything in it (admin only).
 
 import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
@@ -53,13 +53,13 @@ async function handleGET(
 
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return badRequest("Invalid supermarket ID.");
+  if (!supermarketId) return badRequest("Invalid store ID.");
 
   try {
     const supermarket = await prisma.supermarket.findUnique({
       where: { id: supermarketId },
     });
-    if (!supermarket) return notFound("Supermarket not found.");
+    if (!supermarket) return notFound("Store not found.");
 
     const staff = await prisma.user.findMany({
       where: {
@@ -96,8 +96,8 @@ async function handleGET(
         .map(serializeStaff),
     });
   } catch (error) {
-    console.error("Load supermarket failed:", error);
-    return serverError("Unable to load supermarket.");
+    console.error("Load store failed:", error);
+    return serverError("Unable to load store.");
   }
 }
 
@@ -110,7 +110,7 @@ async function handlePATCH(
 
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return badRequest("Invalid supermarket ID.");
+  if (!supermarketId) return badRequest("Invalid store ID.");
 
   let body: Record<string, unknown>;
   try {
@@ -133,7 +133,7 @@ async function handlePATCH(
   } = {};
   if (body.name !== undefined) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!name) return badRequest("Supermarket name cannot be empty.");
+    if (!name) return badRequest("Store name cannot be empty.");
     data.name = name;
   }
   if (body.location !== undefined) {
@@ -160,7 +160,7 @@ async function handlePATCH(
       subscriptionBonusDays: true,
     },
   });
-  if (!current) return notFound("Supermarket not found.");
+  if (!current) return notFound("Store not found.");
 
   let subscriptionStart = current.subscriptionStartAt;
   let subscriptionEnd = current.subscriptionEndAt;
@@ -229,8 +229,8 @@ async function handlePATCH(
       entityType: "SUPERMARKET",
       entityId: updated.id.toString(),
       summary: subscriptionTouched
-        ? `Updated supermarket "${updated.name}" subscription (start ${subscriptionStart ? subscriptionStart.toISOString().slice(0, 16).replace("T", " ") : "not set"}, end ${subscriptionEnd ? subscriptionEnd.toISOString().slice(0, 16).replace("T", " ") : "not set"}, bonus ${subscriptionBonusDays} day(s)).`
-        : `Updated supermarket "${updated.name}".`,
+        ? `Updated store "${updated.name}" subscription (start ${subscriptionStart ? subscriptionStart.toISOString().slice(0, 16).replace("T", " ") : "not set"}, end ${subscriptionEnd ? subscriptionEnd.toISOString().slice(0, 16).replace("T", " ") : "not set"}, bonus ${subscriptionBonusDays} day(s)).`
+        : `Updated store "${updated.name}".`,
     });
 
     // Subscription-change alert: when the window actually changed, tell
@@ -287,10 +287,10 @@ async function handlePATCH(
       error instanceof Error &&
       error.message.includes("Record to update not found")
     ) {
-      return notFound("Supermarket not found.");
+      return notFound("Store not found.");
     }
-    console.error("Update supermarket failed:", error);
-    return serverError("Unable to update supermarket.");
+    console.error("Update store failed:", error);
+    return serverError("Unable to update store.");
   }
 }
 
@@ -303,14 +303,14 @@ async function handleDELETE(
 
   const { id } = await params;
   const supermarketId = parseSupermarketId(id);
-  if (!supermarketId) return badRequest("Invalid supermarket ID.");
+  if (!supermarketId) return badRequest("Invalid store ID.");
 
   try {
     const supermarket = await prisma.supermarket.findUnique({
       where: { id: supermarketId },
       select: { id: true, name: true },
     });
-    if (!supermarket) return notFound("Supermarket not found.");
+    if (!supermarket) return notFound("Store not found.");
 
     // Delete the store and everything in it, children first so every
     // foreign key is satisfied: stock movements and barcodes reference
@@ -421,7 +421,7 @@ async function handleDELETE(
       return deleted;
     });
 
-    const summary = `Deleted supermarket "${supermarket.name}" with everything in it (${counts.staff} staff account(s), ${counts.products} product(s), ${counts.categories} categor${counts.categories === 1 ? "y" : "ies"}, ${counts.sales} sale(s)).`;
+    const summary = `Deleted store "${supermarket.name}" with everything in it (${counts.staff} staff account(s), ${counts.products} product(s), ${counts.categories} categor${counts.categories === 1 ? "y" : "ies"}, ${counts.sales} sale(s)).`;
 
     await recordAuditLog({
       actorId: guard.user.id,
@@ -434,7 +434,7 @@ async function handleDELETE(
     await notifyAdmins({
       type: "SUPERMARKET_DELETED",
       severity: "warning",
-      title: "Supermarket deleted",
+      title: "Store deleted",
       body: `${summary} Removed by ${guard.user.fullName || guard.user.username}.`,
       linkPath: "/admin/store",
       entityType: "SUPERMARKET",
@@ -444,8 +444,8 @@ async function handleDELETE(
 
     return json({ detail: summary });
   } catch (error) {
-    console.error("Delete supermarket failed:", error);
-    return serverError("Unable to delete supermarket.");
+    console.error("Delete store failed:", error);
+    return serverError("Unable to delete store.");
   }
 }
 

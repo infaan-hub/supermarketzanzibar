@@ -1,6 +1,6 @@
 // Supermarket registry helpers (admin workflow).
 //
-// A supermarket carries a fixed staff roster: at most 2 manager accounts and
+// A store carries a fixed staff roster: at most 2 manager accounts and
 // 3 marketmaster accounts (active accounts count toward the limit). The
 // limits are enforced here so the user-create and user-update routes share
 // one implementation.
@@ -52,7 +52,7 @@ export async function supermarketSeatError(
 ): Promise<string | null> {
   const limit = supermarketLimitForRole(role);
   if (limit === null) {
-    return "Only manager and marketmaster accounts can be assigned to a supermarket.";
+    return "Only manager and marketmaster accounts can be assigned to a store.";
   }
   const count = await countActiveSupermarketUsers(
     supermarketId,
@@ -61,7 +61,7 @@ export async function supermarketSeatError(
   );
   if (count >= limit) {
     const plural = role === "manager" ? "managers" : "marketmasters";
-    return `This supermarket already has the maximum of ${limit} ${plural}.`;
+    return `This store already has the maximum of ${limit} ${plural}.`;
   }
   return null;
 }

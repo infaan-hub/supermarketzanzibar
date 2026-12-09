@@ -1,5 +1,5 @@
 // GET  /api/admin/supermarkets - List registered supermarkets (admin only).
-// POST /api/admin/supermarkets - Register a supermarket (admin only).
+// POST /api/admin/supermarkets - Register a store (admin only).
 
 import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
@@ -60,8 +60,8 @@ async function handleGET(request: NextRequest) {
       ),
     });
   } catch (error) {
-    console.error("List supermarkets failed:", error);
-    return serverError("Unable to load supermarkets.");
+    console.error("List stores failed:", error);
+    return serverError("Unable to load stores.");
   }
 }
 
@@ -85,9 +85,9 @@ async function handlePOST(request: NextRequest) {
     typeof body.location === "string" ? body.location.trim() : "";
   const phone = typeof body.phone === "string" ? body.phone.trim() : "";
 
-  if (!name) return badRequest("Supermarket name is required.");
+  if (!name) return badRequest("Store name is required.");
   if (name.length > 255)
-    return badRequest("Supermarket name must be 255 characters or fewer.");
+    return badRequest("Store name must be 255 characters or fewer.");
   if (!location) return badRequest("Location is required.");
   if (location.length > 255)
     return badRequest("Location must be 255 characters or fewer.");
@@ -105,13 +105,13 @@ async function handlePOST(request: NextRequest) {
       action: "SUPERMARKET_CREATED",
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
-      summary: `Registered supermarket "${supermarket.name}" (${supermarket.location}).`,
+      summary: `Registered store "${supermarket.name}" (${supermarket.location}).`,
     });
 
     await notifyAdmins({
       type: "SUPERMARKET_CREATED",
       severity: "info",
-      title: "New supermarket registered",
+      title: "New store registered",
       body: `"${supermarket.name}" (${supermarket.location}) was registered by ${guard.user.fullName || guard.user.username}.`,
       linkPath: "/supermarket",
       entityType: "SUPERMARKET",
@@ -122,8 +122,8 @@ async function handlePOST(request: NextRequest) {
 
     return created(serializeSupermarket(supermarket));
   } catch (error) {
-    console.error("Create supermarket failed:", error);
-    return serverError("Unable to register supermarket.");
+    console.error("Create store failed:", error);
+    return serverError("Unable to register store.");
   }
 }
 

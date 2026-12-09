@@ -42,7 +42,7 @@ async function handleGET(request: NextRequest) {
     if (role) where.role = role;
     if (supermarketParam) {
       if (!/^\d+$/.test(supermarketParam)) {
-        return badRequest("Invalid supermarket ID.");
+        return badRequest("Invalid store ID.");
       }
       where.supermarketId = BigInt(supermarketParam);
     }
@@ -131,7 +131,7 @@ async function handlePOST(request: NextRequest) {
   const role = typeof body.role === "string" ? body.role.trim() : "manager";
   const supermarketId = parseSupermarketId(body.supermarketId);
   if (supermarketId === undefined) {
-    return badRequest("Invalid supermarket ID.");
+    return badRequest("Invalid store ID.");
   }
 
   const errors: Record<string, string[]> = {};

@@ -44,7 +44,7 @@ export async function GET() {
       { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     );
   } catch (error) {
-    console.error("List supermarkets failed:", error);
-    return serverError("Unable to load supermarkets.");
+    console.error("List stores failed:", error);
+    return serverError("Unable to load stores.");
   }
 }

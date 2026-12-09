@@ -72,7 +72,7 @@ async function handleGET(request: NextRequest) {
     if (performedById && /^\d+$/.test(performedById)) {
       where.performedById = BigInt(performedById);
     }
-    // Scope the ledger by the product's owning supermarket. Store staff
+    // Scope the ledger by the product's owning store. Store staff
     // are forced to their own store server-side regardless of the request.
     const requestedSupermarketId =
       supermarketId && /^\d+$/.test(supermarketId)
@@ -306,7 +306,7 @@ async function handlePOST(request: NextRequest) {
     }
     if (isStoreStaffRole(guard.user.role)) {
       if (!canAccessProduct(guard.user, ownedProduct.supermarketId)) {
-        return forbidden("This product belongs to another supermarket.");
+        return forbidden("This product belongs to another store.");
       }
     }
 

@@ -116,7 +116,7 @@ function StoreInventoryTable({
       </div>
 
       <p className="border-t border-border/70 px-4 py-2.5 text-[11px] leading-relaxed text-muted sm:px-5">
-        Each supermarket counts only its own products. Combined catalogue:{" "}
+        Each store counts only its own products. Combined catalogue:{" "}
         <span className="font-medium text-foreground">
           {formatCount(combined.activeProducts)} active products
         </span>{" "}
@@ -147,7 +147,7 @@ export function InventorySummary({
         title="Inventory position"
         description={
           hasStoreBreakdown
-            ? "Current stock by supermarket"
+            ? "Current stock by store"
             : "Current stock across active products"
         }
         action={<PanelLink href="/stock">Open inventory</PanelLink>}

@@ -110,9 +110,9 @@ describe("supermarket isolation scope resolution", () => {
   it("requires every manager/marketmaster to be assigned to a supermarket", () => {
     expect(storeAssignmentError("manager", 10n)).toBeNull();
     expect(storeAssignmentError("marketmaster", 10n)).toBeNull();
-    expect(storeAssignmentError("manager", null)).toMatch(/assigned to a supermarket/);
+    expect(storeAssignmentError("manager", null)).toMatch(/assigned to a store/);
     expect(storeAssignmentError("marketmaster", undefined)).toMatch(
-      /assigned to a supermarket/,
+      /assigned to a store/,
     );
     expect(storeAssignmentError("admin", null)).toBeNull();
     expect(storeAssignmentError("viewer", null)).toBeNull();
