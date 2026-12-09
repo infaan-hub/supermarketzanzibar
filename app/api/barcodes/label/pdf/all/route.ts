@@ -2,9 +2,9 @@
 // barcode registered for one product as a single A4 PDF.
 //
 // The per-unit stock labels (primary product barcode excluded) are tiled
-// 32 per A4 sheet (2 columns x 16 rows, 99.1 x 17.8mm), so a product's whole
-// label run can be printed on A4 label stock and cut up. The per-label route
-// keeps the 100mm x 62mm label-printer page size.
+// 32 per A4 sheet (4 columns x 8 rows of 49 x 34.4mm small cards), so a
+// product's whole label run can be printed on A4 stock and cut up. The
+// per-label route keeps the 100mm x 62mm label-printer page size.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";

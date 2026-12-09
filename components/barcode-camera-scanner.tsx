@@ -162,7 +162,7 @@ export function BarcodeCameraScanner({
   rejectBeepOnScan = false,
   className,
   startLabel = "Scan with camera",
-  activeHint = "Point the camera at a barcode.",
+  activeHint = "Hold the camera 15–20 cm from the barcode.",
 }: BarcodeCameraScannerProps) {
   const [status, setStatus] = useState<ScannerStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -273,16 +273,17 @@ export function BarcodeCameraScanner({
     let stream: MediaStream | null = null;
     try {
       try {
-        // Prefer full HD: small sheet labels only span a few dozen pixels
-        // at 720p when held at a comfortable distance, which makes some
-        // barcodes unscannable. Devices that cannot do 1080p negotiate the
-        // next best size because these are ideal constraints.
+        // Prefer 1440p: on the 49mm sheet cards a 1080p frame gives only
+        // ~1.4px per barcode module at 25cm, which ZXing often misses;
+        // 1440p raises that to ~1.9px and decodes reliably. Devices that
+        // cap out lower negotiate the next best size because these are
+        // ideal constraints.
         stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: {
             facingMode: { ideal: "environment" },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
+            width: { ideal: 2560 },
+            height: { ideal: 1440 },
           },
         });
       } catch (cameraError) {

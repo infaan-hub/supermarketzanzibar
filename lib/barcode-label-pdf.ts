@@ -3,8 +3,8 @@
 // Each label is a premium card (white stock, brand-green accent) carrying the
 // product name, category, price, barcode image and mono caption.
 // Single-label downloads stay one 100x62mm page per label for label printers;
-// product-wide downloads use a 32-up A4 sheet: 2 columns x 16 rows of
-// 99.1 x 17.8mm compact labels.
+// product-wide downloads use a 32-up A4 sheet: 4 columns x 8 rows of
+// 49 x 34.4mm small cards, styled after the 100x62mm single label.
 
 import {
   PDFDocument,
@@ -23,18 +23,24 @@ const mm = (value: number) => value * MM;
 const LABEL_WIDTH = mm(100);
 const LABEL_HEIGHT = mm(62);
 
-// A4 sheet geometry: 32-up label stock, portrait 2 columns x 16 rows.
+// A4 sheet geometry: 32-up small-card grid, portrait 4 columns x 8 rows.
 const A4_WIDTH = mm(210);
 const A4_HEIGHT = mm(297);
-const SHEET_LABEL_WIDTH = mm(99.1);
-const SHEET_COLUMNS = 2;
-const SHEET_ROWS = 16;
+const SHEET_COLUMNS = 4;
+const SHEET_ROWS = 8;
 const SHEET_PER_PAGE = SHEET_COLUMNS * SHEET_ROWS;
-const SHEET_MARGIN_X = mm(4.65);
-const SHEET_MARGIN_Y = mm(6);
-const SHEET_LABEL_HEIGHT = (A4_HEIGHT - SHEET_MARGIN_Y * 2) / SHEET_ROWS; // ~17.8mm
-const SHEET_COLUMN_PITCH = mm(101.6); // 99.1mm label + 2.5mm gap
-const SHEET_ROW_PITCH = SHEET_LABEL_HEIGHT; // rows touch
+const SHEET_MARGIN_X = mm(4);
+const SHEET_MARGIN_Y = mm(4);
+const SHEET_GAP_X = mm(2);
+const SHEET_GAP_Y = mm(2);
+const SHEET_LABEL_WIDTH =
+  (A4_WIDTH - SHEET_MARGIN_X * 2 - SHEET_GAP_X * (SHEET_COLUMNS - 1)) /
+  SHEET_COLUMNS; // ~49mm
+const SHEET_LABEL_HEIGHT =
+  (A4_HEIGHT - SHEET_MARGIN_Y * 2 - SHEET_GAP_Y * (SHEET_ROWS - 1)) /
+  SHEET_ROWS; // ~34.4mm
+const SHEET_COLUMN_PITCH = SHEET_LABEL_WIDTH + SHEET_GAP_X;
+const SHEET_ROW_PITCH = SHEET_LABEL_HEIGHT + SHEET_GAP_Y;
 
 const BRAND_GREEN = rgb(0.298, 0.686, 0.314); // #4CAF50
 const INK = rgb(0.11, 0.11, 0.12); // #1c1c1e
@@ -222,10 +228,10 @@ function drawLabel(
 }
 
 /**
- * Compact 99.1 x 17.8mm label used on the 32-up A4 sheet. Mirrors the
- * single-label hierarchy at smaller type sizes: supermarket line (logo,
- * name, location/phone inline), then product, category and price on one
- * line, then barcode and caption.
+ * Small 49 x 34.4mm card used on the 32-up A4 sheet, miniaturised from the
+ * 100 x 62mm single label: supermarket line with inline location/phone,
+ * product + price, category, then a tall standard-proportion barcode and
+ * the black mono caption.
  */
 function drawCompactLabel(
   page: PDFPage,
@@ -243,57 +249,50 @@ function drawCompactLabel(
 
   // White card with a hairline cut line and a slim brand-green accent.
   page.drawRectangle({
-    x: originX + mm(0.8),
-    y: originY + mm(0.8),
-    width: width - mm(1.6),
-    height: height - mm(1.6),
+    x: originX + mm(0.6),
+    y: originY + mm(0.6),
+    width: width - mm(1.2),
+    height: height - mm(1.2),
     color: rgb(1, 1, 1),
     borderColor: HAIRLINE,
     borderWidth: 0.6,
   });
   page.drawRectangle({
-    x: originX + mm(0.8),
-    y: top - mm(1.5),
-    width: width - mm(1.6),
-    height: mm(0.6),
+    x: originX + mm(0.6),
+    y: top - mm(1.4),
+    width: width - mm(1.2),
+    height: mm(0.8),
     color: BRAND_GREEN,
   });
 
-  const innerLeft = originX + mm(2.5);
-  const innerRight = originX + width - mm(2.5);
+  const innerLeft = originX + mm(1.8);
+  const innerRight = originX + width - mm(1.8);
   const innerWidth = innerRight - innerLeft;
 
   const supermarket = label.supermarket ?? null;
   const hasSupermarket = Boolean(supermarket?.name);
 
-  const priceLabel = label.priceLabel ?? null;
-  const priceWidth = priceLabel
-    ? bold.widthOfTextAtSize(priceLabel, 7.5)
-    : 0;
-  const priceReserve = priceWidth > 0 ? priceWidth + mm(3) : 0;
-
-  // Like the single label, the price shares the product line. With
-  // supermarket branding the product line sits one line lower.
-  let productBaseline = top - mm(4.6);
+  let productBaseline = top - mm(5.4);
+  let categoryBaseline = top - mm(9.6);
 
   if (hasSupermarket && supermarket) {
     let textX = innerLeft;
     if (logoImage) {
-      const logoSize = mm(2.4);
+      const logoSize = mm(3);
       page.drawImage(logoImage, {
         x: innerLeft,
-        y: top - mm(4.8),
+        y: top - mm(5.4),
         width: logoSize,
         height: logoSize,
       });
-      textX += logoSize + mm(1.2);
+      textX += logoSize + mm(1);
     }
-    const brandBaseline = top - mm(3.6);
-    const nameText = fitText(supermarket.name, bold, 5.5, innerRight - textX);
+    const brandBaseline = top - mm(4.1);
+    const nameText = fitText(supermarket.name, bold, 6, innerRight - textX);
     page.drawText(nameText, {
       x: textX,
       y: brandBaseline,
-      size: 5.5,
+      size: 6,
       font: bold,
       color: INK,
     });
@@ -301,7 +300,7 @@ function drawCompactLabel(
       .filter(Boolean)
       .join(" · ");
     if (sub) {
-      const subX = textX + bold.widthOfTextAtSize(nameText, 5.5) + mm(1.5);
+      const subX = textX + bold.widthOfTextAtSize(nameText, 6) + mm(1.2);
       page.drawText(fitText(sub, regular, 4.5, innerRight - subX), {
         x: subX,
         y: brandBaseline,
@@ -310,17 +309,21 @@ function drawCompactLabel(
         color: MUTED,
       });
     }
-    productBaseline = top - mm(7.4);
+    productBaseline = top - mm(8.6);
+    categoryBaseline = top - mm(11.8);
   }
 
-  const productPriceReserve = priceReserve;
-  const categoryName = label.categoryName ?? null;
-  const categoryReserve = categoryName ? mm(18) : 0;
+  const priceLabel = label.priceLabel ?? null;
+  const priceWidth = priceLabel
+    ? bold.widthOfTextAtSize(priceLabel, 8)
+    : 0;
+  const priceReserve = priceWidth > 0 ? priceWidth + mm(2.5) : 0;
+
   const productText = fitText(
     label.productName ?? "Product barcode",
     bold,
     7.5,
-    innerWidth - productPriceReserve - categoryReserve,
+    innerWidth - priceReserve,
   );
   page.drawText(productText, {
     x: innerLeft,
@@ -330,19 +333,22 @@ function drawCompactLabel(
     color: INK,
   });
 
-  if (categoryName) {
-    const productWidth = bold.widthOfTextAtSize(productText, 7.5);
-    const categoryX = innerLeft + productWidth + mm(1.8);
+  if (priceLabel) {
+    page.drawText(priceLabel, {
+      x: innerRight - priceWidth,
+      y: productBaseline,
+      size: 8,
+      font: bold,
+      color: INK,
+    });
+  }
+
+  if (label.categoryName) {
     page.drawText(
-      fitText(
-        categoryName,
-        regular,
-        5,
-        innerRight - productPriceReserve - categoryX,
-      ),
+      fitText(label.categoryName, regular, 5, innerWidth),
       {
-        x: categoryX,
-        y: productBaseline,
+        x: innerLeft,
+        y: categoryBaseline,
         size: 5,
         font: regular,
         color: MUTED,
@@ -350,18 +356,11 @@ function drawCompactLabel(
     );
   }
 
-  if (priceLabel) {
-    page.drawText(priceLabel, {
-      x: innerRight - priceWidth,
-      y: productBaseline,
-      size: 7.5,
-      font: bold,
-      color: INK,
-    });
-  }
-
-  const barcodeBottom = originY + mm(3.4);
-  const maxHeight = mm(hasSupermarket ? 6.2 : 9);
+  // Tall bars, like the single label, so scanners pick up plenty of scan
+  // lines; stretch the barcode to the card width so its modules stay wide
+  // enough for a phone camera at close range.
+  const barcodeBottom = originY + mm(5);
+  const maxHeight = mm(hasSupermarket ? 14.5 : 16);
   const imageScale = Math.min(
     innerWidth / image.width,
     maxHeight / image.height,
@@ -375,12 +374,12 @@ function drawCompactLabel(
     height: imageHeight,
   });
 
-  const caption = fitText(label.value, mono, 5, innerWidth);
-  const captionWidth = mono.widthOfTextAtSize(caption, 5);
+  const caption = fitText(label.value, mono, 5.2, innerWidth);
+  const captionWidth = mono.widthOfTextAtSize(caption, 5.2);
   page.drawText(caption, {
     x: originX + (width - captionWidth) / 2,
-    y: originY + mm(1.7),
-    size: 5,
+    y: originY + mm(2.2),
+    size: 5.2,
     font: mono,
     color: INK,
   });
@@ -398,10 +397,10 @@ async function embedBarcodeImage(
     // when printers/camera decoders resample it; at 3px per module the
     // resampled bar edges jitter enough to defeat ZXing-based scanners.
     scale: 6,
-    // Bar height in the source image sets its aspect ratio. Both label
-    // layouts pass a short height so the draw comes out wide (about
-    // 0.25mm per module on sheets, wider on single labels) instead of
-    // tall-and-narrow modules that phone cameras cannot resolve.
+    // Bar height in the source image sets its aspect ratio. The single
+    // label uses tall bars like the original 100x62mm card; the small sheet
+    // cards use a slightly shorter bar so the barcode still fills the card
+    // width while leaving room for text and the caption.
     height: barHeight,
     includetext: false,
     paddingwidth: 2,
@@ -456,7 +455,7 @@ export async function renderBarcodeLabelsPdf(
   const { pdf, fonts } = await createLabelDocument(labels);
 
   for (const label of labels) {
-    const image = await embedBarcodeImage(pdf, label.value, 6);
+    const image = await embedBarcodeImage(pdf, label.value, 18);
     const logoImage = await embedSupermarketLogo(pdf, label);
     const page = pdf.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
     drawLabel(
@@ -476,9 +475,9 @@ export async function renderBarcodeLabelsPdf(
 }
 
 /**
- * Render 32-up A4 label sheets: 2 columns x 16 rows of 99.1 x 17.8mm
- * compact labels, for printing a product's whole label run on A4 stock and
- * cutting the cards out.
+ * Render 32-up A4 label sheets: 4 columns x 8 rows of 49 x 34.4mm small
+ * cards, for printing a product's whole label run on A4 stock and cutting
+ * the cards out.
  */
 export async function renderBarcodeLabelSheetPdf(
   labels: BarcodeLabelData[],
@@ -494,9 +493,8 @@ export async function renderBarcodeLabelSheetPdf(
       const column = slot % SHEET_COLUMNS;
       const row = Math.floor(slot / SHEET_COLUMNS);
       const x = SHEET_MARGIN_X + column * SHEET_COLUMN_PITCH;
-      const y =
-        A4_HEIGHT - SHEET_MARGIN_Y - (row + 1) * SHEET_ROW_PITCH;
-      const image = await embedBarcodeImage(pdf, label.value, 6);
+      const y = SHEET_MARGIN_Y + (SHEET_ROWS - 1 - row) * SHEET_ROW_PITCH;
+      const image = await embedBarcodeImage(pdf, label.value, 24);
       const logoImage = await embedSupermarketLogo(pdf, label);
       drawCompactLabel(
         page,

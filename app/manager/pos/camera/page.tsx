@@ -195,7 +195,7 @@ export default function ManagerPosCameraPage() {
                 rejectBeepOnScan
                 onScan={handleCameraScan}
                 startLabel="Start camera"
-                activeHint="Hold each label steady inside the frame."
+                activeHint="Hold each label steady, 15–20 cm from the camera."
               />
 
               <div className="border-t border-white/[0.07] pt-2.5 sm:pt-4">
