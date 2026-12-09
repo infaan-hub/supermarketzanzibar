@@ -175,7 +175,7 @@ async function handleGET(request: NextRequest) {
       marketmasterLimit: SUPERMARKET_MARKETMASTER_LIMIT,
     });
   } catch (error) {
-    console.error("Supermarket summary failed:", error);
+    console.error("Store summary failed:", error);
     return serverError("Unable to load store summary.");
   }
 }

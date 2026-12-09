@@ -170,8 +170,8 @@ export async function renderBarcodeLabelsPdf(
       ? `Barcode ${labels[0].value}`
       : "Product barcode labels",
   );
-  pdf.setCreator("Supermarket Zanzibar");
-  pdf.setProducer("Supermarket Zanzibar");
+  pdf.setCreator("Marketplace Zanzibar");
+  pdf.setProducer("Marketplace Zanzibar");
 
   const fonts: LabelFonts = {
     regular: await pdf.embedFont(StandardFonts.Helvetica),

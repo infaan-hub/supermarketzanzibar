@@ -412,7 +412,7 @@ describe("text receipt formatting", () => {
       createdAt: new Date("2026-11-22T09:00:00Z"),
     });
 
-    expect(output).toContain("SUPERMARKET ZANZIBAR RECEIPT");
+    expect(output).toContain("MARKETPLACE ZANZIBAR RECEIPT");
     expect(output).toContain("Control #: ZN26112200000042");
     expect(output).toContain("Discount");
     expect(output).not.toContain("Tax");

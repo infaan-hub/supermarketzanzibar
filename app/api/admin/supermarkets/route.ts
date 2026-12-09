@@ -113,7 +113,7 @@ async function handlePOST(request: NextRequest) {
       severity: "info",
       title: "New store registered",
       body: `"${supermarket.name}" (${supermarket.location}) was registered by ${guard.user.fullName || guard.user.username}.`,
-      linkPath: "/supermarket",
+      linkPath: "/admin/store",
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
       supermarketId: supermarket.id,

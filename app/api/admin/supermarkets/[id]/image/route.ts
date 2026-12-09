@@ -165,7 +165,7 @@ async function handlePOST(
       action: "SUPERMARKET_IMAGE_UPDATED",
       entityType: "SUPERMARKET",
       entityId: updated.id.toString(),
-      summary: `Uploaded image "${updated.imageName}" for supermarket "${updated.name}".`,
+      summary: `Uploaded image "${updated.imageName}" for store "${updated.name}".`,
     });
 
     // A manager changing their store image must alert the administrators.

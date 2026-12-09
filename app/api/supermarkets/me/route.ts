@@ -32,12 +32,12 @@ async function handleGET(request: NextRequest) {
     });
 
     if (!user?.supermarket) {
-      return notFound("No supermarket assigned to this account.");
+      return notFound("No store assigned to this account.");
     }
 
     return json({ supermarket: serializeSupermarket(user.supermarket) });
   } catch (error) {
-    console.error("Load assigned supermarket failed:", error);
+    console.error("Load assigned store failed:", error);
     return serverError("Unable to load your store.");
   }
 }
@@ -97,7 +97,7 @@ async function handlePATCH(request: NextRequest) {
       where: { id: supermarketId },
     });
     if (!current) {
-      return notFound("No supermarket assigned to this account.");
+      return notFound("No store assigned to this account.");
     }
 
     // The store name is read-only for managers (technically visible but
@@ -158,7 +158,7 @@ async function handlePATCH(request: NextRequest) {
 
     return json({ supermarket: serializeSupermarket(updated) });
   } catch (error) {
-    console.error("Update assigned supermarket failed:", error);
+    console.error("Update assigned store failed:", error);
     return serverError("Unable to update your store details.");
   }
 }

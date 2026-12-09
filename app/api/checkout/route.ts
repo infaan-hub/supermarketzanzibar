@@ -496,7 +496,7 @@ async function handlePOST(request: NextRequest) {
     if (customerEmail) {
       await sendOrderEmail(
         customerEmail,
-        `Receipt #${sale.id.toString()} — Supermarket Zanzibar`,
+        `Receipt #${sale.id.toString()} — Marketplace Zanzibar`,
         receipt,
       );
     }

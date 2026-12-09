@@ -185,7 +185,7 @@ export async function notifySupermarketUsers(
     );
   } catch (error) {
     if (!isMissingNotificationTable(error)) {
-      console.error("Supermarket notification dispatch failed:", error);
+      console.error("Store notification dispatch failed:", error);
     }
   }
 }

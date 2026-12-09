@@ -1,4 +1,4 @@
-# System Architecture — Supermarket Zanzibar Marketplace & Inventory System
+# System Architecture — Marketplace Zanzibar POS & Inventory System
 
 ## 1. Phase 1 Repository Audit Summary
 

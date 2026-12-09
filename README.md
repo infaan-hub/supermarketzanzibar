@@ -1,4 +1,4 @@
-# Supermarket Zanzibar — Marketplace, POS & Inventory System
+# Marketplace Zanzibar — POS & Inventory System
 
 Full-stack multi-supermarket marketplace platform: **Point of Sale (POS)**, **Code 128 Barcode** labels & scanning, **Visual Stock Counting**, and **Retail Analytics**, built with Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, and Prisma ORM on PostgreSQL.
 

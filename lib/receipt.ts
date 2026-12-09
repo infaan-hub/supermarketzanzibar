@@ -34,7 +34,7 @@ export interface GenerateReceiptInput {
 export function generateReceipt(data: GenerateReceiptInput): string {
   const lines: string[] = [];
   lines.push("=".repeat(56));
-  lines.push("            SUPERMARKET ZANZIBAR RECEIPT");
+  lines.push("            MARKETPLACE ZANZIBAR RECEIPT");
   lines.push("=".repeat(56));
   lines.push(`Receipt #: ${data.saleId}`);
   if (data.controlNumber) {
@@ -67,7 +67,7 @@ export function generateReceipt(data: GenerateReceiptInput): string {
   lines.push(`${"Grand Total".padEnd(42)} ${formatTzs(data.grandTotal).padStart(13)}`);
   lines.push("");
   lines.push("=".repeat(56));
-  lines.push("Thank you for shopping with Supermarket Zanzibar!");
+  lines.push("Thank you for shopping with Marketplace Zanzibar!");
   lines.push("=".repeat(56));
   return lines.join("\n");
 }

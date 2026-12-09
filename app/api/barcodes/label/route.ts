@@ -440,7 +440,7 @@ export async function GET(request: Request) {
     <div class="ticket-main">
       <div class="brand">
         <span class="brand-mark">SZ</span>
-        <span>Supermarket Zanzibar · Product label</span>
+        <span>Marketplace Zanzibar · Product label</span>
       </div>
       <h1 class="title">${escapeHtml(displayName)}</h1>
       <p class="subtitle">${escapeHtml(subtitle)}</p>
