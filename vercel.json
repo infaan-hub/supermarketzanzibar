@@ -4,7 +4,7 @@
   "framework": "nextjs",
   "functions": {
     "app/api/**/*": {
-      "region": "iad1"
+      "regions": ["iad1"]
     }
   },
   "crons": [
