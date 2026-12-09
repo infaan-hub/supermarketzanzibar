@@ -1,6 +1,6 @@
 // GET    /api/products/[id] - Product detail including barcodes & recent movements.
 // PATCH  /api/products/[id] - Update product details (marketmaster/manager/admin).
-// DELETE /api/products/[id] - Delete (archive) product (marketmaster/manager/admin).
+// DELETE /api/products/[id] - Permanently delete product + its history (marketmaster/manager/admin).
 
 import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
@@ -18,12 +18,13 @@ import {
   requireProductManager,
   requireStaff,
 } from "@/lib/auth/request";
-import { isAdminRole } from "@/lib/auth/roles";
+import { isAdminRole, roleLabel } from "@/lib/auth/roles";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import {
   ensureUnsoldUnitBarcodes,
   listProductBarcodes,
 } from "@/services/barcode.service";
+import { recordAuditLog } from "@/lib/audit";
 import { notifySupermarketUsers } from "@/lib/notifications";
 
 const MAX_MONEY = new Prisma.Decimal("99999999.99");
@@ -373,29 +374,70 @@ async function handleDELETE(
       return forbidden("This product belongs to another supermarket.");
     }
 
-    await prisma.product.update({
-      where: { id: productId },
-      data: { isActive: false },
-    });
+    // Permanent deletion (not an archive): remove the product and its
+    // dependent history in FK-safe order — movements/barcodes first, then
+    // sale items and the sales/payments referencing them, old notifications
+    // about the product, and finally the product row itself.
+    await prisma.$transaction(async (tx) => {
+      const items = await tx.saleItem.findMany({
+        where: { productId },
+        select: { id: true, saleId: true },
+      });
+      const itemIds = items.map((item) => item.id);
+      const saleIds = [...new Set(items.map((item) => item.saleId))];
 
-    // Deletion is an archive (isActive=false) — still warn the store's
-    // managers/marketmasters so the product disappearing is no surprise.
-    if (existing.isActive) {
-      await notifySupermarketUsers(
-        existing.supermarketId,
-        ["manager", "marketmaster"],
-        {
-          type: "PRODUCT_DELETED",
-          severity: "warning",
-          title: "Product deleted",
-          body: `"${existing.name}" was deleted by ${guard.user.fullName || guard.user.username} and is now hidden from the POS.`,
-          linkPath: `/products/${productId.toString()}`,
+      await tx.stockMovement.deleteMany({
+        where: {
+          OR: [{ productId }, { saleItemId: { in: itemIds } }],
+        },
+      });
+      await tx.productBarcode.deleteMany({
+        where: {
+          OR: [{ productId }, { saleId: { in: saleIds } }],
+        },
+      });
+      if (saleIds.length > 0) {
+        await tx.payment.deleteMany({
+          where: { saleId: { in: saleIds } },
+        });
+        await tx.saleItem.deleteMany({
+          where: {
+            OR: [{ productId }, { saleId: { in: saleIds } }],
+          },
+        });
+        await tx.sale.deleteMany({
+          where: { id: { in: saleIds } },
+        });
+      }
+      await tx.notification.deleteMany({
+        where: {
           entityType: "PRODUCT",
           entityId: productId.toString(),
-          excludeUserId: guard.user.id,
         },
-      ).catch(() => undefined);
-    }
+      });
+      await tx.product.delete({ where: { id: productId } });
+    });
+
+    await recordAuditLog({
+      actorId: guard.user.id,
+      action: "PRODUCT_DELETED",
+      entityType: "PRODUCT",
+      entityId: productId.toString(),
+      summary: `Deleted product "${existing.name}" permanently.`,
+    }).catch(() => undefined);
+
+    // Inform the store's manager(s) that the product was deleted and who
+    // deleted it (the actor themselves is excluded).
+    await notifySupermarketUsers(existing.supermarketId, ["manager"], {
+      type: "PRODUCT_DELETED",
+      severity: "warning",
+      title: "Product deleted",
+      body: `"${existing.name}" was deleted by ${guard.user.fullName || guard.user.username} (${roleLabel(guard.user.role)}) and removed permanently.`,
+      linkPath: "/products",
+      entityType: "PRODUCT",
+      entityId: productId.toString(),
+      excludeUserId: guard.user.id,
+    }).catch(() => undefined);
 
     return json({ detail: "Product deleted." });
   } catch (error) {

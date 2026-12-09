@@ -26,7 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { isAdminRole, isInventoryRole, isProductRole, portalHref } from "@/lib/auth/roles";
 import {
   addProductStock,
-  archiveProduct,
+  deleteProduct,
   deleteProductBarcodeLabel,
   deleteProductImage,
   fetchProductDetail,
@@ -284,11 +284,15 @@ export default function ProductDetailPage({
 
   const handleDelete = async () => {
     if (!product || !canDelete) return;
-    if (!window.confirm(`Delete "${product.name}"? It will be hidden from POS.`)) {
+    if (
+      !window.confirm(
+        `Delete "${product.name}" permanently? This removes the product and its sales/stock history from the database and cannot be undone.`,
+      )
+    ) {
       return;
     }
     try {
-      await archiveProduct(product.id);
+      await deleteProduct(product.id);
       // Mirror the deletion into the POS product log so the live POS shows the
       // product as deleted for the current cashier session.
       window.dispatchEvent(

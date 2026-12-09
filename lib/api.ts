@@ -541,7 +541,7 @@ export async function updateProduct(
   });
 }
 
-export async function archiveProduct(id: string): Promise<{ detail: string }> {
+export async function deleteProduct(id: string): Promise<{ detail: string }> {
   return request<{ detail: string }>(`/api/products/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
