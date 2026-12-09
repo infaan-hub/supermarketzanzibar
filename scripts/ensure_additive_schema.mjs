@@ -81,6 +81,11 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261209000000_apply_row_level_security/migration.sql",
   ),
+  // Corrective SELECT policies for INSERT ... RETURNING under RLS.
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261209010000_fix_rls_returning_policies/migration.sql",
+  ),
 ];
 
 function isUsableDatabaseUrl(url) {

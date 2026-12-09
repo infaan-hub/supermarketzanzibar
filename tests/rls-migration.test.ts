@@ -116,9 +116,30 @@ describe("RLS migration", () => {
       "utf8",
     );
     const paths = [...runner.matchAll(/\.\.\/prisma\/migrations\/([^"]+)\/migration\.sql/g)];
+    // The RETURNING-policy correction runs immediately after RLS setup.
     expect(paths.at(-1)?.[1]).toBe(
+      "20261209010000_fix_rls_returning_policies",
+    );
+    expect(paths.at(-2)?.[1]).toBe(
       "20261209000000_apply_row_level_security",
     );
+  });
+
+  it("lets INSERT ... RETURNING rows satisfy the sale and notification SELECT policies", () => {
+    const fix = fs.readFileSync(
+      path.join(
+        root,
+        "prisma/migrations/20261209010000_fix_rls_returning_policies/migration.sql",
+      ),
+      "utf8",
+    );
+    // Sale cashier branch must not depend on scanning the sale table.
+    expect(fix).toContain(
+      "app_rls.is_store() AND app_rls.user_in_store(user_id)",
+    );
+    expect(fix).toContain("app_rls.sale_visible(id)");
+    // Store senders must be able to return rows for same-store recipients.
+    expect(fix).toContain("app_rls.user_in_store(recipient_id)");
   });
 });
 
