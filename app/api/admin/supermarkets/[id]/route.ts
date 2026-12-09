@@ -1,11 +1,11 @@
 // GET    /api/admin/supermarkets/[id] - Supermarket detail with staff roster (admin only).
 // PATCH  /api/admin/supermarkets/[id] - Update name/location/phone (admin only).
-// DELETE /api/admin/supermarkets/[id] - Remove a supermarket with no assigned staff (admin only).
+// DELETE /api/admin/supermarkets/[id] - Delete a supermarket and everything in it (admin only).
 
 import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
+import { badRequest, json, notFound, serverError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
 import { notifyAdmins, notifySupermarketUsers } from "@/lib/notifications";
@@ -312,40 +312,140 @@ async function handleDELETE(
     });
     if (!supermarket) return notFound("Supermarket not found.");
 
-    const assigned = await prisma.user.count({
-      where: { supermarketId },
-    });
-    if (assigned > 0) {
-      return conflict(
-        "This supermarket still has assigned staff accounts. Unassign or delete them first.",
-      );
-    }
+    // Delete the store and everything in it, children first so every
+    // foreign key is satisfied: stock movements and barcodes reference
+    // sale items/products, sales reference the cashier, payments and sale
+    // items reference sales, and products reference categories. Runs in
+    // the request transaction (all policies above allow admins).
+    const counts = await prisma.$transaction(async (tx) => {
+      const staff = await tx.user.findMany({
+        where: { supermarketId },
+        select: { id: true },
+      });
+      // Never delete the acting admin, even if data somehow assigned them.
+      const staffIds = staff
+        .map((user) => user.id)
+        .filter((id) => id !== guard.user.id);
 
-    await prisma.supermarket.delete({ where: { id: supermarketId } });
+      const storeProducts = await tx.product.findMany({
+        where: { supermarketId },
+        select: { id: true },
+      });
+      const productIds = storeProducts.map((product) => product.id);
+
+      const storeSales = await tx.sale.findMany({
+        where: {
+          OR: [
+            { userId: { in: staffIds } },
+            { assignedDriverId: { in: staffIds } },
+            { items: { some: { productId: { in: productIds } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      const saleIds = storeSales.map((sale) => sale.id);
+
+      const storeSaleItems = await tx.saleItem.findMany({
+        where: { saleId: { in: saleIds } },
+        select: { id: true },
+      });
+      const saleItemIds = storeSaleItems.map((item) => item.id);
+
+      const deleted = {
+        staff: 0,
+        products: 0,
+        categories: 0,
+        sales: 0,
+      };
+
+      await tx.stockMovement.deleteMany({
+        where: {
+          OR: [
+            { productId: { in: productIds } },
+            { performedById: { in: staffIds } },
+            { saleItemId: { in: saleItemIds } },
+          ],
+        },
+      });
+      await tx.productBarcode.deleteMany({
+        where: {
+          OR: [
+            { productId: { in: productIds } },
+            { saleId: { in: saleIds } },
+          ],
+        },
+      });
+      await tx.payment.deleteMany({
+        where: { saleId: { in: saleIds } },
+      });
+      await tx.saleItem.deleteMany({
+        where: { id: { in: saleItemIds } },
+      });
+      deleted.sales = (
+        await tx.sale.deleteMany({ where: { id: { in: saleIds } } })
+      ).count;
+      deleted.products = (
+        await tx.product.deleteMany({
+          where: { supermarketId },
+        })
+      ).count;
+      deleted.categories = (
+        await tx.category.deleteMany({
+          where: { supermarketId },
+        })
+      ).count;
+      await tx.notification.deleteMany({
+        where: {
+          OR: [
+            { supermarketId },
+            { recipientId: { in: staffIds } },
+          ],
+        },
+      });
+      await tx.pushSubscription.deleteMany({
+        where: { userId: { in: staffIds } },
+      });
+      await tx.refreshToken.deleteMany({
+        where: { userId: { in: staffIds } },
+      });
+      await tx.auditLog.deleteMany({
+        where: { actorId: { in: staffIds } },
+      });
+      deleted.staff = (
+        await tx.user.deleteMany({
+          where: { id: { in: staffIds } },
+        })
+      ).count;
+
+      await tx.supermarket.delete({ where: { id: supermarketId } });
+      return deleted;
+    });
+
+    const summary = `Deleted supermarket "${supermarket.name}" with everything in it (${counts.staff} staff account(s), ${counts.products} product(s), ${counts.categories} categor${counts.categories === 1 ? "y" : "ies"}, ${counts.sales} sale(s)).`;
 
     await recordAuditLog({
       actorId: guard.user.id,
       action: "SUPERMARKET_DELETED",
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
-      summary: `Removed supermarket "${supermarket.name}".`,
+      summary,
     });
 
     await notifyAdmins({
       type: "SUPERMARKET_DELETED",
       severity: "warning",
-      title: "Supermarket removed",
-      body: `"${supermarket.name}" was removed by ${guard.user.fullName || guard.user.username}.`,
-      linkPath: "/supermarket",
+      title: "Supermarket deleted",
+      body: `${summary} Removed by ${guard.user.fullName || guard.user.username}.`,
+      linkPath: "/admin/store",
       entityType: "SUPERMARKET",
       entityId: supermarket.id.toString(),
       excludeUserId: guard.user.id,
     });
 
-    return json({ detail: `Supermarket "${supermarket.name}" removed.` });
+    return json({ detail: summary });
   } catch (error) {
     console.error("Delete supermarket failed:", error);
-    return serverError("Unable to remove supermarket.");
+    return serverError("Unable to delete supermarket.");
   }
 }
 

@@ -97,7 +97,7 @@ export default function AdminSupermarketsPage() {
   async function handleDelete(supermarket: Supermarket) {
     if (
       !window.confirm(
-        `Remove store "${supermarket.name}"? This cannot be undone.`,
+        `Delete store "${supermarket.name}" and everything in it — staff accounts, products, categories, sales, stock movements and notifications? This cannot be undone.`,
       )
     ) {
       return;
@@ -107,7 +107,7 @@ export default function AdminSupermarketsPage() {
       await load(search);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to remove store.",
+        err instanceof Error ? err.message : "Unable to delete store.",
       );
     }
   }
@@ -244,8 +244,6 @@ export default function AdminSupermarketsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {supermarkets.map((supermarket) => {
-            const staffAssigned =
-              supermarket.managersCount + supermarket.marketmastersCount;
             return (
               <Card key={supermarket.id} className="overflow-hidden">
                 {supermarket.image_url ? (
@@ -287,16 +285,11 @@ export default function AdminSupermarketsPage() {
                     </Link>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      disabled={staffAssigned > 0}
-                      title={
-                        staffAssigned > 0
-                          ? "Unassign its staff accounts first"
-                          : undefined
-                      }
+                      variant="danger"
+                      title={`Delete ${supermarket.name} and everything in it`}
                       onClick={() => void handleDelete(supermarket)}
                     >
-                      Remove
+                      Delete
                     </Button>
                   </div>
                 </CardContent>
