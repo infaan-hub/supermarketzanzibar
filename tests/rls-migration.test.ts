@@ -116,11 +116,13 @@ describe("RLS migration", () => {
       "utf8",
     );
     const paths = [...runner.matchAll(/\.\.\/prisma\/migrations\/([^"]+)\/migration\.sql/g)];
-    // The RETURNING-policy correction runs immediately after RLS setup.
-    expect(paths.at(-1)?.[1]).toBe(
+    // Load indexes run last; the RETURNING-policy correction and then the
+    // RLS setup run immediately before them.
+    expect(paths.at(-1)?.[1]).toBe("20261209020000_add_load_indexes");
+    expect(paths.at(-2)?.[1]).toBe(
       "20261209010000_fix_rls_returning_policies",
     );
-    expect(paths.at(-2)?.[1]).toBe(
+    expect(paths.at(-3)?.[1]).toBe(
       "20261209000000_apply_row_level_security",
     );
   });

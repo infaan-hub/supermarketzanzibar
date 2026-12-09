@@ -228,6 +228,23 @@ export function stockCrossing(
   return null;
 }
 
+// Per-process throttle for the lazy inbox sweeps below: every
+// GET /api/notifications (and sign-in) would otherwise re-run several
+// aggregate queries per bell open. Within one server instance a sweep per
+// user runs at most every 10 minutes; cold instances and the daily cron
+// still run them.
+const SWEEP_THROTTLE_MS = 10 * 60 * 1000;
+const lastSweepRunAt = new Map<string, number>();
+
+function shouldRunSweep(kind: string, userId: bigint): boolean {
+  const key = `${kind}:${userId.toString()}`;
+  const now = Date.now();
+  const last = lastSweepRunAt.get(key);
+  if (last !== undefined && now - last < SWEEP_THROTTLE_MS) return false;
+  lastSweepRunAt.set(key, now);
+  return true;
+}
+
 /**
  * Notify a supermarket's managers and marketmasters when a product's stock
  * crosses into low/out-of-stock due to a decrease.
@@ -361,6 +378,7 @@ export async function sweepOverduePendingPayments(user: {
 }): Promise<void> {
   const role = normalizeRole(user.role);
   if (role !== "manager" && role !== "admin") return;
+  if (!shouldRunSweep("overdue-payments", user.id)) return;
 
   try {
     const dayStart = startOfZonedDay(new Date());
@@ -444,6 +462,7 @@ export async function sweepSubscriptionExpiry(user: {
   const role = normalizeRole(user.role);
   if (role !== "manager" && role !== "marketmaster") return;
   if (!user.supermarketId) return;
+  if (!shouldRunSweep("subscription-expiry", user.id)) return;
 
   try {
     const supermarket = await prisma.supermarket.findUnique({
@@ -515,6 +534,7 @@ export async function sweepDailySalesDigest(user: {
   supermarketId: bigint | null;
 }): Promise<void> {
   if (normalizeRole(user.role) !== "manager" || !user.supermarketId) return;
+  if (!shouldRunSweep("daily-sales-digest", user.id)) return;
 
   try {
     const supermarketId = user.supermarketId;
@@ -637,6 +657,7 @@ export async function sweepDailyLowStockDigest(user: {
   const role = normalizeRole(user.role);
   if (role !== "manager" && role !== "marketmaster") return;
   if (!user.supermarketId) return;
+  if (!shouldRunSweep("daily-low-stock", user.id)) return;
 
   try {
     const supermarketId = user.supermarketId;

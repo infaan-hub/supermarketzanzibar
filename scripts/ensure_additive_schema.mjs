@@ -86,6 +86,11 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261209010000_fix_rls_returning_policies/migration.sql",
   ),
+  // Additional load indexes for hot query paths.
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261209020000_add_load_indexes/migration.sql",
+  ),
 ];
 
 function isUsableDatabaseUrl(url) {

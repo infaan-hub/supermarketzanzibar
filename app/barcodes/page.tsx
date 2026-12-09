@@ -232,6 +232,8 @@ export default function BarcodesStudioPage() {
                         <img
                           src={item.supermarket.image_url}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="h-4 w-4 shrink-0 rounded-full object-cover"
                         />
                       )}

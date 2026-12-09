@@ -13,6 +13,11 @@ import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requireAuth, type GuardResult } from "@/lib/auth/request";
 import { normalizeRole } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  imageCacheHeaders,
+  imageETag,
+  matchesImageETag,
+} from "@/lib/image-cache";
 import { notifyAdmins } from "@/lib/notifications";
 
 /** Admins may change any store image; a manager only their own store's. */
@@ -52,7 +57,7 @@ function parseSupermarketId(raw: string): bigint | null {
 }
 
 async function handleGET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -62,21 +67,37 @@ async function handleGET(
   }
 
   try {
-    const supermarket = await prisma.supermarket.findUnique({
+    // Metadata first: a matching ETag answers 304 without reading bytes.
+    const meta = await prisma.supermarket.findUnique({
       where: { id: supermarketId },
-      select: { imageData: true, imageContentType: true },
+      select: { imageContentType: true, updatedAt: true },
     });
 
+    if (!meta?.imageContentType) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+
+    const etag = imageETag([
+      supermarketId.toString(),
+      meta.updatedAt.getTime(),
+      meta.imageContentType,
+    ]);
+    const headers = imageCacheHeaders(etag, meta.imageContentType);
+    if (matchesImageETag(request, etag)) {
+      return new NextResponse(null, { status: 304, headers });
+    }
+
+    const supermarket = await prisma.supermarket.findUnique({
+      where: { id: supermarketId },
+      select: { imageData: true },
+    });
     if (!supermarket?.imageData) {
       return new NextResponse("Not found", { status: 404 });
     }
 
     return new NextResponse(new Uint8Array(supermarket.imageData), {
       status: 200,
-      headers: {
-        "Content-Type": supermarket.imageContentType || "image/jpeg",
-        "Cache-Control": "public, max-age=60, must-revalidate",
-      },
+      headers,
     });
   } catch {
     return new NextResponse("Unavailable", { status: 500 });

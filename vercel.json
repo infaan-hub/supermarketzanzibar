@@ -2,6 +2,11 @@
   "installCommand": "npm install",
   "buildCommand": "npm run build",
   "framework": "nextjs",
+  "functions": {
+    "app/api/**/*": {
+      "region": "iad1"
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/daily-digest",

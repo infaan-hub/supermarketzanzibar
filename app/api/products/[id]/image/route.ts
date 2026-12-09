@@ -9,6 +9,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
+import {
+  imageCacheHeaders,
+  imageETag,
+  matchesImageETag,
+} from "@/lib/image-cache";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 
@@ -32,7 +37,7 @@ function parseProductId(raw: string): bigint | null {
 }
 
 async function handleGET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -42,21 +47,38 @@ async function handleGET(
   }
 
   try {
-    const product = await prisma.product.findUnique({
+    // Metadata first: a matching ETag answers 304 without reading the
+    // image bytes from the database.
+    const meta = await prisma.product.findUnique({
       where: { id: productId },
-      select: { imageData: true, imageContentType: true },
+      select: { imageName: true, imageContentType: true, updatedAt: true },
     });
 
+    if (!meta?.imageContentType) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+
+    const etag = imageETag([
+      productId.toString(),
+      meta.updatedAt.getTime(),
+      meta.imageContentType,
+    ]);
+    const headers = imageCacheHeaders(etag, meta.imageContentType);
+    if (matchesImageETag(request, etag)) {
+      return new NextResponse(null, { status: 304, headers });
+    }
+
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { imageData: true },
+    });
     if (!product?.imageData) {
       return new NextResponse("Not found", { status: 404 });
     }
 
     return new NextResponse(new Uint8Array(product.imageData), {
       status: 200,
-      headers: {
-        "Content-Type": product.imageContentType || "image/jpeg",
-        "Cache-Control": "public, max-age=60, must-revalidate",
-      },
+      headers,
     });
   } catch {
     return new NextResponse("Unavailable", { status: 500 });

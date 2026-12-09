@@ -452,6 +452,8 @@ export default function PosPage() {
                           <img
                             src={`/api/categories/${cat.id}/image`}
                             alt={cat.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-11 w-11 rounded-full object-cover"
                           />
                         ) : (
@@ -593,6 +595,8 @@ export default function PosPage() {
                           <img
                             src={`/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt ?? "")}`}
                             alt={p.name}
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-20 max-w-20 rounded-2xl object-contain  transition-transform duration-300  min-[460px]:max-h-24 min-[460px]:max-w-24"
                           />
                         ) : (
@@ -717,6 +721,8 @@ export default function PosPage() {
                       <img
                         src={`/api/products/${item.productId}/image`}
                         alt={item.productName}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).style.display =
                             "none";
@@ -1185,6 +1191,8 @@ export default function PosPage() {
                                   <img
                                     src={`/api/products/${p.id}/image?v=${encodeURIComponent(p.updatedAt ?? "")}`}
                                     alt={p.name}
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-full w-full object-cover"
                                   />
                                 ) : (

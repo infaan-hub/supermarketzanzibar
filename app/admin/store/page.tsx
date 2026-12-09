@@ -251,6 +251,8 @@ export default function AdminSupermarketsPage() {
                   <img
                     src={supermarket.image_url}
                     alt={supermarket.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-40 w-full object-cover"
                   />
                 ) : (

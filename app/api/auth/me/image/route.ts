@@ -9,6 +9,11 @@ import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
 import { requireAuth } from "@/lib/auth/request";
 import { recordAuditLog } from "@/lib/audit";
+import {
+  imageCacheHeaders,
+  imageETag,
+  matchesImageETag,
+} from "@/lib/image-cache";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = new Set([
@@ -40,12 +45,29 @@ async function handleGET(request: NextRequest) {
   }
 
   try {
+    // Metadata first: a matching ETag answers 304 without reading bytes.
+    const meta = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { profileImageContentType: true, updatedAt: true },
+    });
+
+    if (!meta?.profileImageContentType) {
+      return new NextResponse("Not found", { status: 404 });
+    }
+
+    const etag = imageETag([
+      targetUserId.toString(),
+      meta.updatedAt.getTime(),
+      meta.profileImageContentType,
+    ]);
+    const headers = imageCacheHeaders(etag, meta.profileImageContentType);
+    if (matchesImageETag(request, etag)) {
+      return new NextResponse(null, { status: 304, headers });
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: targetUserId },
-      select: {
-        profileImageData: true,
-        profileImageContentType: true,
-      },
+      select: { profileImageData: true },
     });
 
     if (!user?.profileImageData) {
@@ -54,10 +76,7 @@ async function handleGET(request: NextRequest) {
 
     return new NextResponse(new Uint8Array(user.profileImageData), {
       status: 200,
-      headers: {
-        "Content-Type": user.profileImageContentType || "image/jpeg",
-        "Cache-Control": "public, max-age=60, must-revalidate",
-      },
+      headers,
     });
   } catch {
     return new NextResponse("Unavailable", { status: 500 });
