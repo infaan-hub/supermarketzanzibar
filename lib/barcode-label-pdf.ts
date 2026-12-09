@@ -222,10 +222,10 @@ function drawLabel(
 }
 
 /**
- * Compact 99.1 x 17.8mm label used on the 32-up A4 sheet. Keeps the same
- * information hierarchy (supermarket, product, price, barcode, caption) at
- * smaller type sizes, with the category carried inline after the product
- * name and the supermarket location/phone sub-line omitted at this size.
+ * Compact 99.1 x 17.8mm label used on the 32-up A4 sheet. Mirrors the
+ * single-label hierarchy at smaller type sizes: supermarket line (logo,
+ * name, location/phone inline), then product, category and price on one
+ * line, then barcode and caption.
  */
 function drawCompactLabel(
   page: PDFPage,
@@ -268,14 +268,13 @@ function drawCompactLabel(
 
   const priceLabel = label.priceLabel ?? null;
   const priceWidth = priceLabel
-    ? bold.widthOfTextAtSize(priceLabel, 6.5)
+    ? bold.widthOfTextAtSize(priceLabel, 7.5)
     : 0;
   const priceReserve = priceWidth > 0 ? priceWidth + mm(3) : 0;
 
-  // With supermarket branding, the price sits on the supermarket line;
-  // otherwise it shares the product line. The product baseline follows.
-  let productBaseline = top - mm(5.8);
-  let priceOnProductLine = true;
+  // Like the single label, the price shares the product line. With
+  // supermarket branding the product line sits one line lower.
+  let productBaseline = top - mm(4.6);
 
   if (hasSupermarket && supermarket) {
     let textX = innerLeft;
@@ -283,55 +282,56 @@ function drawCompactLabel(
       const logoSize = mm(2.4);
       page.drawImage(logoImage, {
         x: innerLeft,
-        y: top - mm(4.9),
+        y: top - mm(4.8),
         width: logoSize,
         height: logoSize,
       });
       textX += logoSize + mm(1.2);
     }
-    const brandBaseline = top - mm(3.7);
-    page.drawText(
-      fitText(supermarket.name, bold, 5, innerRight - textX - priceReserve),
-      {
-        x: textX,
+    const brandBaseline = top - mm(3.6);
+    const nameText = fitText(supermarket.name, bold, 5.5, innerRight - textX);
+    page.drawText(nameText, {
+      x: textX,
+      y: brandBaseline,
+      size: 5.5,
+      font: bold,
+      color: INK,
+    });
+    const sub = [supermarket.location, supermarket.phone]
+      .filter(Boolean)
+      .join(" · ");
+    if (sub) {
+      const subX = textX + bold.widthOfTextAtSize(nameText, 5.5) + mm(1.5);
+      page.drawText(fitText(sub, regular, 4.5, innerRight - subX), {
+        x: subX,
         y: brandBaseline,
-        size: 5,
-        font: bold,
-        color: INK,
-      },
-    );
-    if (priceLabel) {
-      page.drawText(priceLabel, {
-        x: innerRight - priceWidth,
-        y: brandBaseline,
-        size: 6.5,
-        font: bold,
-        color: INK,
+        size: 4.5,
+        font: regular,
+        color: MUTED,
       });
     }
-    productBaseline = top - mm(7.6);
-    priceOnProductLine = false;
+    productBaseline = top - mm(7.4);
   }
 
-  const productPriceReserve = priceOnProductLine ? priceReserve : 0;
+  const productPriceReserve = priceReserve;
   const categoryName = label.categoryName ?? null;
   const categoryReserve = categoryName ? mm(18) : 0;
   const productText = fitText(
     label.productName ?? "Product barcode",
     bold,
-    7,
+    7.5,
     innerWidth - productPriceReserve - categoryReserve,
   );
   page.drawText(productText, {
     x: innerLeft,
     y: productBaseline,
-    size: 7,
+    size: 7.5,
     font: bold,
     color: INK,
   });
 
   if (categoryName) {
-    const productWidth = bold.widthOfTextAtSize(productText, 7);
+    const productWidth = bold.widthOfTextAtSize(productText, 7.5);
     const categoryX = innerLeft + productWidth + mm(1.8);
     page.drawText(
       fitText(
@@ -350,18 +350,18 @@ function drawCompactLabel(
     );
   }
 
-  if (priceOnProductLine && priceLabel) {
+  if (priceLabel) {
     page.drawText(priceLabel, {
       x: innerRight - priceWidth,
       y: productBaseline,
-      size: 6.5,
+      size: 7.5,
       font: bold,
       color: INK,
     });
   }
 
-  const barcodeBottom = originY + mm(hasSupermarket ? 3.2 : 4.4);
-  const maxHeight = mm(hasSupermarket ? 6 : 6.6);
+  const barcodeBottom = originY + mm(3.4);
+  const maxHeight = mm(hasSupermarket ? 6.2 : 9);
   const imageScale = Math.min(
     innerWidth / image.width,
     maxHeight / image.height,
