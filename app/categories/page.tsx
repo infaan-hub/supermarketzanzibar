@@ -308,17 +308,20 @@ export default function CategoriesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {categories.map((c) => (
-            <Card key={c.id} className="flex flex-col overflow-hidden">
-              <CardContent className="flex flex-1 flex-col p-5">
+            <Card key={c.id} className="flex h-full flex-col overflow-hidden">
+              {/* Plain div (not CardContent): CardContent's base pt-0 would
+                  override top padding, making top=0 vs 20px on other sides.
+                  p-5 alone gives the standard 20px on all four sides. */}
+              <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-base font-semibold text-foreground">
+                  <h3 className="line-clamp-2 font-display text-base font-semibold text-foreground">
                     {c.name}
                   </h3>
-                  <Badge variant="secondary">
+                  <Badge variant="secondary" className="shrink-0">
                     {c.productCount} {c.productCount === 1 ? "item" : "items"}
                   </Badge>
                 </div>
-                <p className="mt-1.5 text-sm text-muted">
+                <p className="mt-1.5 line-clamp-2 min-h-10 text-sm text-muted">
                   {c.description || "No description"}
                 </p>
                 <div className="mt-auto flex items-center justify-between pt-4 text-xs text-muted">
@@ -342,7 +345,7 @@ export default function CategoriesPage() {
                     </div>
                   )}
                 </div>
-              </CardContent>
+              </div>
             </Card>
           ))}
         </div>
