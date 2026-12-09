@@ -4,6 +4,7 @@
 // The product type is fully automatic at this point; stock additions are
 // barcode-per-unit so every incoming unit of stock has its own scannable label.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -25,7 +26,7 @@ function parseProductId(raw: string): bigint | null {
   }
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -146,3 +147,6 @@ export async function POST(
     return serverError("Unable to add stock.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

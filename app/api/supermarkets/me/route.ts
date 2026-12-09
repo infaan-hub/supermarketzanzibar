@@ -5,6 +5,7 @@
 //        is read-only here (admin-only). Any actual change is audit-logged
 //        and notified to all administrators.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import {
@@ -20,7 +21,7 @@ import { recordAuditLog } from "@/lib/audit";
 import { notifyAdmins } from "@/lib/notifications";
 import { serializeSupermarket } from "@/services/supermarket.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const guard = await requireRoles(
     request,
     ["manager"],
@@ -161,3 +162,7 @@ export async function PATCH(request: NextRequest) {
     return serverError("Unable to update your store details.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);

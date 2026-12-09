@@ -1,5 +1,6 @@
 // DELETE /api/barcodes/[id] - Remove a non-primary pack/shelf barcode (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { requireProductManager } from "@/lib/auth/request";
 import {
@@ -14,7 +15,7 @@ import { prisma } from "@/lib/db";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import { BarcodeError, deleteProductBarcode } from "@/services/barcode.service";
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -45,3 +46,6 @@ export async function DELETE(
     return serverError("Unable to remove barcode label.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const DELETE = withRls(handleDELETE);

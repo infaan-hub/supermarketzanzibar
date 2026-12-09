@@ -8,7 +8,7 @@
 // business transaction, mirroring recordAuditLog.
 
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma, runUnrestricted } from "@/lib/db";
 import { sendPushToUser } from "@/lib/push";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import { formatBusinessDate, formatBusinessDateTime } from "@/lib/format";
@@ -133,18 +133,25 @@ export async function notifyAdmins(
   payload: NotificationPayload & { excludeUserId?: bigint | null },
 ): Promise<void> {
   try {
-    const admins = await prisma.user.findMany({
-      where: {
-        role: "admin",
-        isActive: true,
-        ...(payload.excludeUserId ? { id: { not: payload.excludeUserId } } : {}),
-      },
-      select: { id: true },
+    // Admin recipients are platform-wide, not store-scoped. Run this fan-out
+    // on the owner connection so store staff can still alert administrators
+    // without a policy that would expose other stores' user rows.
+    await runUnrestricted(async () => {
+      const admins = await prisma.user.findMany({
+        where: {
+          role: "admin",
+          isActive: true,
+          ...(payload.excludeUserId
+            ? { id: { not: payload.excludeUserId } }
+            : {}),
+        },
+        select: { id: true },
+      });
+      await notifyUsers(
+        admins.map((admin) => admin.id),
+        payload,
+      );
     });
-    await notifyUsers(
-      admins.map((admin) => admin.id),
-      payload,
-    );
   } catch (error) {
     if (!isMissingNotificationTable(error)) {
       console.error("Admin notification dispatch failed:", error);

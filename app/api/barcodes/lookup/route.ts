@@ -1,6 +1,7 @@
 // GET  /api/barcodes/lookup?barcode=...  - Resolve a scanned barcode.
 // POST /api/barcodes/lookup { barcode }  - Same, for scanner clients that POST.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
@@ -46,7 +47,7 @@ async function lookup(rawBarcode: string | null | undefined) {
   }
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
   return lookup(searchParams.get("barcode") ?? searchParams.get("code"));
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -79,3 +80,7 @@ export async function POST(request: NextRequest) {
 
   return lookup(raw);
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

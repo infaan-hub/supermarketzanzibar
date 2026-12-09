@@ -1,5 +1,6 @@
 // GET /api/dashboard/overview - Complete dashboard payload (staff only).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { badRequest, json } from "@/lib/http";
 import { requireExplorer } from "@/lib/auth/request";
@@ -11,7 +12,7 @@ import { isDashboardRange } from "@/lib/dashboard-range";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireExplorer(request);
   if (!guard.ok) return guard.response;
 
@@ -56,3 +57,6 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

@@ -2,6 +2,7 @@
 //        (filters: type, productId, performedById, supermarketId, search, dates).
 // POST /api/stock/movements - Receive (IN) or issue (OUT) stock by barcode.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import {
@@ -46,7 +47,7 @@ function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -238,7 +239,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireInventory(request);
   if (!guard.ok) return guard.response;
 
@@ -433,3 +434,7 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to adjust stock for this barcode.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

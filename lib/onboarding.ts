@@ -1,11 +1,11 @@
-// Per-supermarket first-run onboarding for `/login/<id>` in the installed
-// app. Completion is remembered per supermarket, so opening a different
-// supermarket's gateway link shows its own contextual tutorial once.
+// Per-store first-run onboarding for `/login/<id>` in the installed
+// app. Completion is remembered per store, so opening a different
+// store's gateway link shows its own contextual tutorial once.
 
 export const ONBOARDING_VERSION = 3;
 export const ONBOARDING_SLIDE_COUNT = 4;
 
-/** localStorage key recording that this supermarket's onboarding is done. */
+/** localStorage key recording that this store's onboarding is done. */
 export function onboardingStorageKey(supermarketId: string): string {
   return `sz-onboarding-v${ONBOARDING_VERSION}:${supermarketId}`;
 }
@@ -13,7 +13,7 @@ export function onboardingStorageKey(supermarketId: string): string {
 /**
  * The tutorial only runs in the installed app (standalone display on
  * Android, iOS, or desktop) and only until it is finished or skipped for
- * this supermarket.
+ * this store.
  */
 export function shouldShowOnboarding(args: {
   standalone: boolean;

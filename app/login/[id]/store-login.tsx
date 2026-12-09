@@ -1,8 +1,8 @@
 "use client";
 
-// Client half of the per-supermarket sign-in page (`/login/<id>`): loads
-// the supermarket's public display fields and renders its scoped login
-// form. The server half (`page.tsx`) generates per-supermarket metadata.
+// Client half of the per-store sign-in page (`/login/<id>`): loads
+// the store's public display fields and renders its scoped login
+// form. The server half (`page.tsx`) generates per-store metadata.
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -22,8 +22,8 @@ function StoreLogin({ supermarketId }: { supermarketId: string }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   // Remember this gateway so the installed app launching at `/` (notably
-  // iOS, which may ignore the per-supermarket manifest start_url) goes
-  // straight back to this supermarket's onboarding/login.
+  // iOS, which may ignore the per-store manifest start_url) goes
+  // straight back to this store's onboarding/login.
   useEffect(() => {
     rememberSupermarketGateway(supermarketId);
   }, [supermarketId]);

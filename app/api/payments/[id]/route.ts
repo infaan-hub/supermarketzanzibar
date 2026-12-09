@@ -1,5 +1,6 @@
 // PATCH /api/payments/[id] - Confirm or update a payment's reconciliation status (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, notFound, serverError } from "@/lib/http";
@@ -11,7 +12,7 @@ import {
 
 const ALLOWED_STATUSES = new Set(["confirmed", "pending", "failed", "refunded"]);
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -142,3 +143,6 @@ export async function PATCH(
     return serverError("Unable to update payment.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const PATCH = withRls(handlePATCH);

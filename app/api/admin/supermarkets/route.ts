@@ -1,6 +1,7 @@
 // GET  /api/admin/supermarkets - List registered supermarkets (admin only).
 // POST /api/admin/supermarkets - Register a supermarket (admin only).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, created, json, serverError } from "@/lib/http";
@@ -9,7 +10,7 @@ import { recordAuditLog } from "@/lib/audit";
 import { notifyAdmins } from "@/lib/notifications";
 import { serializeSupermarket } from "@/services/supermarket.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -125,3 +126,7 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to register supermarket.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

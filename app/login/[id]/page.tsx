@@ -1,8 +1,8 @@
-// Per-supermarket sign-in page (`/login/<id>`).
+// Per-store sign-in page (`/login/<id>`).
 //
-// Server half: generates this supermarket's own Open Graph / Twitter tags
+// Server half: generates this store's own Open Graph / Twitter tags
 // (name, location, and its photo) so links shared to WhatsApp and other
-// apps preview as that supermarket, then renders the client login form.
+// apps preview as that store, then renders the client login form.
 
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
@@ -53,7 +53,7 @@ export async function generateMetadata({
   const supermarket = await loadSupermarketForMetadata(id);
 
   if (!supermarket) {
-    const title = "Supermarket sign in";
+    const title = "Store sign in";
     const description =
       "Staff sign-in for your store on Marketplace Zanzibar.";
     return {
@@ -93,12 +93,12 @@ export async function generateMetadata({
 
   return {
     // Document title stays the system name so iOS pre-fills the
-    // home-screen app name as "Marketplace"; the supermarket name
+    // home-screen app name as "Marketplace"; the store name
     // lives only in the Open Graph/Twitter titles below.
     title: "Marketplace",
     description,
     // Installing from this gateway link launches straight back here
-    // (per-supermarket manifest start_url), always under the system
+    // (per-store manifest start_url), always under the system
     // Marketplace name and logo.
     manifest: `${origin}/login/${id}/manifest.webmanifest?v=2`,
     appleWebApp: {

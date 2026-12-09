@@ -1,6 +1,7 @@
 // GET  /api/barcodes?productId=...  - List labels for one product (or all active labels when omitted).
 // POST /api/barcodes                - Attach a pack/shelf label (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireProductManager, requireStaff } from "@/lib/auth/request";
@@ -28,7 +29,7 @@ import {
   listProductBarcodes,
 } from "@/services/barcode.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireProductManager(request);
   if (!guard.ok) return guard.response;
 
@@ -205,3 +206,7 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to create this barcode.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

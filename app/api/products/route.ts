@@ -2,6 +2,7 @@
 //                       sort, and pagination filters.
 // POST /api/products - Register a product from the inventory terminal.
 
+import { withRls } from "@/lib/rls";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -109,7 +110,7 @@ function serializeProduct(product: ProductListRecord) {
   };
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireExplorer(request);
   if (!guard.ok) return guard.response;
 
@@ -235,7 +236,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireProductManager(request);
   if (!guard.ok) return guard.response;
 
@@ -563,3 +564,7 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to create this product.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

@@ -1,6 +1,7 @@
 // PATCH  /api/users/[id] - Update user profile, role, status, or reset login password (admin only).
 // DELETE /api/users/[id] - Permanently delete a user account (admin only).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -30,7 +31,7 @@ function isMissingOptionalTable(error: unknown): boolean {
   );
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -334,7 +335,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -434,3 +435,7 @@ export async function DELETE(
     return serverError("Unable to delete user.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const PATCH = withRls(handlePATCH);
+export const DELETE = withRls(handleDELETE);

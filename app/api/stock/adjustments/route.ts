@@ -1,6 +1,7 @@
 // POST /api/stock/adjustments — Transactional stock counts and
 // damaged/lost write-offs. Never allows negative inventory.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -40,7 +41,7 @@ class AdjustmentConflictError extends Error {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireInventory(request);
   if (!guard.ok) return guard.response;
 
@@ -216,3 +217,6 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to complete stock adjustment.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

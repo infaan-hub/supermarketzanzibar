@@ -2,6 +2,7 @@
 // PATCH /api/sales/[id] - Update sale status (marketmaster/manager/admin). Cancelling a sale
 //                         transactionally restocks items and logs IN movements.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, forbidden, json, notFound, serverError } from "@/lib/http";
@@ -81,7 +82,7 @@ async function loadSaleDetail(saleId: bigint) {
   };
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -106,7 +107,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -227,3 +228,7 @@ export async function PATCH(
     return serverError("Unable to update sale.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);

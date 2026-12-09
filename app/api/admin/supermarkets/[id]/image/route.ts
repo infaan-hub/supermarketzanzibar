@@ -4,6 +4,7 @@
 // DELETE /api/admin/supermarkets/[id]/image - Remove supermarket photo
 //        (admin, or the manager of that store). Manager changes notify admins.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -50,7 +51,7 @@ function parseSupermarketId(raw: string): bigint | null {
   return parsed > 0n ? parsed : null;
 }
 
-export async function GET(
+async function handleGET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -82,7 +83,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -181,7 +182,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -238,3 +239,8 @@ export async function DELETE(
     return serverError("Unable to remove supermarket image.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);
+export const DELETE = withRls(handleDELETE);

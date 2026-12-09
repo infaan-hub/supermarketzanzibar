@@ -2,13 +2,14 @@
 // administrators. Settings themselves are stored client-side (localStorage);
 // this endpoint only fans out the admin notification.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { badRequest, json } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth/request";
 import { notifyAdmins, notifySupermarketUsers } from "@/lib/notifications";
 import { parseSupermarketId } from "@/services/supermarket.service";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -57,3 +58,6 @@ export async function POST(request: NextRequest) {
 
   return json({ ok: true });
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

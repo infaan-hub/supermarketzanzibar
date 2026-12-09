@@ -1,5 +1,6 @@
 // GET  /api/payments - List & reconcile payments with status/method filters.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -7,7 +8,7 @@ import { json, serverError } from "@/lib/http";
 import { requireStaff } from "@/lib/auth/request";
 import { saleScopeWhere } from "@/lib/supermarket-access";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -120,3 +121,5 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

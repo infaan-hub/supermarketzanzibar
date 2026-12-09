@@ -1,6 +1,7 @@
 // PATCH  /api/categories/[id] - Update a category (marketmaster/manager/admin).
 // DELETE /api/categories/[id] - Delete a category (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -26,7 +27,7 @@ function parseId(raw: string): bigint | null {
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -184,7 +185,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -247,3 +248,7 @@ export async function DELETE(
     return serverError("Unable to delete category.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const PATCH = withRls(handlePATCH);
+export const DELETE = withRls(handleDELETE);

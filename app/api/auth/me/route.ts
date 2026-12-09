@@ -1,6 +1,7 @@
 // GET /api/auth/me   - Fetch the signed-in user's profile.
 // PATCH /api/auth/me - Update profile details or change password.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
@@ -12,7 +13,7 @@ import {
   updateUserProfile,
 } from "@/services/auth.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireAuth(request);
   if (!guard.ok) return guard.response;
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function PATCH(request: NextRequest) {
+async function handlePATCH(request: NextRequest) {
   const guard = await requireAuth(request);
   if (!guard.ok) return guard.response;
 
@@ -102,3 +103,7 @@ export async function PATCH(request: NextRequest) {
     return serverError();
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);

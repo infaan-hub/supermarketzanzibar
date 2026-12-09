@@ -1,8 +1,8 @@
 // GET /login/<id>/manifest.webmanifest - Install manifest for installs
-// made from one supermarket's gateway link (`/login/<id>`). The app
+// made from one store's gateway link (`/login/<id>`). The app
 // identity is always the system Marketplace branding (name + logo
-// icons); only the launch target is per-supermarket, so the installed
-// app opens straight on that supermarket's onboarding/login instead of
+// icons); only the launch target is per-store, so the installed
+// app opens straight on that store's onboarding/login instead of
 // the root picker.
 
 import { NextResponse } from "next/server";

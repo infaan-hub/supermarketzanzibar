@@ -2,6 +2,7 @@
 // PATCH  /api/admin/supermarkets/[id] - Update name/location/phone (admin only).
 // DELETE /api/admin/supermarkets/[id] - Remove a supermarket with no assigned staff (admin only).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, conflict, json, notFound, serverError } from "@/lib/http";
@@ -43,7 +44,7 @@ function serializeStaff(user: {
   };
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -100,7 +101,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -293,7 +294,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -347,3 +348,8 @@ export async function DELETE(
     return serverError("Unable to remove supermarket.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);
+export const DELETE = withRls(handleDELETE);

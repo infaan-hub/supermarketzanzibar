@@ -2,6 +2,7 @@
 // POST   /api/products/[id]/image - Upload/replace product photo (marketmaster/manager/admin).
 // DELETE /api/products/[id]/image - Remove product photo (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -30,7 +31,7 @@ function parseProductId(raw: string): bigint | null {
   }
 }
 
-export async function GET(
+async function handleGET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -62,7 +63,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function handlePOST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -156,7 +157,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -213,3 +214,8 @@ export async function DELETE(
     return serverError("Unable to remove product image.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);
+export const DELETE = withRls(handleDELETE);

@@ -1,6 +1,7 @@
 // POST /api/notifications/read - Mark one (or all) of the signed-in user's
 // notifications as read.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
@@ -8,7 +9,7 @@ import { requireStaff } from "@/lib/auth/request";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -46,3 +47,6 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to update notifications.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

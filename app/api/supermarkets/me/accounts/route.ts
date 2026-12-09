@@ -2,12 +2,13 @@
 // assigned to the signed-in manager's own store (read-only team list for
 // the manager settings page). Manager role only; strictly own-store scoped.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { forbidden, json, serverError } from "@/lib/http";
 import { requireRoles } from "@/lib/auth/request";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireRoles(
     request,
     ["manager"],
@@ -65,3 +66,6 @@ export async function GET(request: NextRequest) {
     return serverError("Unable to load your store accounts.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

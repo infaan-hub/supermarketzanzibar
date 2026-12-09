@@ -1,6 +1,7 @@
 // POST /api/push/subscribe - Register (or refresh) this device's Web Push
 // subscription for the signed-in user.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { badRequest, json, serverError } from "@/lib/http";
 import { prisma } from "@/lib/db";
@@ -9,7 +10,7 @@ import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -67,3 +68,6 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to subscribe this device.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

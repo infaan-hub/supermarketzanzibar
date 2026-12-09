@@ -1,11 +1,11 @@
 "use client";
 
 // Premium first-run onboarding for the installed app, shown on a
-// supermarket's own `/login/<id>` gateway page (Android, iOS, and desktop
-// standalone/PWA windows) until finished or skipped for that supermarket:
+// store's own `/login/<id>` gateway page (Android, iOS, and desktop
+// standalone/PWA windows) until finished or skipped for that store:
 // 1) Marketplace app icon + intro, 2) animated POS scan-to-receipt
 // walkthrough, 3) animated add-product/stock/barcode walkthrough,
-// 4) this supermarket's identity with Get Started into the login form.
+// 4) this store's identity with Get Started into the login form.
 
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -764,7 +764,7 @@ export function SupermarketOnboarding({
                     Marketplace Zanzibar
                   </p>
                   <h2 className="mt-3 font-display text-3xl leading-tight font-bold text-white sm:text-4xl">
-                    Your supermarket,
+                    Your store,
                     <br />
                     in your pocket
                   </h2>
@@ -870,7 +870,7 @@ export function SupermarketOnboarding({
                     </div>
                   )}
                   <p className="mt-3 text-sm text-white/50">
-                    Manager and marketmaster sign-in for this supermarket
+                    Manager and marketmaster sign-in for this store
                   </p>
                   <Button
                     size="lg"

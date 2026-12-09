@@ -4,6 +4,7 @@
 // with charges. Walk-in customer name/contact details are free-text
 // snapshot fields on the sale (used on receipts).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { badRequest, json, serverError } from "@/lib/http";
@@ -50,7 +51,7 @@ class CheckoutError extends Error {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requirePos(request);
   if (!guard.ok) return guard.response;
 
@@ -535,3 +536,6 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const POST = withRls(handlePOST);

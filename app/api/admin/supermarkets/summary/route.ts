@@ -4,6 +4,7 @@
 // exactly one supermarket — there is no shared catalogue. Used by the admin
 // dashboard, sales, products, barcodes, stock movements, and settings pages.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { json, serverError } from "@/lib/http";
@@ -14,7 +15,7 @@ import {
   serializeSupermarket,
 } from "@/services/supermarket.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -178,3 +179,6 @@ export async function GET(request: NextRequest) {
     return serverError("Unable to load supermarket summary.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

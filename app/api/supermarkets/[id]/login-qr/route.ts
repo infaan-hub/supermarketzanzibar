@@ -4,6 +4,7 @@
 // load any store's QR; a manager only their own store's. The URL itself
 // is public.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -25,7 +26,7 @@ function parseSupermarketId(raw: string): bigint | null {
   }
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -62,3 +63,6 @@ export async function GET(
     return serverError("Unable to generate the sign-in QR code.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

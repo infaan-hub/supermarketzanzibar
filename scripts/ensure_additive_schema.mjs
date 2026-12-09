@@ -70,10 +70,16 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261207030000_add_last_login_device/migration.sql",
   ),
-  // Data cleanup runs last and is idempotent (matches nothing once done).
+  // Data cleanup runs after the additive schema and is idempotent (matches
+  // nothing once done).
   path.resolve(
     __dirname,
     "../prisma/migrations/20261206010000_remove_demo_products/migration.sql",
+  ),
+  // RLS must run after every table above exists, so it is registered last.
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261209000000_apply_row_level_security/migration.sql",
   ),
 ];
 

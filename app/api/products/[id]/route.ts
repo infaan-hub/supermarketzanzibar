@@ -2,6 +2,7 @@
 // PATCH  /api/products/[id] - Update product details (marketmaster/manager/admin).
 // DELETE /api/products/[id] - Delete (archive) product (marketmaster/manager/admin).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -37,7 +38,7 @@ function parseProductId(raw: string): bigint | null {
   }
 }
 
-export async function GET(
+async function handleGET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -130,7 +131,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -349,7 +350,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -408,3 +409,8 @@ export async function DELETE(
     return serverError("Unable to delete product.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const PATCH = withRls(handlePATCH);
+export const DELETE = withRls(handleDELETE);

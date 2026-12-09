@@ -1,6 +1,7 @@
 // GET  /api/users - List user accounts (admin only).
 // POST /api/users - Create a new staff/user account (admin only).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -17,7 +18,7 @@ import { AuthError, adminCreateUser } from "@/services/auth.service";
 import { notifyAdmins } from "@/lib/notifications";
 import { parseSupermarketId } from "@/services/supermarket.service";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -103,7 +104,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireAdmin(request);
   if (!guard.ok) return guard.response;
 
@@ -180,3 +181,7 @@ export async function POST(request: NextRequest) {
     return serverError("Unable to create user.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);

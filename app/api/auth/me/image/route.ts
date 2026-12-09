@@ -2,6 +2,7 @@
 // POST   /api/auth/me/image - Upload/replace signed-in user's profile image.
 // DELETE /api/auth/me/image - Remove signed-in user's profile image.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -28,7 +29,7 @@ function parseUserId(raw: string | null): bigint | null {
   }
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   let targetUserId = parseUserId(request.nextUrl.searchParams.get("u"));
   if (!targetUserId) {
     const guard = await requireAuth(request);
@@ -63,7 +64,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const guard = await requireAuth(request);
   if (!guard.ok) return guard.response;
 
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const guard = await requireAuth(request);
   if (!guard.ok) return guard.response;
 
@@ -152,3 +153,8 @@ export async function DELETE(request: NextRequest) {
     return serverError("Unable to remove profile image.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const POST = withRls(handlePOST);
+export const DELETE = withRls(handleDELETE);

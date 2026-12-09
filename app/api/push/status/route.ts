@@ -1,6 +1,7 @@
 // GET /api/push/status - Web Push availability + this user's subscription
 //                        state (with the public VAPID key when enabled).
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { prisma } from "@/lib/db";
@@ -9,7 +10,7 @@ import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -36,3 +37,6 @@ export async function GET(request: NextRequest) {
     { headers: { "Cache-Control": "no-store" } },
   );
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);

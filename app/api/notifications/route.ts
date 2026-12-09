@@ -4,6 +4,7 @@
 // DELETE /api/notifications?id=<id> | ?all=true - Delete own notification(s).
 // Marking read lives at POST /api/notifications/read.
 
+import { withRls } from "@/lib/rls";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, json, serverError } from "@/lib/http";
@@ -20,7 +21,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function DELETE(request: NextRequest) {
+async function handleDELETE(request: NextRequest) {
   const guard = await requireStaff(request);
   if (!guard.ok) return guard.response;
 
@@ -106,3 +107,7 @@ export async function DELETE(request: NextRequest) {
     return serverError("Unable to delete notifications.");
   }
 }
+
+// Apply request-scoped Row-Level Security context to every handler.
+export const GET = withRls(handleGET);
+export const DELETE = withRls(handleDELETE);
