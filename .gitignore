@@ -12,6 +12,8 @@ tsconfig.tsbuildinfo
 
 # backups of the legacy database/media (user data — never commit)
 /backups/
+# scheduled full database backups (all tables/data + local credentials)
+/Backup/
 
 # misc
 .DS_Store

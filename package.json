@@ -13,7 +13,8 @@
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:deploy": "prisma migrate deploy",
-    "prisma:deploy:safe": "node scripts/ensure_additive_schema.mjs"
+    "prisma:deploy:safe": "node scripts/ensure_additive_schema.mjs",
+    "backup:db": "node scripts/backup-database.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
