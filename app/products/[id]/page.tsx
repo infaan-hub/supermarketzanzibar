@@ -2,7 +2,7 @@
 
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,8 +53,6 @@ export default function ProductDetailPage({
   const canAdjustStock = isInventoryRole(user?.role);
   const productsHref = portalHref(user?.role, "/products");
 
-  const { data: categoriesData } = useCategories();
-
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +63,49 @@ export default function ProductDetailPage({
   const [costPrice, setCostPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [supermarketId, setSupermarketId] = useState("");
+
+  // Categories in the edit form belong to the product's supermarket (for
+  // admins, the store currently chosen in the form), matching the
+  // server-side ownership check on save.
+  const effectiveSupermarketId = supermarketId || product?.supermarketId || "";
+  const { data: categoriesData } = useCategories(
+    undefined,
+    effectiveSupermarketId || undefined,
+  );
+  const categoryOptions = useMemo(() => {
+    const visible = (categoriesData?.categories ?? [])
+      .filter(
+        (c) =>
+          !c.supermarketId ||
+          !effectiveSupermarketId ||
+          c.supermarketId === effectiveSupermarketId,
+      )
+      .map((c) => ({ id: c.id, name: c.name }));
+    const current = product?.category;
+    // Keep the product's existing category selectable when the store is
+    // unchanged, even if it is a legacy platform category that the
+    // store-scoped list does not return.
+    if (
+      current &&
+      effectiveSupermarketId === (product?.supermarketId ?? "") &&
+      !visible.some((c) => c.id === current.id)
+    ) {
+      return [{ id: current.id, name: current.name }, ...visible];
+    }
+    return visible;
+  }, [categoriesData, effectiveSupermarketId, product]);
+
+  // Moving a product to another supermarket drops a category selection
+  // that does not belong to the new store.
+  useEffect(() => {
+    if (
+      categoryId &&
+      categoriesData &&
+      !categoryOptions.some((c) => c.id === categoryId)
+    ) {
+      setCategoryId("");
+    }
+  }, [categoryId, categoryOptions, categoriesData]);
   const [supermarkets, setSupermarkets] = useState<SupermarketSummaryRow[]>(
     [],
   );
@@ -609,7 +650,7 @@ export default function ProductDetailPage({
                   disabled={!canEdit}
                 >
                   <option value="">Uncategorized</option>
-                  {(categoriesData?.categories ?? []).map((c) => (
+                  {categoryOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>

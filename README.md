@@ -41,7 +41,7 @@ npm run dev
 - **Installed-app onboarding (`/login/<id>`):** in standalone app mode (Android, iOS, or desktop PWA) the first visit to a supermarket's sign-in link shows a glassy premium four-slide tutorial contextualized to that supermarket — Marketplace app icon intro, animated POS scan-to-receipt walkthrough, animated add-product/stock/barcode walkthrough, then the supermarket's photo, name, location, and phone with Get Started into its login form. Skip or finishing remembers completion per supermarket.
 - **Supermarket subscriptions:** admins set a start date, end date, and optional bonus days per supermarket at `/admin/supermarket/<id>`; managers/marketmasters cannot sign in until a subscription window is set and can sign in only while it (including bonus days) is active, are notified 3 days and 24 hours before access ends, and see a subscription-ended message at login afterwards until the admin sets a new window. While signed in, managers/marketmasters are re-checked in the background every 12 hours (and on app resume) and are signed out as soon as the subscription lapses.
 
-- **Offline POS queue:** when checkout can't reach the server (offline or 5xx), portal and legacy POS sales are saved on the device with a local OFFLINE receipt and sync automatically in order when connectivity returns (idempotency keys make retries safe); a pill shows how many sales are waiting.
+- **Online-only POS checkout:** every sale is confirmed by the server before a receipt is issued. If the device cannot reach the server, checkout shows an error and preserves the cart/scans for retry — sales are never queued or faked locally.
 
 ## Pages
 

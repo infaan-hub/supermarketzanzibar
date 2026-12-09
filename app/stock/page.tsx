@@ -126,9 +126,18 @@ export function StockPageContent({
   }, [isAdmin]);
   const { data, loading, refreshing, error, refresh } =
     useStock(scopedSupermarketId);
-  const { data: categoriesData } = useCategories();
 
   const [countForm, setCountForm] = useState<CountForm>(EMPTY_COUNT_FORM);
+  // Categories for a counted product follow its owning supermarket
+  // (admins pick it in the form; store staff always use their own store),
+  // matching the server-side ownership check when the product is created.
+  const countSupermarketId = isAdmin
+    ? countForm.supermarketId || undefined
+    : scopedSupermarketId;
+  const { data: categoriesData } = useCategories(
+    undefined,
+    countSupermarketId,
+  );
   const [countedUnits, setCountedUnits] = useState(0);
   const [countAnnouncement, setCountAnnouncement] = useState("");
   const [scannerKey, setScannerKey] = useState(0);
@@ -145,7 +154,24 @@ export function StockPageContent({
   const [movementMessage, setMovementMessage] = useState<string | null>(null);
 
   const stock = data?.stock ?? [];
-  const categories = categoriesData?.categories ?? [];
+  const categories = (categoriesData?.categories ?? []).filter(
+    (c) =>
+      !c.supermarketId ||
+      !countSupermarketId ||
+      c.supermarketId === countSupermarketId,
+  );
+
+  // If the owning supermarket changes, drop a category selection that does
+  // not belong to the new store.
+  useEffect(() => {
+    if (
+      countForm.categoryId &&
+      categoriesData &&
+      !categories.some((c) => c.id === countForm.categoryId)
+    ) {
+      setCountForm((form) => ({ ...form, categoryId: "" }));
+    }
+  }, [countForm.categoryId, categories, categoriesData]);
   const lowCount = stock.filter((s) => s.quantity <= s.lowStockThreshold).length;
   const criticalCount = stock.filter((s) => s.quantity <= s.reorderLevel).length;
 

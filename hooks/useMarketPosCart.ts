@@ -7,11 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { submitCheckout } from "@/lib/api";
-import {
-  enqueueOfflineSale,
-  isQueueableCheckoutError,
-} from "@/lib/offline-queue";
+import { ApiError, submitCheckout } from "@/lib/api";
 
 export interface MarketPosScan {
   barcode: string;
@@ -57,8 +53,6 @@ export interface MarketPosReceipt {
   }>;
   paymentMethod: string;
   createdAt: string;
-  /** True when this receipt was produced offline and is still queued. */
-  offline?: boolean;
 }
 
 export const MARKET_POS_SCANS_KEY = "ss_market_pos_scans";
@@ -304,75 +298,19 @@ export function useMarketPosCart() {
       }
       return newReceipt;
     } catch (error) {
-      if (isQueueableCheckoutError(error)) {
-        // Offline: persist the sale for background sync and still issue
-        // the customer a local receipt (marked OFFLINE) right away.
-        const queued = enqueueOfflineSale(
-          {
-            barcodes,
-            paymentMethod,
-            discount: discount > 0 ? discount : undefined,
-            customerFullName: "Walk-in Customer",
-            idempotencyKey,
-          },
-          {
-            items: scans.map((scan) => ({
-              productName: scan.productName,
-              quantity: Math.max(1, Math.ceil(scan.quantityMultiplier)),
-              price: scan.unitPrice,
-              total: scan.price,
-            })),
-            subtotal,
-            discount,
-            grandTotal,
-            paymentMethod,
-            customerFullName: "Walk-in Customer",
-            customerEmail: "",
-            createdAt: new Date().toISOString(),
-          },
-        );
-        const offlineReceipt: MarketPosReceipt = {
-          saleId: queued.id,
-          controlNumber: `OFFLINE-${queued.id.slice(-6).toUpperCase()}`,
-          customerFullName: "Walk-in Customer",
-          customerEmail: "",
-          subtotal,
-          discount,
-          grandTotal,
-          items: queued.receipt.items,
-          paymentMethod,
-          createdAt: queued.receipt.createdAt,
-          offline: true,
-        };
-        setReceipt(offlineReceipt);
-        try {
-          window.localStorage.setItem(
-            MARKET_POS_RECEIPT_KEY,
-            JSON.stringify(offlineReceipt),
-          );
-          window.localStorage.setItem("ss_receipt", JSON.stringify(offlineReceipt));
-        } catch {
-          // ignore
-        }
-        scansRef.current = [];
-        setScans([]);
-        setDiscountState(0);
-        try {
-          window.localStorage.removeItem(MARKET_POS_SCANS_KEY);
-        } catch {
-          // ignore
-        }
-        return offlineReceipt;
-      }
-
+      // Online-only checkout: a sale is never queued or faked locally.
+      // Keep the scans intact so the cashier can retry once the connection
+      // or server is back.
       setCheckoutError(
-        error instanceof Error ? error.message : "Unable to confirm payment.",
+        error instanceof ApiError
+          ? error.message
+          : "No connection to the server. Check your internet and try again — your scanned cart is preserved.",
       );
       return null;
     } finally {
       setCheckingOut(false);
     }
-  }, [paymentMethod, scans, subtotal, grandTotal, discount]);
+  }, [paymentMethod, scans, discount]);
 
   return {
     scans,

@@ -81,7 +81,18 @@ export default function ProductsPage() {
     data: categoriesData,
     loading: catsLoading,
     error: catsError,
-  } = useCategories();
+  } = useCategories(undefined, scopedSupermarketId);
+  // Categories for the create form follow the product's owning supermarket
+  // (admins pick it in the form; store staff always use their own store), so
+  // a category added for that store is selectable here — and categories of
+  // other supermarkets (which the server would reject) never appear.
+  const formSupermarketId = isAdmin
+    ? newSupermarketId || scopedSupermarketId || undefined
+    : scopedSupermarketId;
+  const { data: formCategoriesData } = useCategories(
+    undefined,
+    formSupermarketId,
+  );
   const { data, loading, error, refresh } = useProducts({
     search: debouncedSearch.trim() || undefined,
     categoryId: categoryId || undefined,
@@ -132,6 +143,28 @@ export default function ProductsPage() {
     () => categoriesData?.categories ?? [],
     [categoriesData],
   );
+  const formCategories = useMemo(
+    () =>
+      (formCategoriesData?.categories ?? []).filter(
+        (c) =>
+          !c.supermarketId ||
+          !formSupermarketId ||
+          c.supermarketId === formSupermarketId,
+      ),
+    [formCategoriesData, formSupermarketId],
+  );
+
+  // If the owning supermarket changes, drop a category selection that does
+  // not belong to the new store.
+  useEffect(() => {
+    if (
+      newCategoryId &&
+      formCategoriesData &&
+      !formCategories.some((c) => c.id === newCategoryId)
+    ) {
+      setNewCategoryId("");
+    }
+  }, [formCategories, formCategoriesData, newCategoryId]);
   const allProducts = useMemo(() => data?.products ?? [], [data]);
 
   const handleSelectNewImage = (file: File | null) => {
@@ -391,7 +424,7 @@ export default function ProductsPage() {
                       aria-label="Product category"
                     >
                       <option value="">Uncategorized</option>
-                      {categories.map((c) => (
+                      {formCategories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>

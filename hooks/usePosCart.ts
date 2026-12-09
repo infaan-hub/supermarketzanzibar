@@ -6,11 +6,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { lookupBarcode, submitCheckout, type CheckoutPayload } from "@/lib/api";
 import {
-  enqueueOfflineSale,
-  isQueueableCheckoutError,
-} from "@/lib/offline-queue";
+  ApiError,
+  lookupBarcode,
+  submitCheckout,
+  type CheckoutPayload,
+} from "@/lib/api";
 
 export interface CartItem {
   key: string;
@@ -456,50 +457,14 @@ export function usePosCart() {
       setScanSuccess(null);
       return newReceipt;
     } catch (err) {
-      if (isQueueableCheckoutError(err)) {
-        // Offline: persist the sale for background sync and clear the
-        // terminal like a completed sale; the sync pill shows progress.
-        const offlineSubtotal = cartSnapshot.reduce(
-          (sum, i) => sum + i.price * i.quantity,
-          0,
-        );
-        enqueueOfflineSale(payload, {
-          items: cartSnapshot.map((i) => ({
-            productName: i.unitId
-              ? `${i.productName} (${i.unitId})`
-              : i.productName,
-            quantity: i.quantity,
-            price: i.price,
-            total: i.price * i.quantity,
-          })),
-          subtotal: offlineSubtotal,
-          discount,
-          grandTotal: offlineSubtotal - discount,
-          paymentMethod,
-          customerFullName: customer.fullName.trim() || "Walk-in Customer",
-          customerEmail: customer.email.trim(),
-          createdAt: new Date().toISOString(),
-        });
-        for (const line of cartSnapshot) {
-          appendPosLog({
-            productId: line.productId,
-            productName: line.productName,
-            barcode: line.barcode ?? null,
-            price: line.price,
-            quantity: line.quantity,
-            source: "checkout",
-          });
-        }
-        setCart([]);
-        setCustomer(EMPTY_CUSTOMER);
-        setDiscountInput("");
-        setScanValue("");
-        setScanError(null);
-        setScanSuccess("Saved offline — will sync when back online.");
-        return null;
-      }
-
-      setCheckoutError(err instanceof Error ? err.message : "Checkout failed.");
+      // Online-only checkout: a sale is never queued or faked locally.
+      // Keep the cart intact so the cashier can retry once the connection
+      // or server is back.
+      setCheckoutError(
+        err instanceof ApiError
+          ? err.message
+          : "No connection to the server. Check your internet and try checkout again — your cart is preserved.",
+      );
       return null;
     } finally {
       setCheckingOut(false);

@@ -49,11 +49,7 @@ export default function ManagerPosCartPage() {
   const handleConfirm = async () => {
     const receipt = await checkout();
     if (receipt) {
-      if (receipt.offline) {
-        toast.toast("Saved offline — will sync when back online.", "info");
-      } else {
-        toast.success("Sale completed — receipt ready.");
-      }
+      toast.success("Sale completed — receipt ready.");
       router.push("/manager/pos/receipt");
     }
   };

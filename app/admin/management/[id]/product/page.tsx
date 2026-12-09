@@ -124,11 +124,13 @@ export default function AdminManagementProductsPage({
       try {
         const [detail, cats] = await Promise.all([
           fetchSupermarket(id),
-          fetchCategories({ take: 100 }),
+          // Scope the fetch to this store so its categories are never
+          // crowded out of the 100-row cap by other supermarkets.
+          fetchCategories({ supermarketId: id, take: 100 }),
         ]);
         if (cancelled) return;
         setSupermarket(detail.supermarket);
-        // This store's own categories plus platform categories.
+        // This store's own categories (plus any platform categories).
         setCategories(
           (cats.categories ?? []).filter(
             (c) => !c.supermarketId || c.supermarketId === id,
