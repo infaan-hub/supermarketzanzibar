@@ -193,7 +193,9 @@ function drawLabel(
     });
   }
 
-  const maxWidth = innerWidth;
+  // The barcode spans nearly the whole label width (frame inset is 4mm per
+  // side) so its modules stay as wide as possible for camera scanners.
+  const maxWidth = width - mm(10);
   const maxHeight = mm(hasSupermarket ? 21 : 26);
   const imageScale = Math.min(
     maxWidth / image.width,
@@ -396,10 +398,10 @@ async function embedBarcodeImage(
     // when printers/camera decoders resample it; at 3px per module the
     // resampled bar edges jitter enough to defeat ZXing-based scanners.
     scale: 6,
-    // Bar height in the source image sets its aspect ratio. The compact
-    // sheet passes a short height so the height-limited draw comes out
-    // wide (about 0.25mm per module) instead of tall-and-narrow modules
-    // that phone cameras cannot resolve.
+    // Bar height in the source image sets its aspect ratio. Both label
+    // layouts pass a short height so the draw comes out wide (about
+    // 0.25mm per module on sheets, wider on single labels) instead of
+    // tall-and-narrow modules that phone cameras cannot resolve.
     height: barHeight,
     includetext: false,
     paddingwidth: 2,
@@ -454,7 +456,7 @@ export async function renderBarcodeLabelsPdf(
   const { pdf, fonts } = await createLabelDocument(labels);
 
   for (const label of labels) {
-    const image = await embedBarcodeImage(pdf, label.value);
+    const image = await embedBarcodeImage(pdf, label.value, 6);
     const logoImage = await embedSupermarketLogo(pdf, label);
     const page = pdf.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
     drawLabel(
