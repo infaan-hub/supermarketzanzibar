@@ -20,8 +20,8 @@ import {
   isStoreStaffRole,
 } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
-import { normalizeRole } from "@/lib/auth/roles";
 import {
+  notifyManagersStockAdded,
   notifyStockLevelCrossing,
   notifySupermarketUsers,
 } from "@/lib/notifications";
@@ -159,8 +159,8 @@ async function handlePOST(request: NextRequest) {
     });
 
     // Notifications (best-effort): write-offs inform the store's manager(s);
-    // stock added by an admin informs managers; decreases may cross a
-    // low/out-of-stock threshold for store staff.
+    // any stock increase informs managers whoever performed it; decreases
+    // may cross a low/out-of-stock threshold for store staff.
     if (reason === "DAMAGED" || reason === "LOST" || reason === "EXPIRED") {
       await notifySupermarketUsers(existing.supermarketId, ["manager"], {
         type: "STOCK_WRITEOFF",
@@ -173,19 +173,15 @@ async function handlePOST(request: NextRequest) {
         excludeUserId: guard.user.id,
       });
     }
-    if (
-      result.delta > 0 &&
-      normalizeRole(guard.user.role) === "admin"
-    ) {
-      await notifySupermarketUsers(existing.supermarketId, ["manager"], {
-        type: "STOCK_ADDED",
-        severity: "info",
-        title: "Stock added",
-        body: `${guard.user.fullName || guard.user.username} added ${result.delta} unit(s) of "${result.finalProduct.name}" (now ${result.finalProduct.quantity}).`,
-        linkPath: `/products/${productId.toString()}`,
-        entityType: "PRODUCT",
-        entityId: productId.toString(),
-        excludeUserId: guard.user.id,
+    if (result.delta > 0) {
+      await notifyManagersStockAdded({
+        productId,
+        productName: result.finalProduct.name,
+        supermarketId: existing.supermarketId,
+        quantityAdded: result.delta,
+        newQuantity: result.finalProduct.quantity,
+        actorId: guard.user.id,
+        actorName: guard.user.fullName || guard.user.username,
       });
     }
     if (result.delta < 0) {

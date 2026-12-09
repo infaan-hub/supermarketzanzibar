@@ -22,10 +22,9 @@ import {
   resolveStoreScope,
 } from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
-import { normalizeRole } from "@/lib/auth/roles";
 import {
+  notifyManagersStockAdded,
   notifyStockLevelCrossing,
-  notifySupermarketUsers,
 } from "@/lib/notifications";
 import {
   ensureUnsoldUnitBarcodes,
@@ -380,21 +379,19 @@ async function handlePOST(request: NextRequest) {
       summary: `${movementType} ${units} base unit(s) of ${result.product.name} via barcode ${barcode}.`,
     });
 
-    // Notifications (best-effort): stock added by an admin informs the
-    // store's manager(s); stock issued out may cross a low/out threshold.
+    // Notifications (best-effort): any stock-in informs the store's
+    // manager(s) whoever performed it; stock issued out may cross a
+    // low/out threshold.
     if (movementType === "IN") {
-      if (normalizeRole(guard.user.role) === "admin") {
-        await notifySupermarketUsers(ownedProduct.supermarketId, ["manager"], {
-          type: "STOCK_ADDED",
-          severity: "info",
-          title: "Stock added",
-          body: `${guard.user.fullName || guard.user.username} added ${units} unit(s) of "${result.product.name}" (now ${result.product.quantity}).`,
-          linkPath: `/products/${productId.toString()}`,
-          entityType: "PRODUCT",
-          entityId: productId.toString(),
-          excludeUserId: guard.user.id,
-        });
-      }
+      await notifyManagersStockAdded({
+        productId,
+        productName: result.product.name,
+        supermarketId: ownedProduct.supermarketId,
+        quantityAdded: units,
+        newQuantity: result.product.quantity,
+        actorId: guard.user.id,
+        actorName: guard.user.fullName || guard.user.username,
+      });
     } else {
       await notifyStockLevelCrossing({
         productId,

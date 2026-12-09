@@ -264,6 +264,35 @@ export async function notifyStockLevelCrossing(params: {
   });
 }
 
+/**
+ * Notify a supermarket's managers that stock was added to one of its
+ * products. Fires for every stock-in entry point (add-stock, adjustments,
+ * barcode terminal, product creation opening stock handled separately)
+ * regardless of who performed it — manager, marketmaster, or admin; the
+ * actor themselves is excluded (their own actions confirm via toast).
+ */
+export async function notifyManagersStockAdded(params: {
+  productId: bigint;
+  productName: string;
+  supermarketId: bigint | null;
+  quantityAdded: number;
+  newQuantity: number;
+  actorId: bigint;
+  actorName: string;
+}): Promise<void> {
+  if (!params.supermarketId || params.quantityAdded <= 0) return;
+  await notifySupermarketUsers(params.supermarketId, ["manager"], {
+    type: "STOCK_ADDED",
+    severity: "info",
+    title: "Stock added",
+    body: `${params.actorName} added ${params.quantityAdded} unit(s) of "${params.productName}" (now ${params.newQuantity}).`,
+    linkPath: `/products/${params.productId.toString()}`,
+    entityType: "PRODUCT",
+    entityId: params.productId.toString(),
+    excludeUserId: params.actorId,
+  }).catch(() => undefined);
+}
+
 /** Repeated sign-in failures that trigger an administrator alert. */
 export const FAILED_LOGIN_THRESHOLD = 5;
 export const FAILED_LOGIN_WINDOW_MS = 10 * 60 * 1000;

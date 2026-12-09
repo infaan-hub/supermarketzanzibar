@@ -11,8 +11,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { badRequest, forbidden, json, notFound, serverError, validationError } from "@/lib/http";
 import { requireProductManager } from "@/lib/auth/request";
-import { normalizeRole } from "@/lib/auth/roles";
-import { notifySupermarketUsers } from "@/lib/notifications";
+import { notifyManagersStockAdded } from "@/lib/notifications";
 import { canAccessProduct } from "@/lib/supermarket-access";
 import { createProductBarcode } from "@/services/barcode.service";
 
@@ -108,24 +107,17 @@ async function handlePOST(
       generatedBarcodes.push(label.barcode);
     }
 
-    // Managers are notified when an admin or marketmaster adds stock to
-    // their supermarket.
-    const actorRole = normalizeRole(guard.user.role);
-    if (
-      product.supermarketId &&
-      (actorRole === "admin" || actorRole === "marketmaster")
-    ) {
-      await notifySupermarketUsers(product.supermarketId, ["manager"], {
-        type: "STOCK_ADDED",
-        severity: "info",
-        title: "Stock added",
-        body: `${guard.user.fullName || guard.user.username} added ${quantity} unit(s) of "${product.name}" (now ${fullProduct.quantity}).`,
-        linkPath: `/products/${productId.toString()}`,
-        entityType: "PRODUCT",
-        entityId: productId.toString(),
-        excludeUserId: guard.user.id,
-      });
-    }
+    // Managers are notified of stock added by any user (manager,
+    // marketmaster, or admin); the actor themselves is excluded.
+    await notifyManagersStockAdded({
+      productId,
+      productName: product.name,
+      supermarketId: product.supermarketId,
+      quantityAdded: quantity,
+      newQuantity: fullProduct.quantity,
+      actorId: guard.user.id,
+      actorName: guard.user.fullName || guard.user.username,
+    });
 
     return json({
       detail: "Stock added.",

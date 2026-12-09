@@ -22,7 +22,6 @@ import {
   productScopeWhere,
 } from "@/lib/supermarket-access";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
-import { normalizeRole } from "@/lib/auth/roles";
 import { notifySupermarketUsers } from "@/lib/notifications";
 import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import {
@@ -528,13 +527,10 @@ async function handlePOST(request: NextRequest) {
       return serverError("The product was created but could not be loaded.");
     }
 
-    // Managers of the product's supermarket are notified when an admin or a
-    // marketmaster adds a new product to their store.
-    const actorRole = normalizeRole(guard.user.role);
-    if (
-      fullProduct.supermarketId &&
-      (actorRole === "admin" || actorRole === "marketmaster")
-    ) {
+    // Managers of the product's supermarket are notified of every new
+    // product, whoever adds it (manager, marketmaster, or admin); the
+    // actor themselves is excluded.
+    if (fullProduct.supermarketId) {
       await notifySupermarketUsers(fullProduct.supermarketId, ["manager"], {
         type: "PRODUCT_ADDED",
         severity: "info",

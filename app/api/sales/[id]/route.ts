@@ -10,7 +10,6 @@ import { requirePos, requireStaff } from "@/lib/auth/request";
 import { canAccessSale, getSaleAccessShape } from "@/lib/supermarket-access";
 import { recordAuditLog } from "@/lib/audit";
 import { notifySupermarketUsers } from "@/lib/notifications";
-import { normalizeRole } from "@/lib/auth/roles";
 import { releaseSaleBarcodes } from "@/services/barcode-sale.service";
 
 function parseSaleId(raw: string): bigint | null {
@@ -202,8 +201,9 @@ async function handlePATCH(
       summary: `Sale #${saleId.toString()} status updated to ${nextStatus}.`,
     });
 
-    // A marketmaster cancelling a sale notifies the store's manager(s).
-    if (shouldRestock && normalizeRole(guard.user.role) === "marketmaster") {
+    // Cancelling a sale restocks its items; notify the store's manager(s)
+    // whoever cancelled it (the actor themselves is excluded).
+    if (shouldRestock) {
       await notifySupermarketUsers(
         shape?.itemSupermarketIds[0] ?? shape?.userSupermarketId ?? null,
         ["manager"],
