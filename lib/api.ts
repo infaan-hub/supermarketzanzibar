@@ -2,6 +2,7 @@
 
 import {
   clearAccessToken,
+  detectSessionClientKind,
   getAccessToken,
   setAccessToken,
 } from "@/lib/auth/client";
@@ -103,7 +104,11 @@ export async function refreshAccessToken(): Promise<{
       const res = await fetch(`${BASE_URL}/api/auth/refresh`, {
         method: "POST",
         credentials: "include",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ clientKind: detectSessionClientKind() }),
         cache: "no-store",
       });
       if (!res.ok) {
@@ -303,6 +308,7 @@ export async function loginRequest(
       password,
       supermarketId,
       deviceId: getOrCreateDeviceId(),
+      clientKind: detectSessionClientKind(),
     }),
   });
 }
@@ -315,7 +321,12 @@ export async function adminLoginRequest(
     method: "POST",
     skipAuth: true,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password, deviceId: getOrCreateDeviceId() }),
+    body: JSON.stringify({
+      username,
+      password,
+      deviceId: getOrCreateDeviceId(),
+      clientKind: detectSessionClientKind(),
+    }),
   });
 }
 

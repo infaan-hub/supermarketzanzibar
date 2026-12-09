@@ -15,10 +15,13 @@ import {
   verifyPassword,
 } from "@/lib/auth/password";
 import {
+  normalizeSessionClientKind,
   randomJti,
+  refreshSessionDeadline,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
+  type SessionClientKind,
 } from "@/lib/auth/jwt";
 import {
   ALL_ROLES,
@@ -50,8 +53,6 @@ import {
   effectiveSubscriptionEnd,
   subscriptionStatus,
 } from "@/lib/subscription";
-import { REFRESH_TOKEN_TTL_SECONDS } from "@/lib/env";
-
 export class AuthError extends Error {
   constructor(
     message: string,
@@ -137,28 +138,41 @@ function isMissingRefreshTable(error: unknown): boolean {
   );
 }
 
-export async function issueTokenPair(user: {
-  id: bigint;
-  role: string;
-  username: string;
-}) {
+export async function issueTokenPair(
+  user: {
+    id: bigint;
+    role: string;
+    username: string;
+  },
+  clientKind: SessionClientKind = "browser",
+) {
   const access = await signAccessToken(user);
   const jti = randomJti();
-  const refresh = await signRefreshToken(user, jti);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const deadlineSeconds = refreshSessionDeadline(clientKind, nowSeconds);
+  const refresh = await signRefreshToken(user, jti, {
+    clientKind,
+    expiresAtSeconds: deadlineSeconds,
+  });
 
   try {
     await prisma.refreshToken.create({
       data: {
         jti,
         userId: user.id,
-        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+        expiresAt: new Date(deadlineSeconds * 1000),
       },
     });
   } catch (error) {
     if (!isMissingRefreshTable(error)) throw error;
   }
 
-  return { access, refresh };
+  return {
+    access,
+    refresh,
+    clientKind,
+    refreshMaxAgeSeconds: Math.max(0, deadlineSeconds - nowSeconds),
+  };
 }
 
 export interface LoginScope {
@@ -170,6 +184,9 @@ export interface LoginScope {
   ip?: string | null;
   /** Stable per-browser device id (new-device sign-in alerts). */
   deviceId?: string | null;
+  /** Declared client kind ("app" installed PWA vs "browser"); decides the
+   *  refresh-session lifetime. Anything else is treated as browser. */
+  clientKind?: string | null;
 }
 
 /** Login denial message when the supermarket subscription window is not
@@ -418,11 +435,17 @@ export async function loginUser(
     })
     .catch(() => undefined);
 
-  const tokens = await issueTokenPair(user);
+  const tokens = await issueTokenPair(
+    user,
+    normalizeSessionClientKind(scope.clientKind),
+  );
   return { ...tokens, user: toAuthUserDTO(user) };
 }
 
-export async function refreshTokens(refreshToken: string) {
+export async function refreshTokens(
+  refreshToken: string,
+  clientKindHint?: string | null,
+) {
   let claims;
   try {
     claims = await verifyRefreshToken(refreshToken);
@@ -519,6 +542,26 @@ export async function refreshTokens(refreshToken: string) {
     }
   }
 
+  // Session-kind lifetime: the kind captured at sign-in (refresh claims)
+  // wins; the client's current hint only upgrades legacy tokens that carry
+  // no kind yet. Browser deadlines never move; app deadlines slide.
+  const clientKind = normalizeSessionClientKind(
+    claims.client_kind ?? clientKindHint,
+  );
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const deadlineSeconds = refreshSessionDeadline(
+    clientKind,
+    nowSeconds,
+    typeof claims.session_exp === "number" ? claims.session_exp : undefined,
+  );
+  if (deadlineSeconds <= nowSeconds) {
+    throw new AuthError(
+      "Session expired. Please sign in again.",
+      401,
+      "invalid_credentials",
+    );
+  }
+
   const newJti = randomJti();
   if (trackTable) {
     try {
@@ -531,7 +574,7 @@ export async function refreshTokens(refreshToken: string) {
           data: {
             jti: newJti,
             userId: user.id,
-            expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+            expiresAt: new Date(deadlineSeconds * 1000),
           },
         }),
       ]);
@@ -541,8 +584,17 @@ export async function refreshTokens(refreshToken: string) {
   }
 
   const access = await signAccessToken(user);
-  const refresh = await signRefreshToken(user, newJti);
-  return { access, refresh, user: toAuthUserDTO(user) };
+  const refresh = await signRefreshToken(user, newJti, {
+    clientKind,
+    expiresAtSeconds: deadlineSeconds,
+  });
+  return {
+    access,
+    refresh,
+    user: toAuthUserDTO(user),
+    clientKind,
+    refreshMaxAgeSeconds: Math.max(0, deadlineSeconds - nowSeconds),
+  };
 }
 
 export async function logoutUser(

@@ -2,6 +2,7 @@
 // subscription against the server's VAPID public key.
 
 import { subscribePushDevice } from "@/lib/api";
+import { isStandaloneApp } from "@/lib/auth/client";
 
 /** localStorage key recording when the permission sheet was last dismissed. */
 export const PUSH_PROMPT_DISMISSED_KEY = "sz-push-prompt-dismissed-at";
@@ -55,10 +56,7 @@ export function isInAppBrowser(): boolean {
 
 /** True when running as an installed PWA (Home Screen / standalone display). */
 export function isStandaloneDisplay(): boolean {
-  if (typeof window === "undefined") return false;
-  if (window.matchMedia?.("(display-mode: standalone)").matches) return true;
-  const nav = window.navigator as Navigator & { standalone?: boolean };
-  return nav.standalone === true;
+  return isStandaloneApp();
 }
 
 export function isPushSupported(): boolean {

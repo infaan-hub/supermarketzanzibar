@@ -5,7 +5,7 @@
 import type { NextRequest } from "next/server";
 import { json } from "@/lib/http";
 import { AuthError, loginUser } from "@/services/auth.service";
-import { REFRESH_TOKEN_TTL_SECONDS, env } from "@/lib/env";
+import { env } from "@/lib/env";
 import { extractClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
       username?: string;
       password?: string;
       deviceId?: string;
+      clientKind?: string;
     } | null;
 
     if (!body || typeof body !== "object") {
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
       adminOnly: true,
       ip: extractClientIp(request),
       deviceId: typeof body.deviceId === "string" ? body.deviceId : null,
+      clientKind: typeof body.clientKind === "string" ? body.clientKind : null,
     });
 
     const res = json({
@@ -36,7 +38,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: env.isProduction,
       sameSite: "lax",
-      maxAge: REFRESH_TOKEN_TTL_SECONDS,
+      maxAge: result.refreshMaxAgeSeconds,
       path: "/",
     });
 

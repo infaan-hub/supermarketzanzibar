@@ -27,6 +27,22 @@ function decodeBase64Url(segment: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+/** True when running as an installed app (standalone PWA on
+ *  Android/iOS/desktop) rather than a browser tab/window. */
+export function isStandaloneApp(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.matchMedia?.("(display-mode: standalone)").matches) return true;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  return nav.standalone === true;
+}
+
+/** Session kind sent with sign-in/refresh so the server can apply the
+ *  matching lifetime: installed apps stay signed in until manual sign-out,
+ *  browser sessions expire 3 hours after sign-in. */
+export function detectSessionClientKind(): "app" | "browser" {
+  return isStandaloneApp() ? "app" : "browser";
+}
+
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
   try {

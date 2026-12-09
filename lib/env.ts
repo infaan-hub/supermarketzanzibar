@@ -98,4 +98,12 @@ export const env = {
 };
 
 export const ACCESS_TOKEN_TTL_SECONDS = 30 * 60; // 30 minutes
+// Browser sessions expire absolutely this long after sign-in, even with
+// activity; the refresh token cannot be extended past the deadline.
+export const BROWSER_SESSION_TTL_SECONDS = 3 * 60 * 60; // 3 hours
+// Installed-app (standalone PWA on Android/iOS/desktop) sessions use a long
+// sliding refresh window: every refresh extends it, so the app stays signed
+// in until the user explicitly signs out.
+export const APP_REFRESH_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60; // 365 days, sliding
+// Legacy fallback for refresh tokens issued before session kinds existed.
 export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days

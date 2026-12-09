@@ -2,27 +2,29 @@
 
 import type { NextRequest } from "next/server";
 import { json } from "@/lib/http";
-import { REFRESH_TOKEN_TTL_SECONDS, env } from "@/lib/env";
+import { env } from "@/lib/env";
 import { AuthError, refreshTokens } from "@/services/auth.service";
 
 export async function POST(request: NextRequest) {
   try {
-    let token = request.cookies.get("refresh_token")?.value ?? "";
+    const body = (await request.json().catch(() => null)) as {
+      refresh?: string;
+      clientKind?: string;
+    } | null;
 
-    if (!token) {
-      const body = (await request.json().catch(() => null)) as {
-        refresh?: string;
-      } | null;
-      if (body && typeof body.refresh === "string") {
-        token = body.refresh.trim();
-      }
+    let token = request.cookies.get("refresh_token")?.value ?? "";
+    if (!token && body && typeof body.refresh === "string") {
+      token = body.refresh.trim();
     }
 
     if (!token) {
       return json({ detail: "Refresh token not found." }, { status: 401 });
     }
 
-    const rotated = await refreshTokens(token);
+    const rotated = await refreshTokens(
+      token,
+      typeof body?.clientKind === "string" ? body.clientKind : null,
+    );
 
     const res = json({
       access: rotated.access,
@@ -34,7 +36,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: env.isProduction,
       sameSite: "lax",
-      maxAge: REFRESH_TOKEN_TTL_SECONDS,
+      maxAge: rotated.refreshMaxAgeSeconds,
       path: "/",
     });
 

@@ -26,7 +26,7 @@ npm run dev
 ## Authentication & RBAC
 
 - **JWT Access Tokens** (30m) sent via `Authorization: Bearer <token>`.
-- **Rotating Refresh Tokens** (7d) stored in an `HttpOnly`, `SameSite=Lax` cookie (`refresh_token`) with single-flight automatic refresh in `lib/api.ts`.
+- **Rotating Refresh Tokens** stored in an `HttpOnly`, `SameSite=Lax` cookie (`refresh_token`) with single-flight automatic refresh in `lib/api.ts`. Browser sessions expire absolutely 3 hours after sign-in; installed-app (standalone PWA) sessions use a long sliding window renewed on every refresh, so the app stays signed in until explicit sign-out.
 - **Roles & Multi-Portal Routing:**
   - **Guest (no login)** — `/` is a supermarket picker: each supermarket links to its own `/login/<supermarketId>` sign-in page (its assigned managers/marketmasters only), plus an **Administrator login** at `/admin-admin/login`. Signing in lands on the role's portal home.
   - `admin` — **All Admin pages start with `/admin/`** (`/admin`, `/admin/management`, `/admin/pos`, `/admin/products`, `/admin/users`, `/admin/settings`, etc.). Admins can enter and manage any supermarket and sign in only at `/admin-admin/login`.
