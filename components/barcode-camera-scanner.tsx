@@ -4,6 +4,17 @@
 // scanners keep working through the normal barcode inputs; this component adds
 // a camera option for phones, tablets and webcams.
 //
+// Two modes:
+// - Legacy (default): a decode is reported through `onScan` and the caller
+//   is awaited before the next scan; beeps play after the caller settles.
+// - Optimistic (`optimistic`): a valid decode beeps immediately and the
+//   caller adds the scan provisionally (`onOptimisticScan`), then verifies
+//   it in the background through `onScan`. A verification that returns
+//   false plays the decline buzz. If no barcode has decoded within 1s, the
+//   scanner captures still frames and burst-decodes centre-crop / downscaled
+//   / thresholded variants in the background for up to 2s, so hard labels
+//   normally decode within 3s while the cashier keeps working.
+//
 // The component asks for camera permission only when the user starts it, stops
 // the media tracks when it is closed or unmounted, and reports common camera
 // failures (permission denied, no camera, insecure origin, ...) in plain text.
@@ -18,10 +29,27 @@ import type {
 import { Button } from "@/components/ui/button";
 import { CameraIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import {
+  BURST_INTERVAL_MS,
+  BURST_WINDOW_MS,
+  centreCrop,
+  downscaleSize,
+  shouldBurst,
+  thresholdLuminance,
+  toLuminance,
+} from "@/lib/camera-frame";
 
 export interface BarcodeCameraScannerProps {
-  /** Called with the normalized text of each decoded barcode. */
+  /** Called with the normalized text of each decoded barcode. In optimistic
+   *  mode this is the background verification: it settles the provisional
+   *  scan and returns false to trigger the decline buzz + rollback. */
   onScan: (barcode: string) => boolean | void | Promise<boolean | void>;
+  /** Synchronous provisional handling on decode (optimistic mode only).
+   *  Return false when the barcode is already known locally (duplicate) so
+   *  the scanner buzzes the decline immediately and skips verification. */
+  onOptimisticScan?: (barcode: string) => boolean | void;
+  /** Enable instant accept beep + background verification + 1s burst mode. */
+  optimistic?: boolean;
   disabled?: boolean;
   /** Keep the camera open after a successful scan (useful at the POS). */
   continuous?: boolean;
@@ -42,6 +70,9 @@ type ScannerStatus = "idle" | "starting" | "active";
 // the same product to be scanned repeatedly for stock counting.
 const CODE_REARM_MS = 1000;
 
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
 function playBeep(context: AudioContext | null): void {
   if (!context) return;
 
@@ -59,7 +90,7 @@ function playBeep(context: AudioContext | null): void {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12);
 
     oscillator.connect(gain);
-    gain.connect(context.destination);
+    oscillator.connect(context.destination);
     oscillator.start(start);
     oscillator.stop(start + 0.14);
   } catch {
@@ -154,8 +185,12 @@ function cameraIsSupported(): boolean {
   );
 }
 
+type FoundOutcome = "handled" | "ignored";
+
 export function BarcodeCameraScanner({
   onScan,
+  onOptimisticScan,
+  optimistic = false,
   disabled = false,
   continuous = false,
   beepOnScan = false,
@@ -168,6 +203,7 @@ export function BarcodeCameraScanner({
   const [error, setError] = useState<string | null>(null);
   const [lastScan, setLastScan] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
+  const [bursting, setBursting] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
@@ -179,8 +215,17 @@ export function BarcodeCameraScanner({
   const lastCodeRef = useRef<string | null>(null);
   const lastMissAtRef = useRef(0);
   const armedRef = useRef(true);
+  // Optimistic mode state.
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const armedAtRef = useRef(0);
+  const burstActiveRef = useRef(false);
+  const burstRunRef = useRef(0);
+  const burstDecodeRef = useRef<((canvas: HTMLCanvasElement) => string | null) | null>(null);
+  const burstStarterRef = useRef<(() => void) | null>(null);
 
   const onScanRef = useRef(onScan);
+  const onOptimisticScanRef = useRef(onOptimisticScan);
+  const optimisticRef = useRef(optimistic);
   const continuousRef = useRef(continuous);
   const beepOnScanRef = useRef(beepOnScan);
   const rejectBeepOnScanRef = useRef(rejectBeepOnScan);
@@ -188,6 +233,14 @@ export function BarcodeCameraScanner({
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
+
+  useEffect(() => {
+    onOptimisticScanRef.current = onOptimisticScan;
+  }, [onOptimisticScan]);
+
+  useEffect(() => {
+    optimisticRef.current = optimistic;
+  }, [optimistic]);
 
   useEffect(() => {
     continuousRef.current = continuous;
@@ -206,6 +259,10 @@ export function BarcodeCameraScanner({
   }, []);
 
   const releaseCamera = useCallback(() => {
+    burstRunRef.current += 1;
+    burstActiveRef.current = false;
+    inFlightRef.current.clear();
+
     const controls = controlsRef.current;
     controlsRef.current = null;
     try {
@@ -222,12 +279,15 @@ export function BarcodeCameraScanner({
     if (video) video.srcObject = null;
 
     readerRef.current = null;
+    burstDecodeRef.current = null;
+    burstStarterRef.current = null;
   }, []);
 
   const stopCamera = useCallback(() => {
     // Invalidate a permission request that is still resolving.
     runIdRef.current += 1;
     releaseCamera();
+    setBursting(false);
 
     const audio = audioContextRef.current;
     audioContextRef.current = null;
@@ -260,6 +320,8 @@ export function BarcodeCameraScanner({
     lastCodeRef.current = null;
     lastMissAtRef.current = 0;
     armedRef.current = true;
+    armedAtRef.current = 0;
+    inFlightRef.current.clear();
 
     if (!audioContextRef.current) {
       try {
@@ -315,27 +377,27 @@ export function BarcodeCameraScanner({
       video.playsInline = true;
       await video.play();
 
-      const [{ BrowserMultiFormatReader, BarcodeFormat }, { DecodeHintType }] =
-        await Promise.all([
-          import("@zxing/browser"),
-          import("@zxing/library"),
-        ]);
+      const [
+        { BrowserMultiFormatReader, BarcodeFormat },
+        {
+          DecodeHintType,
+          RGBLuminanceSource,
+          BinaryBitmap,
+          HybridBinarizer,
+          GlobalHistogramBinarizer,
+          MultiFormatReader,
+        },
+      ] = await Promise.all([
+        import("@zxing/browser"),
+        import("@zxing/library"),
+      ]);
       if (runId !== runIdRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
 
-      // TRY_HARDER makes ZXing spend extra effort on marginal frames
-      // (small, slightly blurred or angled barcodes) that the default
-      // single-pass decode often misses.
-      const reader = new BrowserMultiFormatReader(
-        new Map([[DecodeHintType.TRY_HARDER, true]]),
-        {
-          delayBetweenScanAttempts: 200,
-          delayBetweenScanSuccess: 300,
-        },
-      );
-      reader.possibleFormats = [
+      const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
+      const formats = [
         BarcodeFormat.CODE_128,
         BarcodeFormat.CODE_39,
         BarcodeFormat.EAN_13,
@@ -345,35 +407,173 @@ export function BarcodeCameraScanner({
         BarcodeFormat.ITF,
         BarcodeFormat.CODABAR,
       ];
+
+      // TRY_HARDER makes ZXing spend extra effort on marginal frames
+      // (small, slightly blurred or angled barcodes) that the default
+      // single-pass decode often misses. Optimistic mode polls faster
+      // because verification no longer blocks the next label.
+      const reader = new BrowserMultiFormatReader(hints, {
+        delayBetweenScanAttempts: optimisticRef.current ? 80 : 200,
+        delayBetweenScanSuccess: 300,
+      });
+      reader.possibleFormats = formats;
       readerRef.current = reader;
 
-      const handleDecode: Parameters<BrowserMultiFormatReaderType["decodeFromStream"]>[2] = (
-        result,
-        decodeError,
-        callbackControls,
-      ) => {
-        if (!result) {
-          if (!armedRef.current && decodeError) {
-            if (lastMissAtRef.current === 0) {
-              lastMissAtRef.current = Date.now();
-            } else if (Date.now() - lastMissAtRef.current >= CODE_REARM_MS) {
-              armedRef.current = true;
-              lastMissAtRef.current = 0;
-            }
+      // Burst decoder for captured still frames (optimistic mode). Runs one
+      // variant at a time with yields between attempts so the page stays
+      // responsive while the workflow continues.
+      const burstReader = new MultiFormatReader();
+      const burstHints = new Map(hints);
+      (burstHints as Map<unknown, unknown>).set(
+        DecodeHintType.POSSIBLE_FORMATS,
+        formats,
+      );
+      burstDecodeRef.current = (canvas: HTMLCanvasElement): string | null => {
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context || canvas.width === 0 || canvas.height === 0) return null;
+        let imageData: ImageData;
+        try {
+          imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        } catch {
+          return null;
+        }
+        const luminance = toLuminance(
+          imageData.data,
+          canvas.width,
+          canvas.height,
+        );
+        for (const Binarizer of [HybridBinarizer, GlobalHistogramBinarizer]) {
+          try {
+            const source = new RGBLuminanceSource(
+              new Uint8ClampedArray(luminance),
+              canvas.width,
+              canvas.height,
+            );
+            const bitmap = new BinaryBitmap(new Binarizer(source));
+            const result = burstReader.decode(bitmap, burstHints);
+            const text = result.getText().trim();
+            if (text) return text;
+          } catch {
+            // Try the next binariser / variant.
           }
-          return;
+        }
+        return null;
+      };
+
+      const grabFrame = (variant: 0 | 1 | 2): HTMLCanvasElement | null => {
+        const currentVideo = videoRef.current;
+        if (!currentVideo || currentVideo.videoWidth === 0) return null;
+        const vw = currentVideo.videoWidth;
+        const vh = currentVideo.videoHeight;
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return null;
+
+        if (variant === 1) {
+          const size = downscaleSize(vw, vh, 1280);
+          canvas.width = size.width;
+          canvas.height = size.height;
+          context.drawImage(currentVideo, 0, 0, vw, vh, 0, 0, size.width, size.height);
+        } else {
+          const crop = centreCrop(vw, vh, 0.72);
+          const size = downscaleSize(crop.sw, crop.sh, 1600);
+          canvas.width = size.width;
+          canvas.height = size.height;
+          context.drawImage(
+            currentVideo,
+            crop.sx,
+            crop.sy,
+            crop.sw,
+            crop.sh,
+            0,
+            0,
+            size.width,
+            size.height,
+          );
         }
 
-        if (processingRef.current) return;
-        const barcode = result.getText().trim();
-        if (!barcode) return;
+        if (variant === 2) {
+          try {
+            const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+            const binary = thresholdLuminance(
+              toLuminance(imageData.data, canvas.width, canvas.height),
+            );
+            for (let i = 0; i < binary.length; i += 1) {
+              const offset = i * 4;
+              imageData.data[offset] = binary[i];
+              imageData.data[offset + 1] = binary[i];
+              imageData.data[offset + 2] = binary[i];
+              imageData.data[offset + 3] = 255;
+            }
+            context.putImageData(imageData, 0, 0);
+          } catch {
+            // Fall back to the unthresholded crop.
+          }
+        }
+        return canvas;
+      };
+
+      // Unified handling for a decoded barcode, from either the live stream
+      // or a burst-captured frame.
+      const handleFound = (rawBarcode: string): FoundOutcome => {
+        const barcode = rawBarcode.trim();
+        if (!barcode) return "ignored";
         lastMissAtRef.current = 0;
-        if (!armedRef.current && barcode === lastCodeRef.current) return;
+        if (!armedRef.current && barcode === lastCodeRef.current) {
+          return "handled";
+        }
+        if (inFlightRef.current.has(barcode)) return "handled";
 
         lastCodeRef.current = barcode;
         armedRef.current = false;
-        processingRef.current = true;
+        armedAtRef.current = Date.now();
         setLastScan(barcode);
+
+        if (optimisticRef.current) {
+          let locallyAccepted = true;
+          const optimisticHandler = onOptimisticScanRef.current;
+          if (optimisticHandler) {
+            try {
+              locallyAccepted = optimisticHandler(barcode) !== false;
+            } catch {
+              locallyAccepted = false;
+            }
+          }
+          if (!locallyAccepted) {
+            if (rejectBeepOnScanRef.current) {
+              playRejectBeep(audioContextRef.current);
+            }
+            return "handled";
+          }
+
+          inFlightRef.current.add(barcode);
+          if (beepOnScanRef.current) playBeep(audioContextRef.current);
+          setError(null);
+
+          void Promise.resolve(onScanRef.current(barcode))
+            .then((accepted) => {
+              if (accepted === false && rejectBeepOnScanRef.current) {
+                playRejectBeep(audioContextRef.current);
+              }
+            })
+            .catch((scanError: unknown) => {
+              setError(
+                scanError instanceof Error
+                  ? scanError.message
+                  : "The barcode could not be processed.",
+              );
+              if (rejectBeepOnScanRef.current) {
+                playRejectBeep(audioContextRef.current);
+              }
+            })
+            .finally(() => {
+              inFlightRef.current.delete(barcode);
+            });
+          return "handled";
+        }
+
+        if (processingRef.current) return "ignored";
+        processingRef.current = true;
         setError(null);
 
         void Promise.resolve(onScanRef.current(barcode))
@@ -397,16 +597,95 @@ export function BarcodeCameraScanner({
             processingRef.current = false;
             if (!continuousRef.current) {
               try {
-                callbackControls.stop();
+                controlsRef.current?.stop();
               } catch {
                 // Already stopped.
               }
-              if (controlsRef.current === callbackControls) {
-                controlsRef.current = null;
-              }
+              controlsRef.current = null;
               setStatus("idle");
             }
           });
+        return "handled";
+      };
+
+      // Burst escalation: capture still frames and decode variants in the
+      // background until the window expires or a barcode decodes.
+      const runBurst = async (): Promise<void> => {
+        if (burstActiveRef.current) return;
+        burstActiveRef.current = true;
+        setBursting(true);
+        const token = ++burstRunRef.current;
+        const deadline = Date.now() + BURST_WINDOW_MS;
+        let decoded = false;
+        try {
+          while (
+            Date.now() < deadline &&
+            burstRunRef.current === token &&
+            armedRef.current &&
+            runIdRef.current === runId
+          ) {
+            for (const variant of [0, 1, 2] as const) {
+              if (
+                burstRunRef.current !== token ||
+                !armedRef.current ||
+                Date.now() >= deadline
+              ) {
+                break;
+              }
+              const canvas = grabFrame(variant);
+              const decode = burstDecodeRef.current;
+              if (canvas && decode) {
+                const text = decode(canvas);
+                if (text && handleFound(text) === "handled") {
+                  decoded = true;
+                  break;
+                }
+              }
+              await sleep(30);
+            }
+            if (decoded) break;
+            await sleep(BURST_INTERVAL_MS);
+          }
+        } finally {
+          if (burstRunRef.current === token) {
+            burstActiveRef.current = false;
+            setBursting(false);
+            if (armedRef.current) armedAtRef.current = Date.now();
+          }
+        }
+      };
+      burstStarterRef.current = () => void runBurst();
+
+      const handleDecode: Parameters<BrowserMultiFormatReaderType["decodeFromStream"]>[2] = (
+        result,
+        decodeError,
+        callbackControls,
+      ) => {
+        if (!result) {
+          if (!armedRef.current && decodeError) {
+            if (lastMissAtRef.current === 0) {
+              lastMissAtRef.current = Date.now();
+            } else if (Date.now() - lastMissAtRef.current >= CODE_REARM_MS) {
+              armedRef.current = true;
+              armedAtRef.current = Date.now();
+              lastMissAtRef.current = 0;
+            }
+          }
+          return;
+        }
+
+        const outcome = handleFound(result.getText());
+        if (outcome === "handled" && !continuousRef.current && !optimisticRef.current) {
+          try {
+            callbackControls.stop();
+          } catch {
+            // Already stopped.
+          }
+          if (controlsRef.current === callbackControls) {
+            controlsRef.current = null;
+          }
+          setStatus("idle");
+        }
       };
 
       const controls = await reader.decodeFromStream(
@@ -420,6 +699,7 @@ export function BarcodeCameraScanner({
         return;
       }
       controlsRef.current = controls;
+      armedAtRef.current = Date.now();
       setStatus("active");
     } catch (cameraError) {
       if (stream && stream !== streamRef.current) {
@@ -427,10 +707,25 @@ export function BarcodeCameraScanner({
       }
       if (runId !== runIdRef.current) return;
       releaseCamera();
+      setBursting(false);
       setStatus("idle");
       setError(describeCameraError(cameraError));
     }
   }, [disabled, releaseCamera, status]);
+
+  // Escalate to burst capture when a label has sat in view undecided for 1s.
+  useEffect(() => {
+    if (status !== "active" || !optimistic) return;
+    const timer = window.setInterval(() => {
+      if (
+        armedRef.current &&
+        shouldBurst(Date.now(), armedAtRef.current, burstActiveRef.current)
+      ) {
+        burstStarterRef.current?.();
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [status, optimistic]);
 
   useEffect(() => {
     if (disabled && status !== "idle") stopCamera();
@@ -479,7 +774,11 @@ export function BarcodeCameraScanner({
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-border bg-background p-2 sm:p-3">
           <p className="text-[10px] text-muted sm:text-xs" aria-live="polite">
-            {status === "starting" ? "Requesting camera permission…" : activeHint}
+            {status === "starting"
+              ? "Requesting camera permission…"
+              : bursting
+                ? "Hard barcode — capturing frames…"
+                : activeHint}
           </p>
           <Button type="button" variant="secondary" size="sm" onClick={stopCamera}>
             Stop camera

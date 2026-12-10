@@ -22,6 +22,9 @@ export interface CartItem {
   quantityMultiplier: number;
   unitId: string | null;
   barcode?: string | null;
+  /** Provisional optimistic line: decoded instantly, background
+   *  verification still running. Excluded from checkout until settled. */
+  pending?: boolean;
 }
 
 export interface PosProduct {
@@ -130,7 +133,17 @@ export function readCartItemCount(): number {
 }
 
 export function usePosCart() {
-  const [cart, setCart] = useState<CartItem[]>(() => readJson(CART_KEY, []));
+  const [cart, setCart] = useState<CartItem[]>(() =>
+    // Lines persisted while still verifying were never confirmed; drop
+    // them on reload so an unverified scan can never reach checkout.
+    readJson<CartItem[]>(CART_KEY, []).filter((item) => !item.pending),
+  );
+  // Synchronous mirror so concurrent background verifications always see
+  // the latest cart (including just-added provisional lines).
+  const cartRef = useRef<CartItem[] | null>(null);
+  if (cartRef.current === null) cartRef.current = cart;
+  const verifyingRef = useRef<Set<string>>(new Set());
+  const [verifyingCount, setVerifyingCount] = useState(0);
   const [customer, setCustomer] = useState<CustomerForm>(() =>
     readJson(CUSTOMER_KEY, EMPTY_CUSTOMER),
   );
@@ -201,6 +214,7 @@ export function usePosCart() {
   }, [appendPosLog]);
 
   useEffect(() => {
+    cartRef.current = cart;
     try {
       window.localStorage.setItem(CART_KEY, JSON.stringify(cart));
       window.dispatchEvent(new Event(CART_CHANGE_EVENT));
@@ -208,6 +222,18 @@ export function usePosCart() {
       // ignore
     }
   }, [cart]);
+
+  const beginVerification = useCallback((barcode: string) => {
+    verifyingRef.current.add(barcode);
+    setVerifyingCount(verifyingRef.current.size);
+    setScanning(true);
+  }, []);
+
+  const endVerification = useCallback((barcode: string) => {
+    verifyingRef.current.delete(barcode);
+    setVerifyingCount(verifyingRef.current.size);
+    if (verifyingRef.current.size === 0) setScanning(false);
+  }, []);
 
   useEffect(() => {
     try {
@@ -233,23 +259,25 @@ export function usePosCart() {
     }
   }, [discountInput]);
 
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = cart
+    .filter((item) => !item.pending)
+    .reduce((sum, item) => sum + item.price * item.quantity, 0);
   const parsedDiscount = Math.max(0, Number(discountInput) || 0);
   const discount = Math.min(parsedDiscount, subtotal);
   const grandTotal = Math.max(0, subtotal - discount);
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const addCartLine = useCallback((line: Omit<CartItem, "key" | "quantity">) => {
+  const addCartLine = useCallback((line: Omit<CartItem, "key" | "quantity" | "pending">) => {
     const key = `${line.productId}:${line.unitId ?? "each"}`;
-    setCart((prev) => {
-      const existing = prev.find((i) => i.key === key);
-      if (existing) {
-        return prev.map((i) =>
-          i.key === key ? { ...i, quantity: i.quantity + 1 } : i,
-        );
-      }
-      return [...prev, { ...line, key, quantity: 1 }];
-    });
+    const prev = cartRef.current ?? [];
+    const existing = prev.find((i) => i.key === key && !i.pending);
+    const next = existing
+      ? prev.map((i) =>
+          i.key === key && !i.pending ? { ...i, quantity: i.quantity + 1 } : i,
+        )
+      : [...prev, { ...line, key, quantity: 1 }];
+    cartRef.current = next;
+    setCart(next);
   }, []);
 
   const addToCart = useCallback(
@@ -279,20 +307,23 @@ export function usePosCart() {
   );
 
   const removeFromCart = useCallback((key: string) => {
-    setCart((prev) => prev.filter((i) => i.key !== key));
+    const next = (cartRef.current ?? []).filter((i) => i.key !== key);
+    cartRef.current = next;
+    setCart(next);
   }, []);
 
   const adjustQuantity = useCallback((key: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((i) =>
-          i.key === key ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i,
-        )
-        .filter((i) => i.quantity > 0),
-    );
+    const next = (cartRef.current ?? [])
+      .map((i) =>
+        i.key === key ? { ...i, quantity: Math.max(0, i.quantity + delta) } : i,
+      )
+      .filter((i) => i.quantity > 0);
+    cartRef.current = next;
+    setCart(next);
   }, []);
 
   const clearCart = useCallback(() => {
+    cartRef.current = [];
     setCart([]);
     setDiscountInput("");
     setCheckoutError(null);
@@ -306,37 +337,117 @@ export function usePosCart() {
     }
   }, []);
 
-  const addBarcodeToCart = useCallback(
-    async (rawBarcode: string): Promise<boolean> => {
+  /**
+   * Optimistically add a just-decoded barcode before verification finishes.
+   * When the product is already in the loaded catalogue its name/price show
+   * instantly; otherwise the chip shows the barcode until the lookup settles.
+   * Returns false when this barcode is already verifying.
+   */
+  const addProvisionalBarcode = useCallback(
+    (rawBarcode: string, localProduct?: PosProduct | null): boolean => {
       const barcode = rawBarcode.trim();
-      if (!barcode || scanning || checkingOut) return false;
-
-      setScanning(true);
+      if (!barcode || checkingOut) return false;
+      const current = cartRef.current ?? [];
+      if (
+        verifyingRef.current.has(barcode) ||
+        current.some((item) => item.pending && item.barcode === barcode)
+      ) {
+        return false;
+      }
+      const line: CartItem = localProduct
+        ? {
+            key: `pending:${barcode}`,
+            productId: localProduct.id,
+            productName: localProduct.name,
+            price:
+              typeof localProduct.price === "string"
+                ? Number(localProduct.price)
+                : localProduct.price,
+            quantity: 1,
+            quantityMultiplier: 1,
+            unitId: null,
+            barcode,
+            pending: true,
+          }
+        : {
+            key: `pending:${barcode}`,
+            productId: "",
+            productName: barcode,
+            price: 0,
+            quantity: 1,
+            quantityMultiplier: 1,
+            unitId: null,
+            barcode,
+            pending: true,
+          };
+      const next = [...current, line];
+      cartRef.current = next;
+      setCart(next);
       setScanError(null);
-      setScanSuccess(null);
+      setScanSuccess(`Verifying ${barcode}…`);
+      return true;
+    },
+    [checkingOut],
+  );
+
+  const removePendingLine = useCallback((barcode: string) => {
+    const next = (cartRef.current ?? []).filter(
+      (item) => !(item.pending && item.barcode === barcode),
+    );
+    cartRef.current = next;
+    setCart(next);
+  }, []);
+
+  /**
+   * Verify a barcode in the background and settle its cart line. Manual /
+   * wedge scans call this directly (beep on settle); camera scans call it
+   * after the optimistic add (beep:false — the scanner already beeped).
+   * On any failure the provisional line is rolled back.
+   */
+  const addBarcodeToCart = useCallback(
+    async (
+      rawBarcode: string,
+      options?: { beep?: boolean },
+    ): Promise<boolean> => {
+      const barcode = rawBarcode.trim();
+      if (!barcode || checkingOut) return false;
+      if (verifyingRef.current.has(barcode)) return false;
+
+      beginVerification(barcode);
+      setScanError(null);
+      if (!cartRef.current?.some((i) => i.pending && i.barcode === barcode)) {
+        setScanSuccess(null);
+      }
 
       try {
         const result = await lookupBarcode(barcode);
 
         if (!result.inStock) {
+          removePendingLine(barcode);
           setScanError(
             `${result.product.name} is out of stock (${result.stock} base units).`,
           );
           return false;
         }
 
-        const unitsAlreadyInCart = cart
-          .filter((item) => item.productId === result.product.id)
+        // Units already held, excluding this scan's provisional line.
+        const unitsAlreadyInCart = (cartRef.current ?? [])
+          .filter(
+            (item) =>
+              item.productId === result.product.id &&
+              !(item.pending && item.barcode === barcode),
+          )
           .reduce((sum, item) => sum + item.quantity * item.quantityMultiplier, 0);
 
         if (unitsAlreadyInCart + result.packaging.quantityMultiplier > result.stock) {
+          removePendingLine(barcode);
           setScanError(
             `Only ${result.stock} base units of ${result.product.name} are in stock.`,
           );
           return false;
         }
 
-        addCartLine({
+        const settledLine: Omit<CartItem, "key" | "quantity" | "pending"> = {
           productId: result.product.id,
           productName: result.product.name,
           price: Number(result.price),
@@ -344,7 +455,33 @@ export function usePosCart() {
           unitId:
             result.packaging.unitId === "each" ? null : result.packaging.unitId,
           barcode: result.barcode,
-        });
+        };
+
+        const pendingKey = `pending:${barcode}`;
+        const current = cartRef.current ?? [];
+        if (current.some((item) => item.pending && item.barcode === barcode)) {
+          // Settle the provisional line: merge into the settled line for
+          // this product/pack when one exists, else convert in place.
+          const settledKey = `${settledLine.productId}:${settledLine.unitId ?? "each"}`;
+          const hasSettled = current.some(
+            (item) => item.key === settledKey && !item.pending,
+          );
+          let next = current.filter((item) => item.key !== pendingKey);
+          if (hasSettled) {
+            next = next.map((item) =>
+              item.key === settledKey && !item.pending
+                ? { ...item, quantity: item.quantity + 1 }
+                : item,
+            );
+          } else {
+            next = [...next, { ...settledLine, key: settledKey, quantity: 1 }];
+          }
+          cartRef.current = next;
+          setCart(next);
+        } else {
+          addCartLine(settledLine);
+        }
+
         appendPosLog({
           productId: result.product.id,
           productName: result.product.name,
@@ -360,16 +497,24 @@ export function usePosCart() {
             : "";
 
         setScanSuccess(`Added ${result.product.name}${pack}.`);
-        playBeep();
+        if (options?.beep !== false) playBeep();
         return true;
       } catch (err) {
+        removePendingLine(barcode);
         setScanError(err instanceof Error ? err.message : "Barcode lookup failed.");
         return false;
       } finally {
-        setScanning(false);
+        endVerification(barcode);
       }
     },
-    [addCartLine, appendPosLog, cart, checkingOut, scanning],
+    [
+      addCartLine,
+      appendPosLog,
+      beginVerification,
+      checkingOut,
+      endVerification,
+      removePendingLine,
+    ],
   );
 
   const handleScan = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -382,6 +527,16 @@ export function usePosCart() {
   };
 
   const handleCheckout = async (): Promise<Receipt | null> => {
+    // Never sell a scan whose background verification has not settled.
+    if (
+      verifyingRef.current.size > 0 ||
+      (cartRef.current ?? []).some((item) => item.pending)
+    ) {
+      setCheckoutError(
+        "Wait for the last scan to finish verifying, then try again.",
+      );
+      return null;
+    }
     if (cart.length === 0) {
       setCheckoutError("Add at least one item before checkout.");
       return null;
@@ -449,6 +604,7 @@ export function usePosCart() {
         });
       }
 
+      cartRef.current = [];
       setCart([]);
       setCustomer(EMPTY_CUSTOMER);
       setDiscountInput("");
@@ -492,6 +648,9 @@ export function usePosCart() {
     scanSuccess,
     setScanSuccess,
     scanning,
+    hasPendingVerifications:
+      verifyingCount > 0 || cart.some((item) => item.pending),
+    pendingCount: verifyingCount,
     scanInputRef,
     scanValue,
     setScanValue,
@@ -503,6 +662,7 @@ export function usePosCart() {
     removeFromCart,
     adjustQuantity,
     clearCart,
+    addProvisionalBarcode,
     addBarcodeToCart,
     handleCheckout,
     formatMultiplier,

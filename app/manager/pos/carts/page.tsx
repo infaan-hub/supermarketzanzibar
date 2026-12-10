@@ -35,6 +35,7 @@ export default function ManagerPosCartPage() {
     checkoutError,
     setCheckoutError,
     itemCount,
+    pendingCount,
     baseUnitCount,
     subtotal,
     grandTotal,
@@ -249,7 +250,7 @@ export default function ManagerPosCartPage() {
                 size="lg"
                 isLoading={checkingOut}
                 onClick={handleConfirm}
-                disabled={itemCount === 0}
+                disabled={itemCount === 0 || pendingCount > 0}
               >
                 Confirm payment · {formatMoney(grandTotal)}
               </Button>

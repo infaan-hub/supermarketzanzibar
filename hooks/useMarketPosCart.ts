@@ -11,6 +11,7 @@ import { ApiError, submitCheckout } from "@/lib/api";
 
 export interface MarketPosScan {
   barcode: string;
+  /** Empty while `pending` (optimistic); filled by `settleScan`. */
   productId: string;
   productName: string;
   /** Price of the scanned package (unit price × quantity multiplier). */
@@ -19,6 +20,9 @@ export interface MarketPosScan {
   quantityMultiplier: number;
   unitId: string | null;
   scannedAt: string;
+  /** Provisional: decoded instantly, verification still running in the
+   *  background. Pending scans are excluded from totals and checkout. */
+  pending?: boolean;
 }
 
 export interface MarketPosGroup {
@@ -77,7 +81,11 @@ export function readMarketPosReceipt(): MarketPosReceipt | null {
 
 export function useMarketPosCart() {
   const [scans, setScans] = useState<MarketPosScan[]>(() =>
-    readJson<MarketPosScan[]>(MARKET_POS_SCANS_KEY, []),
+    // A scan persisted while still verifying was never confirmed; drop it
+    // on reload so an unverified label can never reach checkout.
+    readJson<MarketPosScan[]>(MARKET_POS_SCANS_KEY, []).filter(
+      (scan) => !scan.pending,
+    ),
   );
   // Mirror state in a ref so a second camera frame cannot add the same label
   // before React has committed the first scan.
@@ -131,10 +139,15 @@ export function useMarketPosCart() {
   const groups = useMemo(() => {
     const byProduct = new Map<string, MarketPosGroup>();
     for (const scan of scans) {
-      let group = byProduct.get(scan.productId);
+      // Pending scans have no product yet: keep each in its own group so
+      // its verifying chip never merges into a settled product line.
+      const groupKey = scan.pending
+        ? `pending:${scan.barcode}`
+        : scan.productId;
+      let group = byProduct.get(groupKey);
       if (!group) {
         group = {
-          productId: scan.productId,
+          productId: scan.pending ? scan.barcode : scan.productId,
           productName: scan.productName,
           unitPrice: scan.unitPrice,
           quantityMultiplier: scan.quantityMultiplier,
@@ -142,7 +155,7 @@ export function useMarketPosCart() {
           total: 0,
           scans: [],
         };
-        byProduct.set(scan.productId, group);
+        byProduct.set(groupKey, group);
       }
       group.quantity += 1;
       group.total += scan.price;
@@ -152,23 +165,94 @@ export function useMarketPosCart() {
   }, [scans]);
 
   const subtotal = useMemo(
-    () => scans.reduce((sum, scan) => sum + scan.price, 0),
+    () =>
+      scans
+        .filter((scan) => !scan.pending)
+        .reduce((sum, scan) => sum + scan.price, 0),
+    [scans],
+  );
+
+  const pendingCount = useMemo(
+    () => scans.filter((scan) => scan.pending).length,
     [scans],
   );
   const grandTotal = Math.max(0, subtotal - discount);
   const itemCount = scans.length;
   const baseUnitCount = useMemo(
     () =>
-      scans.reduce(
-        (sum, scan) => sum + Math.max(1, Math.ceil(scan.quantityMultiplier)),
-        0,
-      ),
+      scans
+        .filter((scan) => !scan.pending)
+        .reduce(
+          (sum, scan) => sum + Math.max(1, Math.ceil(scan.quantityMultiplier)),
+          0,
+        ),
     [scans],
   );
 
   const hasBarcode = useCallback(
     (barcode: string) =>
       scansRef.current.some((scan) => scan.barcode === barcode),
+    [],
+  );
+
+  const isPendingScan = useCallback(
+    (barcode: string) =>
+      scansRef.current.some(
+        (scan) => scan.barcode === barcode && scan.pending,
+      ),
+    [],
+  );
+
+  /**
+   * Optimistically add a just-decoded label before verification finishes.
+   * Returns false when the barcode is already in the cart (settled or
+   * verifying) so the caller can decline-buzz immediately.
+   */
+  const addProvisionalScan = useCallback((barcode: string): boolean => {
+    if (scansRef.current.some((scan) => scan.barcode === barcode)) {
+      return false;
+    }
+    const next: MarketPosScan[] = [
+      ...scansRef.current,
+      {
+        barcode,
+        productId: "",
+        productName: barcode,
+        price: 0,
+        unitPrice: 0,
+        quantityMultiplier: 1,
+        unitId: null,
+        scannedAt: new Date().toISOString(),
+        pending: true,
+      },
+    ];
+    scansRef.current = next;
+    setScans(next);
+    return true;
+  }, []);
+
+  /**
+   * Fill in a provisional scan once background verification succeeds.
+   * No-op when the cashier already removed the chip while it verified.
+   */
+  const settleScan = useCallback(
+    (
+      barcode: string,
+      data: Omit<MarketPosScan, "barcode" | "scannedAt" | "pending">,
+    ): boolean => {
+      const index = scansRef.current.findIndex(
+        (scan) => scan.barcode === barcode && scan.pending,
+      );
+      if (index < 0) return false;
+      const next = scansRef.current.map((scan) =>
+        scan.barcode === barcode && scan.pending
+          ? { ...scan, ...data, pending: false }
+          : scan,
+      );
+      scansRef.current = next;
+      setScans(next);
+      return true;
+    },
     [],
   );
 
@@ -235,6 +319,14 @@ export function useMarketPosCart() {
   }, []);
 
   const checkout = useCallback(async (): Promise<MarketPosReceipt | null> => {
+    // Never sell a label whose background verification has not settled:
+    // it may turn out sold, duplicated, or unknown.
+    if (scans.some((scan) => scan.pending)) {
+      setCheckoutError(
+        "Wait for the last scan to finish verifying, then try again.",
+      );
+      return null;
+    }
     if (scans.length === 0) {
       setCheckoutError("Scan at least one barcode before confirming payment.");
       return null;
@@ -328,6 +420,11 @@ export function useMarketPosCart() {
     discount,
     setDiscount,
     hasBarcode,
+    hasPendingVerifications: pendingCount > 0,
+    pendingCount,
+    isPendingScan,
+    addProvisionalScan,
+    settleScan,
     addScan,
     removeScan,
     removeLastProductScan,

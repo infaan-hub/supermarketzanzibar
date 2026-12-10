@@ -168,9 +168,20 @@ export default function PosPage() {
     [cart],
   );
 
+  const handleOptimisticCameraScan = useCallback(
+    (barcode: string) => {
+      const localProduct =
+        products.find((p) => p.barcode === barcode) ?? null;
+      return cart.addProvisionalBarcode(barcode, localProduct);
+    },
+    [cart, products],
+  );
+
   const handleCameraScan = useCallback(
     async (barcode: string) => {
-      await cart.addBarcodeToCart(barcode);
+      // Background verification only: the scanner already beeped on decode
+      // and plays the decline buzz when this returns false.
+      return cart.addBarcodeToCart(barcode, { beep: false });
     },
     [cart],
   );
@@ -333,8 +344,12 @@ export default function PosPage() {
                     </Button>
                     <BarcodeCameraScanner
                       continuous
+                      optimistic
+                      beepOnScan
+                      rejectBeepOnScan
                       disabled={cart.checkingOut}
                       startLabel="Camera Scan"
+                      onOptimisticScan={handleOptimisticCameraScan}
                       onScan={handleCameraScan}
                     />
                   </div>
@@ -734,6 +749,7 @@ export default function PosPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-white">
                         {item.productName}
+                        {item.pending ? " · Verifying…" : ""}
                       </p>
                       <p className="text-[11px] text-white/70 tabular-nums">
                         {formatMoney(item.price)}
@@ -883,13 +899,19 @@ export default function PosPage() {
             ) : (
               <button
                 type="button"
-                disabled={cart.cart.length === 0 || cart.checkingOut}
+                disabled={
+                  cart.cart.length === 0 ||
+                  cart.checkingOut ||
+                  cart.hasPendingVerifications
+                }
                 onClick={() => void handleCompleteSale()}
                 className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#141416] font-display text-sm font-bold text-white shadow-none transition-all hover:bg-black disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {cart.checkingOut
                   ? "Processing Order…"
-                  : `Confirm Order — ${formatMoney(cart.grandTotal)}`}
+                  : cart.hasPendingVerifications
+                    ? "Verifying scans…"
+                    : `Confirm Order — ${formatMoney(cart.grandTotal)}`}
               </button>
             )}
           </aside>

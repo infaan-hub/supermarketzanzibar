@@ -258,11 +258,17 @@ export default function ShoppingCartPage() {
               variant="success"
               size="lg"
               className="w-full font-semibold"
-              disabled={cart.cart.length === 0 || cart.checkingOut}
+              disabled={
+                cart.cart.length === 0 ||
+                cart.checkingOut ||
+                cart.hasPendingVerifications
+              }
               isLoading={cart.checkingOut}
               onClick={() => void handleCheckout()}
             >
-              Complete Sale — {formatMoney(cart.grandTotal)}
+              {cart.hasPendingVerifications
+                ? "Verifying scans…"
+                : `Complete Sale — ${formatMoney(cart.grandTotal)}`}
             </Button>
 
             <Button

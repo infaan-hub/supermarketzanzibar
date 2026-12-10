@@ -43,6 +43,10 @@ export default function ManagerPosCameraPage() {
     subtotal,
     grandTotal,
     hasBarcode,
+    pendingCount,
+    isPendingScan,
+    addProvisionalScan,
+    settleScan,
     addScan,
     removeScan,
     removeLastProductScan,
@@ -54,12 +58,19 @@ export default function ManagerPosCameraPage() {
   const [feedback, setFeedback] = useState<ScanFeedback>(null);
   const manualInputRef = useRef<HTMLInputElement>(null);
 
-  const handleBarcode = useCallback(
+  /**
+   * Background verification for a decoded barcode. Settles the provisional
+   * (optimistic) scan on success; rolls it back on failure so the scanner
+   * plays the decline buzz. Manual entry uses the same path without a
+   * provisional scan.
+   */
+  const verifyBarcode = useCallback(
     async (raw: string): Promise<boolean> => {
       const barcode = raw.trim();
       if (!barcode) return false;
 
-      if (hasBarcode(barcode)) {
+      const pending = isPendingScan(barcode);
+      if (!pending && hasBarcode(barcode)) {
         setFeedback({
           kind: "error",
           message: `Already scanned: ${barcode}`,
@@ -71,6 +82,7 @@ export default function ManagerPosCameraPage() {
         const result = await lookupBarcode(barcode);
 
         if (result.isSold) {
+          removeScan(barcode);
           setFeedback({
             kind: "error",
             message: `Barcode ${barcode} has already been sold.`,
@@ -79,6 +91,7 @@ export default function ManagerPosCameraPage() {
         }
 
         if (!result.inStock || result.availableUnits <= 0) {
+          removeScan(barcode);
           setFeedback({
             kind: "error",
             message: `${result.product.name} is out of stock.`,
@@ -86,22 +99,28 @@ export default function ManagerPosCameraPage() {
           return false;
         }
 
-        const added = addScan({
-          barcode: result.barcode,
+        const data = {
           productId: result.product.id,
           productName: result.product.name,
           price: Number(result.price),
           unitPrice: Number(result.product.unitPrice),
           quantityMultiplier: result.packaging.quantityMultiplier,
           unitId: result.packaging.unitId,
-        });
+        };
 
-        if (!added) {
-          setFeedback({
-            kind: "error",
-            message: `Already scanned: ${barcode}`,
-          });
-          return false;
+        if (pending) {
+          // The cashier may have removed the chip while it was verifying;
+          // settleScan then reports false and the scan counts as declined.
+          if (!settleScan(barcode, data)) return false;
+        } else {
+          const added = addScan({ barcode: result.barcode, ...data });
+          if (!added) {
+            setFeedback({
+              kind: "error",
+              message: `Already scanned: ${barcode}`,
+            });
+            return false;
+          }
         }
 
         setFeedback({
@@ -110,6 +129,7 @@ export default function ManagerPosCameraPage() {
         });
         return true;
       } catch (error) {
+        removeScan(barcode);
         setFeedback({
           kind: "error",
           message:
@@ -120,12 +140,33 @@ export default function ManagerPosCameraPage() {
         return false;
       }
     },
-    [addScan, hasBarcode],
+    [addScan, hasBarcode, isPendingScan, removeScan, settleScan],
+  );
+
+  /** Instant optimistic handling on decode: show the chip now, verify later. */
+  const handleOptimisticScan = useCallback(
+    (raw: string): boolean => {
+      const barcode = raw.trim();
+      if (!barcode) return false;
+      if (hasBarcode(barcode) || !addProvisionalScan(barcode)) {
+        setFeedback({
+          kind: "error",
+          message: `Already scanned: ${barcode}`,
+        });
+        return false;
+      }
+      setFeedback({
+        kind: "success",
+        message: `Verifying ${barcode}…`,
+      });
+      return true;
+    },
+    [addProvisionalScan, hasBarcode],
   );
 
   const handleCameraScan = useCallback(
-    (barcode: string) => handleBarcode(barcode),
-    [handleBarcode],
+    (barcode: string) => verifyBarcode(barcode),
+    [verifyBarcode],
   );
 
   const submitManualScan = async (event: React.FormEvent) => {
@@ -134,7 +175,7 @@ export default function ManagerPosCameraPage() {
     if (!code || manualBusy) return;
 
     setManualBusy(true);
-    const accepted = await handleBarcode(code);
+    const accepted = await verifyBarcode(code);
     if (accepted) playAcceptBeep();
     else playRejectBeep();
 
@@ -191,8 +232,10 @@ export default function ManagerPosCameraPage() {
 
               <BarcodeCameraScanner
                 continuous
+                optimistic
                 beepOnScan
                 rejectBeepOnScan
+                onOptimisticScan={handleOptimisticScan}
                 onScan={handleCameraScan}
                 startLabel="Start camera"
                 activeHint="Hold each label steady, 15–20 cm from the camera."
@@ -298,6 +341,11 @@ export default function ManagerPosCameraPage() {
                         <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
                           {group.productName}
                         </p>
+                        {group.scans.some((scan) => scan.pending) && (
+                          <span className="mt-1 inline-block rounded bg-[#4CAF50]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#7ed784]">
+                            Verifying…
+                          </span>
+                        )}
                         <p className="mt-0.5 text-[9px] text-muted sm:text-[11px]">
                           ×{group.quantity} · {formatMoney(group.unitPrice)} each
                           {group.quantityMultiplier > 1
@@ -355,11 +403,17 @@ export default function ManagerPosCameraPage() {
               </div>
             </div>
 
-            <Link href="/manager/pos/carts" className="block">
-              <Button className="h-9 w-full text-xs sm:h-10 sm:text-sm" disabled={itemCount === 0}>
-                Review cart & pay
+            {pendingCount > 0 ? (
+              <Button className="h-9 w-full text-xs sm:h-10 sm:text-sm" disabled>
+                Verifying scans…
               </Button>
-            </Link>
+            ) : (
+              <Link href="/manager/pos/carts" className="block">
+                <Button className="h-9 w-full text-xs sm:h-10 sm:text-sm" disabled={itemCount === 0}>
+                  Review cart & pay
+                </Button>
+              </Link>
+            )}
           </CardContent>
         </Card>
       </div>
