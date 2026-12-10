@@ -1,8 +1,8 @@
 // GET /api/barcodes/label/pdf?value=... - download a Code 128 label as PDF.
 //
 // Renders a premium, print-ready label card (white stock, brand-green accent)
-// with the product name, category, price and Code 128 barcode, then assembles
-// it into a single-page PDF with pdf-lib.
+// with the store badge, product name, price and Code 128 barcode, then
+// assembles it into a single-page PDF with pdf-lib.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -37,8 +37,10 @@ export async function GET(request: Request) {
   }
 
   let productName: string | null = null;
-  let categoryName: string | null = null;
   let priceLabel: string | null = null;
+  let storeName: string | null = null;
+  let storeLocation: string | null = null;
+  let storeImage: Uint8Array | null = null;
 
   try {
     const label = await prisma.productBarcode
@@ -47,7 +49,13 @@ export async function GET(request: Request) {
         include: {
           product: {
             include: {
-              category: true,
+              supermarket: {
+                select: {
+                  name: true,
+                  location: true,
+                  imageData: true,
+                },
+              },
             },
           },
         },
@@ -58,14 +66,22 @@ export async function GET(request: Request) {
       (await prisma.product.findUnique({
         where: { barcode: value },
         include: {
-          category: true,
+          supermarket: {
+            select: {
+              name: true,
+              location: true,
+              imageData: true,
+            },
+          },
         },
       }));
 
     if (product) {
       productName = product.name;
-      categoryName = product.category?.name ?? null;
       priceLabel = formatPrice(product.price);
+      storeName = product.supermarket?.name ?? null;
+      storeLocation = product.supermarket?.location ?? null;
+      storeImage = product.supermarket?.imageData ?? null;
     }
   } catch {
     // A barcode-only label is still generated when the product lookup fails.
@@ -73,7 +89,14 @@ export async function GET(request: Request) {
 
   try {
     const bytes = await renderBarcodeLabelsPdf([
-      { value, productName, categoryName, priceLabel },
+      {
+        value,
+        productName,
+        priceLabel,
+        storeName,
+        storeLocation,
+        storeImage,
+      },
     ]);
     const safeValue =
       value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40) || "label";

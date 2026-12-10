@@ -218,9 +218,6 @@ export default function BarcodesStudioPage() {
                       <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">
                         {item.productName}
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted">
-                        {item.categoryName ?? "Uncategorised"}
-                      </p>
                     </div>
                     <Badge variant="success">Primary</Badge>
                   </div>

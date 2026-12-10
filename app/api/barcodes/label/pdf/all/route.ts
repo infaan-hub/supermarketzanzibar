@@ -41,7 +41,13 @@ export async function GET(request: Request) {
     const product = await prisma.product.findUnique({
       where: { id: productId },
       include: {
-        category: true,
+        supermarket: {
+          select: {
+            name: true,
+            location: true,
+            imageData: true,
+          },
+        },
       },
     });
 
@@ -86,8 +92,10 @@ export async function GET(request: Request) {
       Array.from(values).map((value) => ({
         value,
         productName: product.name,
-        categoryName: product.category?.name ?? null,
         priceLabel,
+        storeName: product.supermarket?.name ?? null,
+        storeLocation: product.supermarket?.location ?? null,
+        storeImage: product.supermarket?.imageData ?? null,
       })),
     );
 
