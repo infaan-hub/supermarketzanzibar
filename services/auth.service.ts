@@ -415,7 +415,7 @@ export async function loginUser(
       type: "NEW_DEVICE_SIGNIN",
       severity: "warning",
       title: "New sign-in on a new device",
-      body: `Your account just signed in from a new device${scope.ip ? ` (IP ${scope.ip})` : ""}. If this wasn't you, ask an administrator to secure the account.`,
+      body: "Your account just signed in from a new device. If this wasn't you, ask an administrator to secure the account.",
       linkPath: "/profile",
       entityType: "USER",
       entityId: user.id.toString(),
