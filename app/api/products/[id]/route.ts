@@ -92,6 +92,7 @@ async function handleGET(
       costPrice: Number(product.costPrice),
       quantity: product.quantity,
       barcode: product.barcode,
+      barcodeLabelSize: product.barcodeLabelSize,
       description: product.description,
       isActive: product.isActive,
       category: product.category
@@ -226,6 +227,25 @@ async function handlePATCH(
     data.isActive = Boolean(body.isActive);
   }
 
+  // Printed barcode card size is an administrator-only setting on the
+  // product's barcode page (`/admin/barcodes/:id`); managers and
+  // marketmasters use whatever size the admin selected for the product.
+  if (body.barcodeLabelSize !== undefined) {
+    if (!isAdminRole(guard.user.role)) {
+      return validationError({
+        barcodeLabelSize: [
+          "Only an administrator can change the barcode card size.",
+        ],
+      });
+    }
+    if (body.barcodeLabelSize !== "30x20" && body.barcodeLabelSize !== "40x25") {
+      return validationError({
+        barcodeLabelSize: ["Select 30x20mm or 40x25mm."],
+      });
+    }
+    data.barcodeLabelSize = body.barcodeLabelSize;
+  }
+
   if (body.categoryId !== undefined) {
     if (body.categoryId === null || body.categoryId === "") {
       data.category = { disconnect: true };
@@ -327,6 +347,7 @@ async function handlePATCH(
       costPrice: Number(updated.costPrice),
       quantity: updated.quantity,
       barcode: updated.barcode,
+      barcodeLabelSize: updated.barcodeLabelSize,
       description: updated.description,
       isActive: updated.isActive,
       category: updated.category

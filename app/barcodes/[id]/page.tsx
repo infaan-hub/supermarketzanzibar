@@ -16,10 +16,23 @@ import { Badge } from "@/components/ui/badge";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/components/auth/auth-provider";
-import { portalHref } from "@/lib/auth/roles";
-import { fetchProductDetail } from "@/lib/api";
+import { isAdminRole, portalHref } from "@/lib/auth/roles";
+import { Select } from "@/components/ui/select";
+import { fetchProductDetail, updateProduct } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import type { ProductDetail } from "@/types/api";
+import type { BarcodeLabelSize, ProductDetail } from "@/types/api";
+
+const LABEL_SIZE_OPTIONS: Array<{
+  value: BarcodeLabelSize;
+  label: string;
+}> = [
+  { value: "40x25", label: "40 × 25 mm (Recommended)" },
+  { value: "30x20", label: "30 × 20 mm (Compact)" },
+];
+
+function labelSizeLabel(size: BarcodeLabelSize | undefined): string {
+  return size === "30x20" ? "30 × 20 mm" : "40 × 25 mm";
+}
 
 function labelSvgUrl(barcode: string): string {
   return `/api/barcodes/label?value=${encodeURIComponent(barcode)}&format=svg&height=11&scale=2`;
@@ -72,6 +85,12 @@ export default function ProductBarcodeDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [copiedBarcode, setCopiedBarcode] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
+  const isAdmin = isAdminRole(user?.role);
+  const [selectedLabelSize, setSelectedLabelSize] =
+    useState<BarcodeLabelSize>("40x25");
+  const [savingLabelSize, setSavingLabelSize] = useState(false);
+  const [labelSizeMessage, setLabelSizeMessage] = useState<string | null>(null);
+  const [labelSizeError, setLabelSizeError] = useState<string | null>(null);
 
   useEffect(
     () => () => {
@@ -99,6 +118,14 @@ export default function ProductBarcodeDetailPage({
       cancelled = true;
     };
   }, [id]);
+
+  const loadedProductId = product?.id;
+  const loadedLabelSize = product?.barcodeLabelSize;
+  useEffect(() => {
+    if (loadedProductId) {
+      setSelectedLabelSize(loadedLabelSize ?? "40x25");
+    }
+  }, [loadedProductId, loadedLabelSize]);
 
   if (loading) {
     return (
@@ -142,6 +169,35 @@ export default function ProductBarcodeDetailPage({
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopiedBarcode(null), 2000);
   };
+
+  const saveLabelSize = async () => {
+    if (!product) return;
+    setLabelSizeMessage(null);
+    setLabelSizeError(null);
+    setSavingLabelSize(true);
+    try {
+      const updated = await updateProduct(product.id, {
+        barcodeLabelSize: selectedLabelSize,
+      });
+      setProduct({
+        ...product,
+        barcodeLabelSize: updated.barcodeLabelSize ?? selectedLabelSize,
+      });
+      setLabelSizeMessage(
+        `Saved. Single-label and All barcodes PDFs will print at ${labelSizeLabel(selectedLabelSize)}.`,
+      );
+    } catch (err) {
+      setLabelSizeError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save the barcode card size.",
+      );
+    } finally {
+      setSavingLabelSize(false);
+    }
+  };
+
+  const currentLabelSize = product.barcodeLabelSize ?? "40x25";
 
   const downloadPdf = (barcode: string) => {
     const anchor = document.createElement("a");
@@ -245,6 +301,72 @@ export default function ProductBarcodeDetailPage({
                   {product.category.name}
                 </span>
               </span>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface-subtle/60 p-3 sm:p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  Barcode card size
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  Applies to the single-label PDF below and the “All barcodes”
+                  PDF. Print at actual size (100%).
+                </p>
+              </div>
+              {isAdmin ? (
+                <div className="flex items-center gap-2">
+                  <Select
+                    aria-label="Barcode card size"
+                    value={selectedLabelSize}
+                    onChange={(e) => {
+                      setSelectedLabelSize(
+                        e.target.value === "30x20" ? "30x20" : "40x25",
+                      );
+                      setLabelSizeMessage(null);
+                      setLabelSizeError(null);
+                    }}
+                    disabled={savingLabelSize}
+                    className="w-52 shrink-0"
+                  >
+                    {LABEL_SIZE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => void saveLabelSize()}
+                    disabled={
+                      savingLabelSize || selectedLabelSize === currentLabelSize
+                    }
+                  >
+                    {savingLabelSize ? "Saving…" : "Save size"}
+                  </Button>
+                </div>
+              ) : (
+                <Badge variant="success" className="shrink-0">
+                  {labelSizeLabel(currentLabelSize)}
+                </Badge>
+              )}
+            </div>
+            {labelSizeMessage && (
+              <p className="mt-2 text-xs font-medium text-primary">
+                {labelSizeMessage}
+              </p>
+            )}
+            {labelSizeError && (
+              <p className="mt-2 text-xs font-medium text-danger">
+                {labelSizeError}
+              </p>
+            )}
+            {!isAdmin && (
+              <p className="mt-1.5 text-[11px] text-muted">
+                Only an administrator can change this size.
+              </p>
             )}
           </div>
         </CardContent>

@@ -117,6 +117,8 @@ model Product {
   costPrice        Decimal  @map("cost_price") @db.Decimal(10, 2)
   quantity         Int      @default(0)
   barcode          String   @unique @db.VarChar(100)
+  // Printed barcode card size: "30x20" or "40x25" millimetres.
+  barcodeLabelSize String   @default("40x25") @map("barcode_label_size") @db.VarChar(10)
   imageData        Bytes?   @map("image_data")
   imageName        String   @default("") @map("image_name") @db.VarChar(255)
   imageContentType String   @default("") @map("image_content_type") @db.VarChar(100)
@@ -140,6 +142,9 @@ model ProductBarcode {
   id                 String    @id @default(cuid())
   productId          BigInt    @map("product_id")
   barcode            String    @unique @db.VarChar(100)
+  // Original long per-unit code kept for labels printed before the compact
+  // 12-digit codes were introduced. Scanning either value resolves this row.
+  legacyBarcode      String?   @unique @map("legacy_barcode") @db.VarChar(100)
   barcodeType        String    @default("code128") @map("barcode_type") @db.VarChar(20)
   unitId             String?   @map("unit_id") @db.VarChar(50)
   quantityMultiplier Decimal   @default(1) @map("quantity_multiplier") @db.Decimal(10, 3)

@@ -2,12 +2,16 @@
 // registered for one product as a single multi-page PDF.
 //
 // Each barcode — the primary product barcode first, then every stock label —
-// gets its own 100mm x 62mm card page, matching the individual label route.
+// gets its own card page at the product's selected size (30x20mm or 40x25mm),
+// matching the individual label route.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { badRequest, notFound, serverError } from "@/lib/http";
-import { renderBarcodeLabelsPdf } from "@/lib/barcode-label-pdf";
+import {
+  normalizeBarcodeLabelSize,
+  renderBarcodeLabelsPdf,
+} from "@/lib/barcode-label-pdf";
 import { isMissingBarcodeTable } from "@/services/barcode.service";
 
 function formatPrice(value: unknown): string | null {
@@ -88,6 +92,7 @@ export async function GET(request: Request) {
     }
 
     const priceLabel = formatPrice(product.price);
+    const size = normalizeBarcodeLabelSize(product.barcodeLabelSize);
     const bytes = await renderBarcodeLabelsPdf(
       Array.from(values).map((value) => ({
         value,
@@ -96,6 +101,7 @@ export async function GET(request: Request) {
         storeName: product.supermarket?.name ?? null,
         storeLocation: product.supermarket?.location ?? null,
         storeImage: product.supermarket?.imageData ?? null,
+        size,
       })),
     );
 

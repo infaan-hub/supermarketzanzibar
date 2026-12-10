@@ -1,12 +1,10 @@
 // Server-side Code 128 label PDF rendering.
 //
-// Each label is a 100mm x 62mm premium card (white stock, brand-green accent)
-// carrying the store badge (circular photo, name and location), the product
-// name, price, barcode image and mono caption. Both barcode PDF routes render
-// one card page per barcode, matching the original per-label card layout.
-// Card geometry, barcode width/height and placement are fixed: the store row
-// only uses the header space, and the product/price type is smaller so nothing
-// moves or resizes below it.
+// Labels are printed at one of two physical card sizes chosen per product:
+// 30x20mm or 40x25mm. Both layouts give the barcode nearly the full card
+// width and fill the available height so the module (bar) width stays as
+// large as the card allows. Store branding, the product name, price and the
+// mono caption sit in the remaining space. One card is rendered per page.
 
 import {
   PDFDocument,
@@ -21,28 +19,85 @@ import bwipjs from "bwip-js/node";
 const MM = 2.834645669291339;
 const mm = (value: number) => value * MM;
 
-// Label-printer page geometry.
-const LABEL_WIDTH = mm(100);
-const LABEL_HEIGHT = mm(62);
+export type BarcodeLabelSize = "30x20" | "40x25";
+
+export const DEFAULT_BARCODE_LABEL_SIZE: BarcodeLabelSize = "40x25";
+
+export function normalizeBarcodeLabelSize(
+  value: string | null | undefined,
+): BarcodeLabelSize {
+  return value === "30x20" ? "30x20" : "40x25";
+}
+
+interface LabelSpec {
+  widthMm: number;
+  heightMm: number;
+  marginX: number;
+  storeIconDiameter: number;
+  /** Distance from the top edge to the store icon centre. */
+  storeIconCenterTop: number;
+  storeNameSize: number;
+  /** Baseline distance from the top edge. */
+  storeNameBaseline: number;
+  storeLocationSize: number;
+  storeLocationBaseline: number;
+  productSize: number;
+  priceSize: number;
+  productBaseline: number;
+  /** Distance from the top edge to the top of the barcode. */
+  barcodeTop: number;
+  barcodeHeight: number;
+  captionSize: number;
+  /** Caption baseline distance from the bottom edge. */
+  captionBaseline: number;
+}
+
+// Both layouts leave 1.4-1.6mm of white on either side of the bars; that
+// white card edge doubles as the Code 128 quiet zone.
+const LABEL_SPECS: Record<BarcodeLabelSize, LabelSpec> = {
+  "30x20": {
+    widthMm: 30,
+    heightMm: 20,
+    marginX: 1.4,
+    storeIconDiameter: 2.4,
+    storeIconCenterTop: 2,
+    storeNameSize: 4,
+    storeNameBaseline: 2.3,
+    storeLocationSize: 2.8,
+    storeLocationBaseline: 3.7,
+    productSize: 4,
+    priceSize: 4.4,
+    productBaseline: 5.6,
+    barcodeTop: 6.8,
+    barcodeHeight: 10,
+    captionSize: 3,
+    captionBaseline: 1.15,
+  },
+  "40x25": {
+    widthMm: 40,
+    heightMm: 25,
+    marginX: 1.6,
+    storeIconDiameter: 3.2,
+    storeIconCenterTop: 2.5,
+    storeNameSize: 5,
+    storeNameBaseline: 2.8,
+    storeLocationSize: 3.4,
+    storeLocationBaseline: 4.5,
+    productSize: 4.8,
+    priceSize: 5.2,
+    productBaseline: 7,
+    barcodeTop: 8.4,
+    barcodeHeight: 13,
+    captionSize: 3.8,
+    captionBaseline: 1.4,
+  },
+};
 
 const BRAND_GREEN = rgb(0.298, 0.686, 0.314); // #4CAF50
 const INK = rgb(0.11, 0.11, 0.12); // #1c1c1e
 const MUTED = rgb(0.61, 0.64, 0.69); // #9ca3af
 const HAIRLINE = rgb(0.88, 0.89, 0.9);
 const STORE_DISC = rgb(0.93, 0.976, 0.933);
-
-// Store badge geometry and type sizes (header row, above the product line).
-const STORE_ICON_RADIUS = mm(2.2);
-const STORE_ICON_CENTER_Y = mm(9.6); // from the top edge
-const STORE_NAME_SIZE = 6.5;
-const STORE_LOCATION_SIZE = 5.5;
-
-// Product line type was 11pt; reduced to 9pt to make room for the store row.
-const PRODUCT_NAME_SIZE = 9;
-const PRICE_SIZE = 9;
-
-// Product/price line (from the top edge), below the badge.
-const PRODUCT_LINE_Y = mm(15.4);
 
 // The store photo is squared and circle-masked to a small PNG before it is
 // embedded, so the PDF stays small and every supported upload format (JPG,
@@ -59,6 +114,8 @@ export interface BarcodeLabelData {
   storeLocation?: string | null;
   /** Raw uploaded store photo bytes (JPG, PNG, WebP or GIF). */
   storeImage?: Uint8Array | null;
+  /** Printed card size; defaults to 40x25mm. */
+  size?: BarcodeLabelSize;
 }
 
 interface LabelFonts {
@@ -93,6 +150,30 @@ function safePdfText(value: string | null | undefined): string {
 }
 
 /**
+ * Number of Code 128 modules for a value. The bar bitmap must be generated
+ * with an aspect ratio that matches the printed slot, otherwise scaling it to
+ * the card width squashes the bars and destroys scanability.
+ */
+function barcodeModuleCount(value: string): number {
+  try {
+    const raw = bwipjs.raw({
+      bcid: "code128",
+      text: value,
+      height: 1,
+      includetext: false,
+    });
+    const entry = raw[0] as { sbs?: number[] } | undefined;
+    if (entry?.sbs && entry.sbs.length > 0) {
+      return entry.sbs.reduce((total, run) => total + run, 0);
+    }
+  } catch {
+    // Fall through to the conservative estimate below.
+  }
+  // Code 128: 11 modules per character plus start/check/stop overhead.
+  return value.length * 11 + 36;
+}
+
+/**
  * Downscale the uploaded store photo and mask it to a circle. Sharp handles
  * every format the upload route accepts, including WebP and GIF; if it cannot
  * decode the image the label falls back to a green disc with the store
@@ -123,6 +204,7 @@ async function embedCircularStoreImage(
 function drawStoreRow(
   page: PDFPage,
   label: BarcodeLabelData,
+  spec: LabelSpec,
   storeImage: PDFImage | null,
   fonts: LabelFonts,
 ) {
@@ -132,9 +214,10 @@ function drawStoreRow(
 
   const pageWidth = page.getWidth();
   const pageHeight = page.getHeight();
-  const radius = STORE_ICON_RADIUS;
-  const centerX = mm(8) + radius;
-  const centerY = pageHeight - STORE_ICON_CENTER_Y;
+  const diameter = mm(spec.storeIconDiameter);
+  const radius = diameter / 2;
+  const centerX = mm(spec.marginX) + radius;
+  const centerY = pageHeight - mm(spec.storeIconCenterTop);
 
   // Soft disc: the image backdrop, and the fallback when decoding fails.
   page.drawCircle({
@@ -145,26 +228,19 @@ function drawStoreRow(
   });
 
   if (storeImage) {
-    const diameter = radius * 2;
-    const scale = Math.max(
-      diameter / storeImage.width,
-      diameter / storeImage.height,
-    );
-    const width = storeImage.width * scale;
-    const height = storeImage.height * scale;
     page.drawImage(storeImage, {
-      x: centerX - width / 2,
-      y: centerY - height / 2,
-      width,
-      height,
+      x: centerX - radius,
+      y: centerY - radius,
+      width: diameter,
+      height: diameter,
     });
   } else if (storeName) {
     const initial = storeName.charAt(0).toUpperCase();
-    const size = 5.5;
+    const size = diameter * 0.5;
     const width = fonts.bold.widthOfTextAtSize(initial, size);
     page.drawText(initial, {
       x: centerX - width / 2,
-      y: centerY - mm(0.7),
+      y: centerY - size * 0.35,
       size,
       font: fonts.bold,
       color: BRAND_GREEN,
@@ -176,19 +252,19 @@ function drawStoreRow(
     y: centerY,
     size: radius,
     borderColor: HAIRLINE,
-    borderWidth: 0.7,
+    borderWidth: 0.5,
   });
 
-  const textX = centerX + radius + mm(1.4);
-  const textMaxWidth = pageWidth - mm(8) - textX;
+  const textX = centerX + radius + mm(0.8);
+  const textMaxWidth = pageWidth - mm(spec.marginX) - textX;
 
   if (storeName) {
     page.drawText(
-      fitText(storeName, fonts.bold, STORE_NAME_SIZE, textMaxWidth),
+      fitText(storeName, fonts.bold, spec.storeNameSize, textMaxWidth),
       {
         x: textX,
-        y: pageHeight - mm(9.2),
-        size: STORE_NAME_SIZE,
+        y: pageHeight - mm(spec.storeNameBaseline),
+        size: spec.storeNameSize,
         font: fonts.bold,
         color: INK,
       },
@@ -200,13 +276,13 @@ function drawStoreRow(
       fitText(
         storeLocation,
         fonts.regular,
-        STORE_LOCATION_SIZE,
+        spec.storeLocationSize,
         textMaxWidth,
       ),
       {
         x: textX,
-        y: pageHeight - mm(11.5),
-        size: STORE_LOCATION_SIZE,
+        y: pageHeight - mm(spec.storeLocationBaseline),
+        size: spec.storeLocationSize,
         font: fonts.regular,
         color: MUTED,
       },
@@ -217,6 +293,7 @@ function drawStoreRow(
 function drawLabel(
   page: PDFPage,
   label: BarcodeLabelData,
+  spec: LabelSpec,
   image: PDFImage,
   fonts: LabelFonts,
   storeImage: PDFImage | null = null,
@@ -224,51 +301,33 @@ function drawLabel(
   const { bold, mono } = fonts;
   const pageWidth = page.getWidth();
   const pageHeight = page.getHeight();
-
-  // Premium card: white stock, hairline frame and a brand-green accent bar.
-  page.drawRectangle({
-    x: mm(4),
-    y: mm(4),
-    width: pageWidth - mm(8),
-    height: pageHeight - mm(8),
-    color: rgb(1, 1, 1),
-    borderColor: HAIRLINE,
-    borderWidth: 0.8,
-  });
-  page.drawRectangle({
-    x: mm(4),
-    y: pageHeight - mm(7),
-    width: pageWidth - mm(8),
-    height: mm(1.2),
-    color: BRAND_GREEN,
-  });
+  const innerLeft = mm(spec.marginX);
+  const innerRight = pageWidth - mm(spec.marginX);
+  const innerWidth = innerRight - innerLeft;
 
   // Store badge row (circle photo, name, location) in the header space.
-  drawStoreRow(page, label, storeImage, fonts);
+  drawStoreRow(page, label, spec, storeImage, fonts);
 
-  const innerLeft = mm(8);
-  const innerRight = pageWidth - mm(8);
-  const innerWidth = innerRight - innerLeft;
   const priceLabel = label.priceLabel ?? null;
   const priceWidth = priceLabel
-    ? bold.widthOfTextAtSize(priceLabel, PRICE_SIZE)
+    ? bold.widthOfTextAtSize(priceLabel, spec.priceSize)
     : 0;
-  const titleMaxWidth = innerWidth - (priceWidth > 0 ? priceWidth + mm(4) : 0);
+  const titleMaxWidth = innerWidth - (priceWidth > 0 ? priceWidth + mm(1.2) : 0);
 
-  // Product and price share the first line.
-  const titleY = pageHeight - PRODUCT_LINE_Y;
+  // Product and price share the first line below the store row.
+  const titleY = pageHeight - mm(spec.productBaseline);
 
   page.drawText(
     fitText(
       label.productName ?? "Product barcode",
       bold,
-      PRODUCT_NAME_SIZE,
+      spec.productSize,
       titleMaxWidth,
     ),
     {
       x: innerLeft,
       y: titleY,
-      size: PRODUCT_NAME_SIZE,
+      size: spec.productSize,
       font: bold,
       color: INK,
     },
@@ -278,16 +337,17 @@ function drawLabel(
     page.drawText(priceLabel, {
       x: innerRight - priceWidth,
       y: titleY,
-      size: PRICE_SIZE,
+      size: spec.priceSize,
       font: bold,
       color: INK,
     });
   }
 
-  // Centered barcode in the classic card proportions: up to 84mm wide and
-  // 26mm tall, sitting 11mm above the page edge with the caption below.
+  // Barcode: use every millimetre between the card margins and fill the
+  // reserved height. The bitmap is generated at exactly that bar height, so
+  // the bars are not squashed by the PDF scale.
   const maxWidth = innerWidth;
-  const maxHeight = mm(26);
+  const maxHeight = mm(spec.barcodeHeight);
   const imageScale = Math.min(
     maxWidth / image.width,
     maxHeight / image.height,
@@ -296,23 +356,23 @@ function drawLabel(
   const imageHeight = image.height * imageScale;
   page.drawImage(image, {
     x: (pageWidth - imageWidth) / 2,
-    y: mm(11),
+    y: pageHeight - mm(spec.barcodeTop) - imageHeight,
     width: imageWidth,
     height: imageHeight,
   });
 
-  const caption = fitText(label.value, mono, 7.5, innerWidth);
-  const captionWidth = mono.widthOfTextAtSize(caption, 7.5);
+  const caption = fitText(label.value, mono, spec.captionSize, innerWidth);
+  const captionWidth = mono.widthOfTextAtSize(caption, spec.captionSize);
   page.drawText(caption, {
     x: (pageWidth - captionWidth) / 2,
-    y: mm(6.8),
-    size: 7.5,
+    y: mm(spec.captionBaseline),
+    size: spec.captionSize,
     font: mono,
     color: INK,
   });
 }
 
-/** Render one 100x62mm label page per barcode. */
+/** Render one label card page per barcode at the label's selected size. */
 export async function renderBarcodeLabelsPdf(
   labels: BarcodeLabelData[],
 ): Promise<Uint8Array> {
@@ -349,20 +409,35 @@ export async function renderBarcodeLabelsPdf(
 
   for (let index = 0; index < labels.length; index++) {
     const label = labels[index];
+    const spec =
+      LABEL_SPECS[normalizeBarcodeLabelSize(label.size)];
+    const modules = barcodeModuleCount(label.value);
+    const barcodeWidthMm = spec.widthMm - spec.marginX * 2;
+    // bwip-js `height` is the bar height of the generated bitmap in
+    // millimetres at 72dpi. Choose it so the bitmap's aspect ratio matches
+    // the printed barcode slot exactly; the PDF then scales width and height
+    // together without distorting the bars.
+    const rawBarHeightMm =
+      (modules * spec.barcodeHeight) / (barcodeWidthMm * MM);
     const png = await bwipjs.toBuffer({
       bcid: "code128",
       text: label.value,
-      // Render at 6px per module so bar edges stay crisp when printers and
-      // camera decoders resample the embedded raster.
+      // Render at 6px per module; the PDF then scales the bitmap down to the
+      // physical card width, keeping bar edges crisp at 300-600dpi.
       scale: 6,
-      height: 18,
+      height: Math.max(1, rawBarHeightMm),
       includetext: false,
-      paddingwidth: 2,
-      paddingheight: 2,
+      paddingwidth: 0,
+      paddingheight: 0,
+      backgroundcolor: "FFFFFF",
+      barcolor: "000000",
     });
     const image = await pdf.embedPng(png);
-    const page = pdf.addPage([LABEL_WIDTH, LABEL_HEIGHT]);
-    drawLabel(page, label, image, fonts, storeImages[index]);
+    const page = pdf.addPage([
+      mm(spec.widthMm),
+      mm(spec.heightMm),
+    ]);
+    drawLabel(page, label, spec, image, fonts, storeImages[index]);
   }
 
   return pdf.save();

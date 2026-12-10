@@ -78,25 +78,47 @@ async function findBarcodeRecord(
   tx: Prisma.TransactionClient,
   barcode: string,
 ): Promise<BarcodeRecord | null> {
+  let missingColumn = false;
+
   try {
-    return await tx.productBarcode.findUnique({
+    const direct = await tx.productBarcode.findUnique({
       where: { barcode },
       select: barcodeSelect,
     });
+    if (direct) return direct;
   } catch (error) {
     if (!isMissingBarcodeTable(error)) throw error;
-    // The sold-state migration has not been applied yet. Treat every label as
-    // unsold so checkout still works on a legacy database.
+    missingColumn = true;
+  }
+
+  // Labels printed before the compact per-unit codes keep their old value in
+  // `legacyBarcode`; scanning either value resolves the same row.
+  if (!missingColumn) {
     try {
-      const record = await tx.productBarcode.findUnique({
-        where: { barcode },
-        select: barcodeSelectWithoutSoldAt,
+      const legacy = await tx.productBarcode.findUnique({
+        where: { legacyBarcode: barcode },
+        select: barcodeSelect,
       });
-      return record ? { ...record, soldAt: null } : null;
-    } catch (fallbackError) {
-      if (isMissingBarcodeTable(fallbackError)) return null;
-      throw fallbackError;
+      if (legacy) return legacy;
+    } catch (error) {
+      if (!isMissingBarcodeTable(error)) throw error;
+      missingColumn = true;
     }
+  }
+
+  if (!missingColumn) return null;
+
+  // The sold-state or legacy-code migration has not been applied yet. Treat
+  // every label as unsold so checkout still works on a legacy database.
+  try {
+    const record = await tx.productBarcode.findUnique({
+      where: { barcode },
+      select: barcodeSelectWithoutSoldAt,
+    });
+    return record ? { ...record, soldAt: null } : null;
+  } catch (fallbackError) {
+    if (isMissingBarcodeTable(fallbackError)) return null;
+    throw fallbackError;
   }
 }
 

@@ -268,7 +268,7 @@ export default function BarcodesStudioPage() {
                         onClick={() => void downloadAllBarcodes(item)}
                         disabled={downloadingProductId === item.productId}
                         aria-label={`Download all barcodes for ${item.productName} as one multi-page PDF`}
-                        title="Download every barcode for this product — one 100×62mm label per page"
+                        title={`Download every barcode for this product — ${item.barcodeLabelSize === "30x20" ? "30×20mm" : "40×25mm"} label per page`}
                         className="pointer-events-auto font-semibold text-primary underline decoration-primary/60 underline-offset-2 transition-colors hover:text-primary-hover disabled:cursor-wait disabled:opacity-60"
                       >
                         {downloadingProductId === item.productId

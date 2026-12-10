@@ -27,6 +27,7 @@ import { LOW_STOCK_THRESHOLD } from "@/lib/inventory";
 import {
   BarcodeError,
   createProductBarcode,
+  generateUnitBarcodes,
   isMissingBarcodeTable,
 } from "@/services/barcode.service";
 
@@ -73,6 +74,7 @@ type ProductListRecord = {
   costPrice: Prisma.Decimal | number;
   quantity: number;
   barcode: string;
+  barcodeLabelSize?: string;
   description: string;
   isActive: boolean;
   imageName?: string;
@@ -93,6 +95,7 @@ function serializeProduct(product: ProductListRecord) {
     costPrice: Number(product.costPrice),
     quantity: product.quantity,
     barcode: product.barcode,
+    barcodeLabelSize: product.barcodeLabelSize ?? "40x25",
     description: product.description,
     isActive: product.isActive,
     category: product.category
@@ -204,6 +207,7 @@ async function handleGET(request: NextRequest) {
             costPrice: true,
             quantity: true,
             barcode: true,
+            barcodeLabelSize: true,
             description: true,
             isActive: true,
             imageName: true,
@@ -498,9 +502,20 @@ async function handlePOST(request: NextRequest) {
     }
 
     if (quantity > 0) {
-      const unitBarcodeBase = product.barcode;
-      for (let index = 1; index <= quantity; index += 1) {
-        const unitBarcode = `${unitBarcodeBase}-${randomUUID().slice(0, 8).toUpperCase()}-${index}`;
+      let unitBarcodes: string[];
+      try {
+        unitBarcodes = await generateUnitBarcodes(quantity);
+      } catch {
+        // Legacy database without the compact-code sequence: keep the old
+        // long format so stock labels are still created.
+        unitBarcodes = Array.from(
+          { length: quantity },
+          (_, index) =>
+            `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${index + 1}`,
+        );
+      }
+
+      for (const unitBarcode of unitBarcodes) {
         try {
           await createProductBarcode({
             productId: product.id,

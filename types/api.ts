@@ -61,6 +61,9 @@ export interface PushStatusResponse {
 
 // ---- Products --------------------------------------------------------------
 
+/** Printed barcode card size in millimetres. */
+export type BarcodeLabelSize = "30x20" | "40x25";
+
 export interface ProductCategory {
   id: string;
   name: string;
@@ -84,6 +87,8 @@ export interface Product {
   costPrice?: number | string;
   quantity: number;
   barcode?: string | null;
+  /** Printed card size for this product's barcode labels. */
+  barcodeLabelSize?: BarcodeLabelSize;
   sourceBarcode?: string | null;
   description?: string | null;
   isActive?: boolean;
@@ -137,6 +142,8 @@ export interface UpdateProductRequest {
   supermarketId?: string | null;
   description?: string;
   isActive?: boolean;
+  /** Printed barcode card size (admin only). */
+  barcodeLabelSize?: BarcodeLabelSize;
 }
 
 // ---- Barcodes --------------------------------------------------------------
@@ -182,6 +189,7 @@ export interface BulkBarcodeItem {
   price: number;
   stock: number;
   barcode: string;
+  barcodeLabelSize?: BarcodeLabelSize;
   barcodeType: string;
   unitId: string;
   quantityMultiplier: number;

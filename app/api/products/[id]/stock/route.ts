@@ -13,7 +13,10 @@ import { badRequest, forbidden, json, notFound, serverError, validationError } f
 import { requireProductManager } from "@/lib/auth/request";
 import { notifyManagersStockAdded } from "@/lib/notifications";
 import { canAccessProduct } from "@/lib/supermarket-access";
-import { createProductBarcode } from "@/services/barcode.service";
+import {
+  createProductBarcode,
+  generateUnitBarcodes,
+} from "@/services/barcode.service";
 
 function parseProductId(raw: string): bigint | null {
   if (!/^\d+$/.test(raw)) return null;
@@ -96,9 +99,22 @@ async function handlePOST(
       return updated;
     });
 
+    // Compact 12-digit codes print and scan reliably on the small
+    // 30x20mm / 40x25mm cards; fall back to the old long format only on
+    // legacy databases without the compact-code sequence.
+    let unitBarcodes: string[];
+    try {
+      unitBarcodes = await generateUnitBarcodes(quantity);
+    } catch {
+      unitBarcodes = Array.from(
+        { length: quantity },
+        (_, index) =>
+          `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${index + 1}`,
+      );
+    }
+
     const generatedBarcodes: string[] = [];
-    for (let index = 1; index <= quantity; index += 1) {
-      const barcode = `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${index}`;
+    for (const barcode of unitBarcodes) {
       const label = await createProductBarcode({
         productId,
         barcode,

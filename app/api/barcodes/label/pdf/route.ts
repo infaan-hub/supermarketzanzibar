@@ -1,14 +1,19 @@
 // GET /api/barcodes/label/pdf?value=... - download a Code 128 label as PDF.
 //
 // Renders a premium, print-ready label card (white stock, brand-green accent)
-// with the store badge, product name, price and Code 128 barcode, then
-// assembles it into a single-page PDF with pdf-lib.
+// with the store badge, product name, price and Code 128 barcode at the
+// product's selected card size (30x20mm or 40x25mm), then assembles it into
+// a single-page PDF with pdf-lib.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isValidCode128, normalizeBarcode } from "@/lib/barcodes";
 import { badRequest, serverError } from "@/lib/http";
-import { renderBarcodeLabelsPdf } from "@/lib/barcode-label-pdf";
+import {
+  normalizeBarcodeLabelSize,
+  renderBarcodeLabelsPdf,
+  type BarcodeLabelSize,
+} from "@/lib/barcode-label-pdf";
 
 function formatPrice(value: unknown): string | null {
   if (value === null || value === undefined) return null;
@@ -41,26 +46,50 @@ export async function GET(request: Request) {
   let storeName: string | null = null;
   let storeLocation: string | null = null;
   let storeImage: Uint8Array | null = null;
+  let size: BarcodeLabelSize = normalizeBarcodeLabelSize(null);
+  let printedValue = value;
 
   try {
-    const label = await prisma.productBarcode
-      .findUnique({
-        where: { barcode: value },
-        include: {
-          product: {
-            include: {
-              supermarket: {
-                select: {
-                  name: true,
-                  location: true,
-                  imageData: true,
+    const label =
+      (await prisma.productBarcode
+        .findUnique({
+          where: { barcode: value },
+          include: {
+            product: {
+              include: {
+                supermarket: {
+                  select: {
+                    name: true,
+                    location: true,
+                    imageData: true,
+                  },
                 },
               },
             },
           },
-        },
-      })
-      .catch(() => null);
+        })
+        .catch(() => null)) ??
+      // Labels printed before compact per-unit codes keep the old long value
+      // as an alias; reprint them with the compact code that scans reliably
+      // on small cards.
+      (await prisma.productBarcode
+        .findUnique({
+          where: { legacyBarcode: value },
+          include: {
+            product: {
+              include: {
+                supermarket: {
+                  select: {
+                    name: true,
+                    location: true,
+                    imageData: true,
+                  },
+                },
+              },
+            },
+          },
+        })
+        .catch(() => null));
     const product =
       label?.product ??
       (await prisma.product.findUnique({
@@ -76,12 +105,17 @@ export async function GET(request: Request) {
         },
       }));
 
+    if (label?.legacyBarcode === value && label.barcode) {
+      printedValue = label.barcode;
+    }
+
     if (product) {
       productName = product.name;
       priceLabel = formatPrice(product.price);
       storeName = product.supermarket?.name ?? null;
       storeLocation = product.supermarket?.location ?? null;
       storeImage = product.supermarket?.imageData ?? null;
+      size = normalizeBarcodeLabelSize(product.barcodeLabelSize);
     }
   } catch {
     // A barcode-only label is still generated when the product lookup fails.
@@ -90,12 +124,13 @@ export async function GET(request: Request) {
   try {
     const bytes = await renderBarcodeLabelsPdf([
       {
-        value,
+        value: printedValue,
         productName,
         priceLabel,
         storeName,
         storeLocation,
         storeImage,
+        size,
       },
     ]);
     const safeValue =
@@ -106,7 +141,7 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="barcode-${safeValue}.pdf"`,
-        "Cache-Control": "public, max-age=300, stale-while-revalidate=60",
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

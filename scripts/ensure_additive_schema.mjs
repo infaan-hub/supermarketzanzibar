@@ -70,6 +70,16 @@ const migrationPaths = [
     __dirname,
     "../prisma/migrations/20261207030000_add_last_login_device/migration.sql",
   ),
+  // Per-product printed barcode card size (30x20mm or 40x25mm).
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261210010000_add_barcode_label_size/migration.sql",
+  ),
+  // Compact per-unit printed codes; old long codes are kept as legacy aliases.
+  path.resolve(
+    __dirname,
+    "../prisma/migrations/20261210020000_add_short_unit_barcodes/migration.sql",
+  ),
   // Data cleanup runs after the additive schema and is idempotent (matches
   // nothing once done).
   path.resolve(

@@ -79,6 +79,19 @@ export async function resolveBarcode(
     if (!isMissingBarcodeTable(error)) throw error;
   }
 
+  // Labels printed before the compact per-unit codes were introduced keep
+  // their original value in `legacyBarcode`; either value resolves the row.
+  if (!record) {
+    try {
+      record = await prisma.productBarcode.findUnique({
+        where: { legacyBarcode: barcode },
+        include: { product: { include: { category: true } } },
+      });
+    } catch (error) {
+      if (!isMissingBarcodeTable(error)) throw error;
+    }
+  }
+
   const product =
     record?.product ??
     (await prisma.product.findUnique({
@@ -164,6 +177,26 @@ export async function listProductBarcodes(productId: bigint) {
 }
 
 /**
+ * Allocate compact printed codes for per-unit labels.
+ *
+ * The sequence starts at 900000000001, so every code is 12 digits and stays
+ * within roughly 101 Code 128 modules — about 0.27mm per module even on a
+ * 30x20mm card. The database sequence keeps concurrent terminals unique
+ * without a read-modify-write loop.
+ */
+export async function generateUnitBarcodes(
+  count: number,
+  client: Prisma.TransactionClient | typeof prisma = prisma,
+): Promise<string[]> {
+  if (count <= 0) return [];
+  const rows = await client.$queryRaw<Array<{ value: string }>>`
+    SELECT nextval('supermarketzanzibar_unit_barcode_seq')::text AS value
+    FROM generate_series(1, ${count})
+  `;
+  return rows.map((row) => row.value);
+}
+
+/**
  * Generate any missing per-unit stock labels so unsold unit labels match
  * the product quantity. Stock can also increase through adjustments and
  * barcode stock movements, which historically did not create labels —
@@ -196,11 +229,24 @@ export async function ensureUnsoldUnitBarcodes(
       const missing = product.quantity - existing;
       if (missing <= 0) return;
 
-      for (let index = 1; index <= missing; index += 1) {
+      let barcodes: string[];
+      try {
+        barcodes = await generateUnitBarcodes(missing, tx);
+      } catch {
+        // Legacy database without the compact-code sequence: keep creating
+        // labels with the old long format so stock still reconciles.
+        barcodes = Array.from(
+          { length: missing },
+          (_, index) =>
+            `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${existing + index + 1}`,
+        );
+      }
+
+      for (const barcode of barcodes) {
         await tx.productBarcode.create({
           data: {
             productId,
-            barcode: `${product.barcode}-${randomUUID().slice(0, 8).toUpperCase()}-${existing + index}`,
+            barcode,
             isPrimary: false,
           },
         });
@@ -226,6 +272,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       id: true,
       name: true,
       barcode: true,
+      barcodeLabelSize: true,
       price: true,
       quantity: true,
       category: { select: { id: true, name: true } },
@@ -289,6 +336,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
     price: number;
     stock: number;
     barcode: string;
+    barcodeLabelSize: string;
     barcodeType: string;
     unitId: string;
     quantityMultiplier: number;
@@ -324,6 +372,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       price: Number(product.price) * multiplier,
       stock: product.quantity,
       barcode: label.barcode,
+      barcodeLabelSize: product.barcodeLabelSize,
       barcodeType: label.barcodeType,
       unitId: toUnitId(label.unitId),
       quantityMultiplier: multiplier,
@@ -342,6 +391,7 @@ export async function listAllBarcodes(supermarketId?: bigint) {
       price: Number(product.price),
       stock: product.quantity,
       barcode: product.barcode,
+      barcodeLabelSize: product.barcodeLabelSize,
       barcodeType: "code128",
       unitId: "each",
       quantityMultiplier: 1,
