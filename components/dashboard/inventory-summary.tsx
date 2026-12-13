@@ -52,7 +52,7 @@ function StoreInventoryTable({
           <thead>
             <tr className="border-b border-border/70 text-muted">
               <th className="py-2.5 pl-4 pr-3 font-medium sm:pl-5">
-                Supermarket
+                Store
               </th>
               <th className="px-3 py-2.5 text-right font-medium">Active</th>
               <th className="px-3 py-2.5 text-right font-medium">Units</th>

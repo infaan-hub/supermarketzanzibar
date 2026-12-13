@@ -313,7 +313,7 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
                   style={{ backgroundColor: dashboardStoreColor(index) }}
                   aria-hidden="true"
                 />
-                Supermarket
+                Store
               </span>
             </div>
 
@@ -328,8 +328,8 @@ export function MetricStrip({ data }: { data: DashboardOverview }) {
         ))}
         <p className="text-[11px] leading-relaxed text-muted">
           Store figures use the store assigned to the cashier who
-          confirmed the order. Online orders without a cashier supermarket
-          appear only in the all-supermarkets total.
+          confirmed the order. Online orders without a cashier store
+          appear only in the all-stores total.
         </p>
       </section>
     );
