@@ -355,6 +355,8 @@ export interface Sale {
   customerEmail?: string;
   customerPhone?: string;
   itemsCount?: number;
+  /** Lines already returned to stock (0 = none, itemsCount = fully returned). */
+  returnedLines?: number;
   totalAmount: number | string;
   discount: number | string;
   grandTotal: number | string;

@@ -90,6 +90,26 @@ async function handleGET(request: NextRequest) {
       prisma.sale.count({ where }),
     ]);
 
+    // Returned lines per sale, so the list can flag fully/partially returned
+    // orders. One IN movement with a RETURN-SALE reference exists per line.
+    const saleIds = sales.map((sale) => sale.id);
+    const returnMovements =
+      saleIds.length > 0
+        ? await prisma.stockMovement.findMany({
+            where: {
+              reference: { startsWith: "RETURN-SALE-" },
+              saleItem: { saleId: { in: saleIds } },
+            },
+            select: { saleItem: { select: { saleId: true } } },
+          })
+        : [];
+    const returnedLinesBySale = new Map<string, number>();
+    for (const movement of returnMovements) {
+      const key = movement.saleItem?.saleId.toString();
+      if (!key) continue;
+      returnedLinesBySale.set(key, (returnedLinesBySale.get(key) ?? 0) + 1);
+    }
+
     return json({
       sales: sales.map((s) => {
         const displayName =
@@ -101,6 +121,7 @@ async function handleGET(request: NextRequest) {
           customerEmail: s.customerEmail || "",
           customerPhone: s.customerPhone || "",
           itemsCount: s._count.items,
+          returnedLines: returnedLinesBySale.get(s.id.toString()) ?? 0,
           totalAmount: Number(s.totalAmount),
           discount: Number(s.discount),
           grandTotal: Number(s.finalAmount),

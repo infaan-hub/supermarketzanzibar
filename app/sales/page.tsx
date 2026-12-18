@@ -224,9 +224,28 @@ export default function SalesPage() {
                     {paymentMethodLabel(s.paymentMethod)}
                   </TableCell>
                   <TableCell className="px-1.5 py-1.5 text-[10px] sm:px-4 sm:py-3 sm:text-sm">
-                    <Badge variant={saleStatusTone(s.status)}>
-                      {statusLabel(s.status)}
-                    </Badge>
+                    <div className="flex flex-col items-start gap-0.5">
+                      <Badge variant={saleStatusTone(s.status)}>
+                        {statusLabel(s.status)}
+                      </Badge>
+                      {(s.returnedLines ?? 0) > 0 ? (
+                        (s.returnedLines ?? 0) >= (s.itemsCount ?? 0) ? (
+                          <Badge
+                            variant="danger"
+                            className="px-1.5 py-0 text-[8px] leading-3 sm:px-2 sm:text-[10px] sm:leading-4"
+                          >
+                            Returned
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="warning"
+                            className="px-1.5 py-0 text-[8px] leading-3 sm:px-2 sm:text-[10px] sm:leading-4"
+                          >
+                            Partially returned
+                          </Badge>
+                        )
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell className="px-1.5 py-1.5 text-right text-[9px] whitespace-nowrap text-muted sm:px-4 sm:py-3 sm:text-xs">
                     <span className="sm:hidden">{formatBusinessDate(s.createdAt)}</span>
