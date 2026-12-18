@@ -351,6 +351,23 @@ img[src*="/api/public/pickup-qr"] {
   animation: onboarding-scanline 1.8s ease-in-out infinite;
 }
 
+/* Camera-scanner scanline (barcode preview card) */
+@keyframes scanner-scanline {
+  0%,
+  100% {
+    top: 4%;
+    opacity: 0.65;
+  }
+  50% {
+    top: calc(100% - 10px);
+    opacity: 1;
+  }
+}
+
+.scanner-scanline {
+  animation: scanner-scanline 2s ease-in-out infinite;
+}
+
 .onboarding-pop {
   animation: onboarding-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

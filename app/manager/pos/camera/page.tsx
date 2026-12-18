@@ -13,14 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   BarcodeIcon,
-  CameraIcon,
   MinusIcon,
 } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import {
   PosAlert,
   PosHeader,
-  PosIconChip,
   PosTile,
 } from "@/components/pos/pos-ui";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
@@ -211,26 +209,9 @@ export default function ManagerPosCameraPage() {
         <div className="space-y-2.5 sm:space-y-4">
           <Card>
             <CardContent className="space-y-2.5 p-3 pt-3 sm:space-y-4 sm:p-5 sm:pt-5">
-              <div className="flex items-start justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <PosIconChip className="h-8 w-8 sm:h-11 sm:w-11">
-                    <CameraIcon className="h-4 w-4 sm:h-5 sm:w-5" />
-                  </PosIconChip>
-                  <div>
-                    <p className="text-[13px] font-semibold text-white sm:text-sm">
-                      Camera scanner
-                    </p>
-                    <p className="text-[9px] text-muted sm:text-[11px]">
-                      Continuous mode · beep on accept / reject
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-md bg-[#4CAF50]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#7ed784] sm:px-2.5 sm:py-1 sm:text-[10px]">
-                  Live
-                </span>
-              </div>
-
               <BarcodeCameraScanner
+                variant="card"
+                title="Camera scanner"
                 continuous
                 optimistic
                 beepOnScan
@@ -239,6 +220,7 @@ export default function ManagerPosCameraPage() {
                 onScan={handleCameraScan}
                 startLabel="Start camera"
                 activeHint="Hold each label steady, 15–20 cm from the camera."
+                helperText="Beep = accepted · buzz = duplicate, sold, or unknown label."
               />
 
               <div className="border-t border-white/[0.07] pt-2.5 sm:pt-4">

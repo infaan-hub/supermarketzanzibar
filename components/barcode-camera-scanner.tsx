@@ -27,7 +27,7 @@ import type {
   IScannerControls,
 } from "@zxing/browser";
 import { Button } from "@/components/ui/button";
-import { CameraIcon } from "@/components/ui/icons";
+import { CameraIcon, CloseIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import {
   BURST_INTERVAL_MS,
@@ -57,6 +57,18 @@ export interface BarcodeCameraScannerProps {
   beepOnScan?: boolean;
   /** Play a lower double buzz when `onScan` returns false (duplicate/rejected). */
   rejectBeepOnScan?: boolean;
+  /** Render style. "compact" (default) is the small inline block used on the
+   *  general POS and stock screens. "card" is the full scanner card used on
+   *  the camera-first POS pages: header with close, 4:3 preview with corner
+   *  brackets and a scanline, a "Checking…" banner while a scan verifies,
+   *  the last code as a chip, helper text, the hint and a stop button. */
+  variant?: "compact" | "card";
+  /** Card header title (card variant only). */
+  title?: string;
+  /** Called after the close button stops the camera (card variant only). */
+  onClose?: () => void;
+  /** Helper text shown under the preview (card variant only). */
+  helperText?: string;
   className?: string;
   startLabel?: string;
   /** Text shown under the live camera preview. */
@@ -195,6 +207,10 @@ export function BarcodeCameraScanner({
   continuous = false,
   beepOnScan = false,
   rejectBeepOnScan = false,
+  variant = "compact",
+  title = "Camera scanner",
+  onClose,
+  helperText,
   className,
   startLabel = "Scan with camera",
   activeHint = "Hold the camera 15–20 cm from the barcode.",
@@ -204,6 +220,9 @@ export function BarcodeCameraScanner({
   const [lastScan, setLastScan] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
   const [bursting, setBursting] = useState(false);
+  // Number of optimistic scans still verifying in the background (card mode
+  // shows a "Checking…" banner while this is above zero).
+  const [checkingCount, setCheckingCount] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
@@ -288,6 +307,7 @@ export function BarcodeCameraScanner({
     runIdRef.current += 1;
     releaseCamera();
     setBursting(false);
+    setCheckingCount(0);
 
     const audio = audioContextRef.current;
     audioContextRef.current = null;
@@ -322,6 +342,7 @@ export function BarcodeCameraScanner({
     armedRef.current = true;
     armedAtRef.current = 0;
     inFlightRef.current.clear();
+    setCheckingCount(0);
 
     if (!audioContextRef.current) {
       try {
@@ -547,6 +568,7 @@ export function BarcodeCameraScanner({
           }
 
           inFlightRef.current.add(barcode);
+          setCheckingCount(inFlightRef.current.size);
           if (beepOnScanRef.current) playBeep(audioContextRef.current);
           setError(null);
 
@@ -568,6 +590,7 @@ export function BarcodeCameraScanner({
             })
             .finally(() => {
               inFlightRef.current.delete(barcode);
+              setCheckingCount(inFlightRef.current.size);
             });
           return "handled";
         }
@@ -740,6 +763,130 @@ export function BarcodeCameraScanner({
       if (audio) void audio.close().catch(() => undefined);
     };
   }, [releaseCamera]);
+
+  if (variant === "card") {
+    return (
+      <div className={cn("space-y-3", className)}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <CameraIcon className="h-4 w-4 shrink-0 text-primary" />
+            <p className="truncate text-[13px] font-semibold text-white sm:text-sm">
+              {title}
+            </p>
+            {status === "active" && (
+              <span className="rounded-md bg-[#4CAF50]/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#7ed784]">
+                Live
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label="Close scanner"
+            onClick={() => {
+              stopCamera();
+              onClose?.();
+            }}
+            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-white/[0.07] hover:text-white"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {status === "idle" && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void startCamera()}
+            disabled={disabled}
+            className="w-full"
+          >
+            <CameraIcon className="h-5 w-5" />
+            {startLabel}
+          </Button>
+        )}
+
+        {/* Always mounted (hidden when idle) so the video ref exists the
+            moment the start button requests the camera. */}
+        <div
+          className={
+            status === "idle"
+              ? "hidden"
+              : "overflow-hidden rounded-2xl border border-border bg-black"
+          }
+        >
+          <div className="relative">
+            <video
+              ref={videoRef}
+              className="aspect-[4/3] w-full object-cover"
+              autoPlay
+              muted
+              playsInline
+            />
+            {status === "active" && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+              >
+                <div className="absolute inset-x-8 top-1/2 h-[58%] -translate-y-1/2 sm:inset-x-12">
+                  <span className="absolute left-0 top-0 h-8 w-8 rounded-tl-xl border-l-[3px] border-t-[3px] border-white/85 sm:h-9 sm:w-9" />
+                  <span className="absolute right-0 top-0 h-8 w-8 rounded-tr-xl border-r-[3px] border-t-[3px] border-white/85 sm:h-9 sm:w-9" />
+                  <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-[3px] border-l-[3px] border-white/85 sm:h-9 sm:w-9" />
+                  <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-[3px] border-r-[3px] border-white/85 sm:h-9 sm:w-9" />
+                  <span className="scanner-scanline absolute left-2 right-2 top-2 h-0.5 rounded-full bg-primary shadow-[0_0_12px_rgba(76,175,80,0.9)]" />
+                </div>
+              </div>
+            )}
+            {checkingCount > 0 && (
+              <div className="absolute inset-x-0 top-0 bg-primary/90 px-3 py-1.5 text-center text-xs font-bold text-canvas">
+                Checking…
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border bg-background p-2 sm:p-3">
+            <p className="text-[10px] text-muted sm:text-xs" aria-live="polite">
+              {status === "starting"
+                ? "Requesting camera permission…"
+                : bursting
+                  ? "Hard barcode — capturing frames…"
+                  : activeHint}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={stopCamera}
+            >
+              Stop camera
+            </Button>
+          </div>
+        </div>
+
+        {lastScan && (
+          <p className="inline-flex max-w-full items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs">
+            <span className="shrink-0 text-muted">Last scan</span>
+            <span className="truncate font-mono text-foreground">{lastScan}</span>
+          </p>
+        )}
+
+        {helperText && <p className="text-xs text-muted">{helperText}</p>}
+
+        {!supported && status === "idle" && (
+          <p className="text-xs text-muted">
+            Camera scanning needs a supported browser on HTTPS or localhost.
+          </p>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger sm:p-2.5 sm:text-sm"
+          >
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={cn("space-y-2", className)}>
