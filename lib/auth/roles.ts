@@ -61,7 +61,7 @@ export const DASHBOARD_ROLES: readonly string[] = [
 ];
 
 /** Paths accessible without signing in. Login pages are matched by helpers below. */
-export const PUBLIC_PATHS = ["/", "/unauthorized"] as const;
+export const PUBLIC_PATHS = ["/", "/stores", "/unauthorized"] as const;
 
 /** Administrator sign-in page (admins only). */
 export const ADMIN_LOGIN_PATH = "/admin-admin/login";

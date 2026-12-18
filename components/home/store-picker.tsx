@@ -13,7 +13,7 @@ import { defaultHomeForRole } from "@/lib/auth/roles";
 import type { PublicSupermarket } from "@/types/api";
 
 /**
- * Root entry picker: guests always choose a store here — each store has
+ * Store chooser used by `/stores`: guests pick a store here — each store has
  * its own `/login/<id>` sign-in page for its assigned managers and
  * marketmasters. Signed-in staff land on their portal home; administrators
  * sign in at `/admin-admin/login`.
