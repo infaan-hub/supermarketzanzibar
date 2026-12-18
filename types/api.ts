@@ -397,6 +397,53 @@ export interface SalesResponse {
   pagination: Pagination;
 }
 
+// ---- Sale returns / refunds -------------------------------------------------
+
+export interface SaleReturnItem {
+  id: string;
+  productId: string;
+  productName: string;
+  barcode: string | null;
+  price: number;
+  quantity: number;
+  lineTotal: number;
+  /** Unit labels sold in this sale for the product (scan any of them). */
+  soldBarcodes: string[];
+  /** True when this line was already put back in stock. */
+  returned: boolean;
+}
+
+export interface SaleReturnDetail {
+  id: string;
+  status: string;
+  paymentStatus: string | null;
+  paymentMethod: string;
+  controlNumber: string | null;
+  customerFullName: string;
+  customerPhone: string;
+  customerEmail: string;
+  customerAddress: string;
+  subtotal: number;
+  discount: number;
+  grandTotal: number;
+  createdAt: string;
+  updatedAt: string;
+  items: SaleReturnItem[];
+  allReturned: boolean;
+  isCancelled: boolean;
+  /** True when at least one line can still be returned. */
+  returnable: boolean;
+}
+
+export interface SaleItemReturnResult {
+  saleItemId: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  productQuantity: number;
+  saleFullyReturned: boolean;
+}
+
 // ---- Stock & Movements -----------------------------------------------------
 
 export interface StockItem {

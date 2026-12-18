@@ -28,6 +28,8 @@ import type {
   PushStatusResponse,
   ReportsResponse,
   SaleDetail,
+  SaleItemReturnResult,
+  SaleReturnDetail,
   SalesResponse,
   MovementStaffResponse,
   MyStoreAccountsResponse,
@@ -846,6 +848,42 @@ export async function updateSaleStatus(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   });
+}
+
+/** Receipt lookup for returns: resolves a control number to its sale. */
+export async function lookupSaleForReturn(
+  controlNumber: string,
+): Promise<SaleReturnDetail> {
+  return request<SaleReturnDetail>(
+    `/api/sales/return?controlNumber=${encodeURIComponent(controlNumber)}`,
+    { bypassCache: true },
+  );
+}
+
+/** Return detail of one sale: items, sold labels, per-line returned state. */
+export async function fetchSaleReturnDetail(
+  id: string,
+): Promise<SaleReturnDetail> {
+  return request<SaleReturnDetail>(
+    `/api/sales/${encodeURIComponent(id)}/return`,
+    { bypassCache: true },
+  );
+}
+
+/** Put one scanned sale line back in stock. */
+export async function returnSaleItem(
+  saleId: string,
+  saleItemId: string,
+  barcode: string,
+): Promise<SaleItemReturnResult> {
+  return request<SaleItemReturnResult>(
+    `/api/sales/${encodeURIComponent(saleId)}/return`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ saleItemId, barcode }),
+    },
+  );
 }
 
 export interface CheckoutPayload {

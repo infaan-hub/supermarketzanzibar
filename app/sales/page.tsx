@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/table";
 import { useSales } from "@/hooks/useSales";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isAdminRole, isManagerOnlyRole, isMarketMasterRole } from "@/lib/auth/roles";
+import { isAdminRole, isManagerOnlyRole, isMarketMasterRole, portalHref } from "@/lib/auth/roles";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
@@ -113,9 +113,16 @@ export default function SalesPage() {
         title="Sales"
         description="Completed and pending POS orders. Select any order to inspect items, process refunds, or reprint its receipt."
         actions={
-          <Link href="/pos">
-            <Button size="sm">+ New Sale</Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={portalHref(user?.role, "/sales/return")}>
+              <Button size="sm" variant="secondary">
+                Sale returns/refunds
+              </Button>
+            </Link>
+            <Link href="/pos">
+              <Button size="sm">+ New Sale</Button>
+            </Link>
+          </div>
         }
       />
 
