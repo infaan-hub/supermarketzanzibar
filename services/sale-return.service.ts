@@ -92,7 +92,8 @@ export async function loadSaleReturnDetail(
   const [labels, returnMovements] = await Promise.all([
     prisma.productBarcode.findMany({
       where: { saleId, isPrimary: false },
-      select: { barcode: true, productId: true },
+      select: { barcode: true, productId: true, quantityMultiplier: true },
+      orderBy: [{ createdAt: "asc" }, { barcode: "asc" }],
     }),
     itemIds.length > 0
       ? prisma.stockMovement.findMany({
@@ -109,19 +110,51 @@ export async function loadSaleReturnDetail(
     returnMovements.map((movement) => movement.reference),
   );
 
-  const items: SaleReturnItem[] = sale.items.map((item) => ({
-    id: item.id.toString(),
-    productId: item.productId.toString(),
-    productName: item.product.name,
-    barcode: item.product.barcode || null,
-    price: Number(item.price),
-    quantity: item.quantity,
-    lineTotal: Number(item.total),
-    soldBarcodes: labels
-      .filter((label) => label.productId === item.productId)
-      .map((label) => label.barcode),
-    returned: returnedReferences.has(returnReference(saleId, item.id)),
-  }));
+  // Distribute the sold stock labels across the sale's lines per product so
+  // each line shows only its own labels (two lines of the same product no
+  // longer repeat the same codes). Lines are walked in id order and consume
+  // labels until their quantity is covered.
+  const labelsByProduct = new Map<
+    string,
+    Array<{ barcode: string; units: number }>
+  >();
+  for (const label of labels) {
+    const key = label.productId.toString();
+    const pool = labelsByProduct.get(key) ?? [];
+    pool.push({
+      barcode: label.barcode,
+      units: Math.max(1, Math.round(Number(label.quantityMultiplier)) || 1),
+    });
+    labelsByProduct.set(key, pool);
+  }
+  const consumedByProduct = new Map<string, number>();
+
+  const items: SaleReturnItem[] = sale.items.map((item) => {
+    const key = item.productId.toString();
+    const pool = labelsByProduct.get(key) ?? [];
+    let index = consumedByProduct.get(key) ?? 0;
+    let remaining = item.quantity;
+    const soldBarcodes: string[] = [];
+    while (remaining > 0 && index < pool.length) {
+      const label = pool[index];
+      index += 1;
+      soldBarcodes.push(label.barcode);
+      remaining -= label.units;
+    }
+    consumedByProduct.set(key, index);
+
+    return {
+      id: item.id.toString(),
+      productId: item.productId.toString(),
+      productName: item.product.name,
+      barcode: item.product.barcode || null,
+      price: Number(item.price),
+      quantity: item.quantity,
+      lineTotal: Number(item.total),
+      soldBarcodes,
+      returned: returnedReferences.has(returnReference(saleId, item.id)),
+    };
+  });
 
   return {
     id: sale.id.toString(),

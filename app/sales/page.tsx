@@ -7,12 +7,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/select";
 import { SkeletonText } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { useToast } from "@/components/ui/toast";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import {
   Table,
   TableBody,
@@ -28,6 +33,9 @@ import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-sel
 import { SupermarketSummary } from "@/components/admin/supermarket-summary";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
+import { fetchSaleReturnDetail } from "@/lib/api";
+import { playAcceptBeep, playRejectBeep } from "@/lib/pos-beeps";
+import type { Sale } from "@/types/api";
 import {
   formatBusinessDate,
   formatBusinessDateTime,
@@ -56,9 +64,103 @@ const METHOD_OPTIONS = [
 
 export default function SalesPage() {
   const { user } = useAuth();
+  const router = useRouter();
+  const toast = useToast();
   const [statusFilter, setStatusFilter] = useState("");
   const [methodFilter, setMethodFilter] = useState("");
   const { supermarketId: scopeSupermarketId } = useSupermarketScope();
+
+  // Barcode scan panel for one sale: a scanned sold label opens the return
+  // screen with that product's data already pulled in.
+  const [scanSale, setScanSale] = useState<Sale | null>(null);
+  const [scanValue, setScanValue] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  const copyControlNumber = async (sale: Sale) => {
+    const controlNumber = sale.controlNumber?.trim();
+    if (!controlNumber) return;
+    try {
+      await navigator.clipboard.writeText(controlNumber);
+      toast.success(`Control number ${controlNumber} copied.`);
+    } catch {
+      // Fallback for browsers without the async clipboard API.
+      const area = document.createElement("textarea");
+      area.value = controlNumber;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      let copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(area);
+      if (copied) toast.success(`Control number ${controlNumber} copied.`);
+      else toast.error("Unable to copy the control number.");
+    }
+  };
+
+  const openScan = (sale: Sale) => {
+    setScanSale(sale);
+    setScanValue("");
+    setScanError(null);
+  };
+
+  const closeScan = () => {
+    setScanSale(null);
+    setScanValue("");
+    setScanError(null);
+  };
+
+  /**
+   * Confirm a scanned code against the selected sale. A match continues to
+   * `/sales/returned/:id?barcode=...` where the product's data is shown and
+   * can be returned to stock.
+   */
+  const verifyScanCode = async (raw: string): Promise<boolean> => {
+    const sale = scanSale;
+    const code = raw.trim();
+    if (!sale || !code) return false;
+
+    setScanBusy(true);
+    setScanError(null);
+    try {
+      const detail = await fetchSaleReturnDetail(sale.id);
+      const match = detail.items.find(
+        (item) =>
+          !item.returned &&
+          (item.barcode === code || item.soldBarcodes.includes(code)),
+      );
+      if (!match) {
+        setScanError(`Barcode ${code} was not sold in Sale #${sale.id}.`);
+        return false;
+      }
+      router.push(
+        portalHref(
+          user?.role,
+          `/sales/returned/${sale.id}?barcode=${encodeURIComponent(code)}`,
+        ),
+      );
+      return true;
+    } catch (err) {
+      setScanError(
+        err instanceof Error ? err.message : "Unable to check this barcode.",
+      );
+      return false;
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const submitScan = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const accepted = await verifyScanCode(scanValue);
+    if (accepted) playAcceptBeep();
+    else playRejectBeep();
+  };
 
   const { data, loading, error, refresh } = useSales({
     status: statusFilter || undefined,
@@ -151,6 +253,66 @@ export default function SalesPage() {
         </Select>
       </div>
 
+      {scanSale ? (
+        <Card>
+          {/* Plain div: CardContent's base pt-0 would thin the top edge. */}
+          <div className="space-y-2.5 p-2.5 sm:space-y-3 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-foreground sm:text-sm">
+                Scan labels · Sale #{scanSale.id}
+              </p>
+              <button
+                type="button"
+                onClick={closeScan}
+                className="text-[10px] font-semibold text-muted transition-colors hover:text-danger sm:text-xs"
+              >
+                Close
+              </button>
+            </div>
+            <form onSubmit={submitScan} className="flex flex-col gap-1.5 sm:flex-row">
+              <Input
+                value={scanValue}
+                onChange={(event) => setScanValue(event.target.value)}
+                placeholder="Scan or type a sold barcode"
+                aria-label="Sold barcode"
+                autoComplete="off"
+                spellCheck={false}
+                className="h-8 text-xs sm:max-w-xs"
+                disabled={scanBusy}
+              />
+              <Button
+                type="submit"
+                size="sm"
+                isLoading={scanBusy}
+                disabled={!scanValue.trim()}
+              >
+                Confirm
+              </Button>
+            </form>
+            <BarcodeCameraScanner
+              continuous
+              beepOnScan
+              rejectBeepOnScan
+              onScan={verifyScanCode}
+              startLabel="Scan with camera"
+              activeHint="Point the camera at the sold product label."
+            />
+            {scanError ? (
+              <p
+                role="alert"
+                className="rounded-md border border-danger/20 bg-danger/10 p-1.5 text-[11px] text-danger"
+              >
+                {scanError}
+              </p>
+            ) : null}
+            <p className="text-[10px] text-muted sm:text-xs">
+              A confirmed barcode opens the return screen with that
+              product&apos;s data.
+            </p>
+          </div>
+        </Card>
+      ) : null}
+
       {sales.length === 0 ? (
         <EmptyState
           title="No matching sales"
@@ -204,7 +366,7 @@ export default function SalesPage() {
                     <span className="hidden sm:inline">{formatBusinessDateTime(s.createdAt)}</span>
                   </TableCell>
                   <TableCell className="px-1.5 py-1.5 text-right sm:px-4 sm:py-3">
-                    <div className="flex justify-end gap-1 sm:gap-2">
+                    <div className="flex flex-wrap justify-end gap-1 sm:gap-2">
                       <Link
                         href={`/sales/${s.id}`}
                         className="text-[10px] font-medium whitespace-nowrap text-primary hover:underline sm:text-xs"
@@ -217,6 +379,22 @@ export default function SalesPage() {
                       >
                         Receipt
                       </Link>
+                      {s.controlNumber ? (
+                        <button
+                          type="button"
+                          onClick={() => void copyControlNumber(s)}
+                          className="text-[10px] font-medium whitespace-nowrap text-muted hover:text-foreground hover:underline sm:text-xs"
+                        >
+                          Copy
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => openScan(s)}
+                        className="text-[10px] font-medium whitespace-nowrap text-[#4CAF50] hover:underline sm:text-xs"
+                      >
+                        Scan
+                      </button>
                     </div>
                   </TableCell>
                 </TableRow>

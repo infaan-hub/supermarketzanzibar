@@ -7,7 +7,7 @@
 
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +64,24 @@ export default function ReturnedSalePage({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // A barcode handed over from the sales list (`?barcode=...`) unlocks that
+  // product as if it had just been scanned.
+  const preScannedRef = useRef(false);
+  useEffect(() => {
+    if (!sale || preScannedRef.current) return;
+    preScannedRef.current = true;
+    const code = new URLSearchParams(window.location.search).get("barcode");
+    if (!code) return;
+    const match = sale.items.find(
+      (item) =>
+        !item.returned &&
+        (item.barcode === code || item.soldBarcodes.includes(code)),
+    );
+    if (match) {
+      setScannedByItem((prev) => ({ ...prev, [match.id]: code }));
+    }
+  }, [sale]);
 
   const scannedCount = useMemo(
     () =>
