@@ -220,7 +220,6 @@ export default function ManagerPosCameraPage() {
                 onScan={handleCameraScan}
                 startLabel="Start camera"
                 activeHint="Hold each label steady, 15–20 cm from the camera."
-                helperText="Beep = accepted · buzz = duplicate, sold, or unknown label."
               />
 
               <div className="border-t border-white/[0.07] pt-2.5 sm:pt-4">
