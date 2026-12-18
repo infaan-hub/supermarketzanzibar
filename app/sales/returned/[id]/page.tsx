@@ -9,7 +9,6 @@
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +31,6 @@ export default function ReturnedSalePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const router = useRouter();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -58,6 +56,17 @@ export default function ReturnedSalePage({
       setLoadError(err instanceof Error ? err.message : "Unable to load sale.");
     } finally {
       setLoading(false);
+    }
+  }, [id]);
+
+  /** Quiet refresh after a return: updates the lines without the page
+   *  flashing back to its skeleton. */
+  const refreshSale = useCallback(async () => {
+    try {
+      const detail = await fetchSaleReturnDetail(id);
+      setSale(detail);
+    } catch {
+      // Keep the data already on screen.
     }
   }, [id]);
 
@@ -186,8 +195,15 @@ export default function ReturnedSalePage({
       toast.success(
         `${result.quantity} unit(s) of ${result.productName} returned to stock.`,
       );
-      // Back to the products list, as before the sale.
-      router.push(portalHref(user?.role, "/products"));
+      // Stay on this screen: drop the consumed scan and refresh the lines so
+      // the returned product shows its new state.
+      setScannedByItem((prev) => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+      setReturningItemId(null);
+      await refreshSale();
     } catch (err) {
       setScanError(
         err instanceof Error
@@ -262,11 +278,7 @@ export default function ReturnedSalePage({
         </p>
       </div>
 
-      {sale.isCancelled ? (
-        <p className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-          This sale was already cancelled and its items restocked.
-        </p>
-      ) : sale.allReturned ? (
+      {sale.allReturned ? (
         <EmptyState
           title="Every product is back in stock"
           description="Nothing left to return on this sale."
@@ -276,6 +288,10 @@ export default function ReturnedSalePage({
             </Link>
           }
         />
+      ) : sale.isCancelled ? (
+        <p className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
+          This sale was already cancelled and its items restocked.
+        </p>
       ) : (
         <Card>
           <CardHeader className="p-2.5 sm:p-3">
