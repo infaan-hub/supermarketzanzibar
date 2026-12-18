@@ -78,7 +78,7 @@ export default function SaleReturnPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+    <div className="mx-auto w-full max-w-[1200px] space-y-4">
       <div>
         <Link
           href={salesHref}
@@ -94,10 +94,10 @@ export default function SaleReturnPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Find the sale</CardTitle>
+        <CardHeader className="p-3 sm:p-4">
+          <CardTitle className="text-sm">Find the sale</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
           <form onSubmit={handleLookup} className="flex flex-col gap-2 sm:flex-row">
             <Input
               value={controlNumber}
@@ -106,11 +106,12 @@ export default function SaleReturnPage() {
               aria-label="Receipt control number"
               autoComplete="off"
               spellCheck={false}
-              className="sm:max-w-sm"
+              className="h-9 sm:max-w-xs"
               disabled={lookupBusy}
             />
             <Button
               type="submit"
+              size="sm"
               isLoading={lookupBusy}
               disabled={!controlNumber.trim()}
             >
@@ -120,7 +121,7 @@ export default function SaleReturnPage() {
           {error ? (
             <p
               role="alert"
-              className="mt-3 rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger"
+              className="mt-2 rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger"
             >
               {error}
             </p>
@@ -131,11 +132,11 @@ export default function SaleReturnPage() {
       {sale ? (
         <>
           <Card>
-            <CardHeader>
-              <CardTitle>Sale #{sale.id}</CardTitle>
+            <CardHeader className="p-3 sm:p-4">
+              <CardTitle className="text-sm">Sale #{sale.id}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
+            <CardContent className="space-y-3 p-3 pt-0 sm:p-4 sm:pt-0">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant={saleStatusTone(sale.status)}>
                   {statusLabel(sale.status)}
                 </Badge>
@@ -144,12 +145,12 @@ export default function SaleReturnPage() {
                     Payment: {paymentStatusLabel(sale.paymentStatus)}
                   </Badge>
                 ) : null}
-                <span className="text-xs text-muted">
+                <span className="text-[11px] text-muted">
                   {formatBusinessDateTime(sale.createdAt)}
                 </span>
               </div>
 
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
                 <div className="flex justify-between gap-2 sm:justify-start sm:gap-2">
                   <dt className="text-muted">Customer</dt>
                   <dd className="font-medium">{sale.customerFullName}</dd>
@@ -178,7 +179,7 @@ export default function SaleReturnPage() {
                 </div>
                 <div className="flex justify-between gap-2 sm:justify-start">
                   <dt className="text-muted">Control #</dt>
-                  <dd className="font-mono text-xs">
+                  <dd className="font-mono">
                     {sale.controlNumber ?? "—"}
                   </dd>
                 </div>
@@ -187,11 +188,13 @@ export default function SaleReturnPage() {
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle>Products ({sale.items.length})</CardTitle>
+            <CardHeader className="p-3 sm:p-4">
+              <CardTitle className="text-sm">
+                Products ({sale.items.length})
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 p-0">
-              <Table>
+            <CardContent className="space-y-3 p-0">
+              <Table className="text-xs [&_th]:h-8 [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Product</TableHead>
@@ -207,18 +210,18 @@ export default function SaleReturnPage() {
                       <TableCell>
                         <p className="font-medium">{item.productName}</p>
                         {item.barcode ? (
-                          <p className="font-mono text-[11px] text-muted">
+                          <p className="font-mono text-[10px] text-muted">
                             {item.barcode}
                           </p>
                         ) : null}
                       </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
+                      <TableCell className="text-right tabular-nums">
                         {formatMoney(item.price)}
                       </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">
+                      <TableCell className="text-right tabular-nums">
                         {item.quantity}
                       </TableCell>
-                      <TableCell className="text-right text-sm font-semibold tabular-nums">
+                      <TableCell className="text-right font-semibold tabular-nums">
                         {formatMoney(item.lineTotal)}
                       </TableCell>
                       <TableCell>
@@ -233,7 +236,7 @@ export default function SaleReturnPage() {
                 </TableBody>
               </Table>
 
-              <div className="space-y-1.5 border-t border-border px-6 pb-6 pt-4 text-sm">
+              <div className="space-y-1 border-t border-border px-3 pb-3 pt-3 text-xs sm:px-4 sm:pb-4">
                 <div className="flex justify-between">
                   <span className="text-muted">Subtotal</span>
                   <span className="tabular-nums">{formatMoney(sale.subtotal)}</span>
@@ -246,7 +249,7 @@ export default function SaleReturnPage() {
                     </span>
                   </div>
                 ) : null}
-                <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
+                <div className="flex justify-between border-t border-border pt-1.5 text-sm font-bold">
                   <span>Grand total</span>
                   <span className="tabular-nums">
                     {formatMoney(sale.grandTotal)}
@@ -258,16 +261,15 @@ export default function SaleReturnPage() {
 
           <div className="flex flex-col items-end gap-2">
             {sale.isCancelled ? (
-              <p className="text-sm text-danger">
+              <p className="text-xs text-danger">
                 This sale was already cancelled and its items restocked.
               </p>
             ) : sale.allReturned ? (
-              <p className="text-sm text-success">
+              <p className="text-xs text-success">
                 Every product on this sale has already been returned to stock.
               </p>
             ) : null}
             <Button
-              size="lg"
               variant="danger"
               onClick={handleConfirmRefund}
               disabled={!sale.returnable}

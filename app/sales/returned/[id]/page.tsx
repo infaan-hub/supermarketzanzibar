@@ -105,6 +105,44 @@ export default function ReturnedSalePage({
     [sale, scannedByItem],
   );
 
+  /**
+   * Background verification for the optimistic camera scan: reload the sale
+   * and roll the scan back when the product was returned meanwhile.
+   */
+  const verifyScan = useCallback(
+    async (raw: string): Promise<boolean> => {
+      const code = raw.trim();
+      if (!code) return false;
+      try {
+        const fresh = await fetchSaleReturnDetail(id);
+        setSale(fresh);
+        const stillPending = fresh.items.some(
+          (item) =>
+            !item.returned &&
+            (item.barcode === code || item.soldBarcodes.includes(code)),
+        );
+        if (!stillPending) {
+          setScannedByItem((prev) => {
+            const next = { ...prev };
+            for (const [itemId, barcode] of Object.entries(next)) {
+              if (barcode === code) delete next[itemId];
+            }
+            return next;
+          });
+          setScanError(
+            "This product was already returned or is not part of this sale.",
+          );
+          return false;
+        }
+        return true;
+      } catch {
+        // A network hiccup must not undo a scan that matched locally.
+        return true;
+      }
+    },
+    [id],
+  );
+
   const submitManualScan = (event: React.FormEvent) => {
     event.preventDefault();
     const code = scanValue.trim();
@@ -175,7 +213,7 @@ export default function ReturnedSalePage({
   const pendingItems = sale.items.filter((item) => !item.returned);
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-6">
+    <div className="mx-auto w-full max-w-[1200px] space-y-4">
       <div>
         <Link
           href={salesReturnHref}
@@ -217,10 +255,10 @@ export default function ReturnedSalePage({
         />
       ) : (
         <Card>
-          <CardHeader>
-            <CardTitle>Scan a sold product</CardTitle>
+          <CardHeader className="p-3 sm:p-4">
+            <CardTitle className="text-sm">Scan a sold product</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-2.5 p-3 pt-0 sm:p-4 sm:pt-0">
             <form onSubmit={submitManualScan} className="flex flex-col gap-2 sm:flex-row">
               <Input
                 value={scanValue}
@@ -229,24 +267,29 @@ export default function ReturnedSalePage({
                 aria-label="Sold product barcode"
                 autoComplete="off"
                 spellCheck={false}
-                className="sm:max-w-sm"
+                className="h-9 sm:max-w-xs"
               />
-              <Button type="submit" disabled={!scanValue.trim()}>
+              <Button type="submit" size="sm" disabled={!scanValue.trim()}>
                 Scan
               </Button>
             </form>
             <BarcodeCameraScanner
+              variant="card"
+              title="Camera scanner"
               continuous
+              optimistic
               beepOnScan
               rejectBeepOnScan
-              onScan={handleScan}
+              onOptimisticScan={handleScan}
+              onScan={verifyScan}
               startLabel="Scan with camera"
               activeHint="Point the camera at the sold product label."
+              helperText="Beep = scanned · buzz = not on this sale or already returned."
             />
             {scanError ? (
               <p
                 role="alert"
-                className="rounded-md border border-danger/20 bg-danger/10 p-3 text-sm text-danger"
+                className="rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger"
               >
                 {scanError}
               </p>
@@ -255,7 +298,7 @@ export default function ReturnedSalePage({
         </Card>
       )}
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {sale.items.map((item) => {
           const scannedBarcode = scannedByItem[item.id];
           const ready = Boolean(scannedBarcode) && !item.returned;
@@ -270,19 +313,21 @@ export default function ReturnedSalePage({
                     : undefined
               }
             >
-              <CardContent className="space-y-3 p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">
-                      {item.productName}
-                    </p>
-                    <p className="font-mono text-[11px] text-muted">
-                      {item.barcode ?? "no primary barcode"}
-                      {item.soldBarcodes.length > 0
-                        ? ` · ${item.soldBarcodes.length} sold label(s)`
-                        : ""}
-                    </p>
-                  </div>
+              {/* Plain div, not CardContent: CardContent's base pt-0 would
+                  leave the top edge thinner than the other three sides. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 p-3 sm:p-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {item.productName}
+                  </p>
+                  <p className="truncate font-mono text-[10px] text-muted">
+                    {item.barcode ?? "no primary barcode"}
+                    {item.soldBarcodes.length > 0
+                      ? ` · ${item.soldBarcodes.length} sold label(s)`
+                      : ""}
+                  </p>
+                </div>
+                <div className="justify-self-end">
                   {item.returned ? (
                     <Badge variant="success">Returned to stock</Badge>
                   ) : ready ? (
@@ -292,40 +337,53 @@ export default function ReturnedSalePage({
                   )}
                 </div>
 
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                  <div>
-                    <dt className="text-xs text-muted">Unit price</dt>
-                    <dd className="tabular-nums">{formatMoney(item.price)}</dd>
+                <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+                  <div className="min-w-0">
+                    <dt className="text-[10px] text-muted">Unit price</dt>
+                    <dd className="truncate tabular-nums">
+                      {formatMoney(item.price)}
+                    </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted">Quantity</dt>
-                    <dd className="tabular-nums">{item.quantity}</dd>
+                  <div className="min-w-0">
+                    <dt className="text-[10px] text-muted">Quantity</dt>
+                    <dd className="truncate tabular-nums">{item.quantity}</dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted">Line total</dt>
-                    <dd className="font-semibold tabular-nums">
+                  <div className="min-w-0">
+                    <dt className="text-[10px] text-muted">Line total</dt>
+                    <dd className="truncate font-semibold tabular-nums">
                       {formatMoney(item.lineTotal)}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted">Scanned code</dt>
-                    <dd className="truncate font-mono text-xs">
+                  <div className="min-w-0">
+                    <dt className="text-[10px] text-muted">Scanned code</dt>
+                    <dd className="truncate font-mono text-[10px]">
                       {scannedBarcode ?? "—"}
                     </dd>
                   </div>
                 </dl>
 
-                {ready ? (
-                  <Button
-                    variant="success"
-                    isLoading={returningItemId === item.id}
-                    disabled={Boolean(returningItemId)}
-                    onClick={() => void handleReturnToStock(item.id)}
-                  >
-                    Return to stock
-                  </Button>
-                ) : null}
-              </CardContent>
+                {/* Fixed-height action row: the card never changes size when
+                    a scan unlocks (or finishes) its return button. */}
+                <div className="col-span-2 flex h-8 items-center">
+                  {ready ? (
+                    <Button
+                      size="sm"
+                      variant="success"
+                      isLoading={returningItemId === item.id}
+                      disabled={Boolean(returningItemId)}
+                      onClick={() => void handleReturnToStock(item.id)}
+                    >
+                      Return to stock
+                    </Button>
+                  ) : (
+                    <p className="text-[11px] text-muted">
+                      {item.returned
+                        ? "Already returned to stock."
+                        : "Scan this product to unlock Return to stock."}
+                    </p>
+                  )}
+                </div>
+              </div>
             </Card>
           );
         })}
