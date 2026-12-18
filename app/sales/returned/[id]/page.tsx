@@ -125,7 +125,7 @@ export default function ReturnedSalePage({
 
       if (!match) {
         setScanError(
-          `Barcode ${code} was not sold in this sale. Scan the sold product label.`,
+          `Barcode ${code} is not a pending label of this sale. It may have been returned already, or it belongs to another sale.`,
         );
         return false;
       }

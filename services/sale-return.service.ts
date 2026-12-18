@@ -130,18 +130,24 @@ export async function loadSaleReturnDetail(
   const consumedByProduct = new Map<string, number>();
 
   const items: SaleReturnItem[] = sale.items.map((item) => {
+    const returned = returnedReferences.has(returnReference(saleId, item.id));
     const key = item.productId.toString();
     const pool = labelsByProduct.get(key) ?? [];
     let index = consumedByProduct.get(key) ?? 0;
     let remaining = item.quantity;
     const soldBarcodes: string[] = [];
-    while (remaining > 0 && index < pool.length) {
-      const label = pool[index];
-      index += 1;
-      soldBarcodes.push(label.barcode);
-      remaining -= label.units;
+    // Returned lines already released their labels; only pending lines may
+    // consume the remaining pool, so a returned line can never swallow the
+    // next product's label.
+    if (!returned) {
+      while (remaining > 0 && index < pool.length) {
+        const label = pool[index];
+        index += 1;
+        soldBarcodes.push(label.barcode);
+        remaining -= label.units;
+      }
+      consumedByProduct.set(key, index);
     }
-    consumedByProduct.set(key, index);
 
     return {
       id: item.id.toString(),
@@ -152,7 +158,7 @@ export async function loadSaleReturnDetail(
       quantity: item.quantity,
       lineTotal: Number(item.total),
       soldBarcodes,
-      returned: returnedReferences.has(returnReference(saleId, item.id)),
+      returned,
     };
   });
 
@@ -310,11 +316,37 @@ export async function returnSaleItem(
       },
     });
 
-    // The physical labels of this product are sellable again.
-    await tx.productBarcode.updateMany({
-      where: { saleId: sale.id, productId: item.productId, isPrimary: false },
+    // Release only the labels this line consumed, never every label of the
+    // product (another pending line of the same product keeps its own).
+    const releasedScanned = await tx.productBarcode.updateMany({
+      where: {
+        saleId: sale.id,
+        productId: item.productId,
+        isPrimary: false,
+        barcode,
+      },
       data: { soldAt: null, saleId: null },
     });
+    if (releasedScanned.count === 0) {
+      // A primary product code was scanned: release the line's quantity of
+      // sold unit labels FIFO, like checkout consumed them.
+      const unitLabels = await tx.productBarcode.findMany({
+        where: {
+          saleId: sale.id,
+          productId: item.productId,
+          isPrimary: false,
+        },
+        orderBy: [{ createdAt: "asc" }, { barcode: "asc" }],
+        take: Math.max(1, item.quantity),
+        select: { id: true },
+      });
+      if (unitLabels.length > 0) {
+        await tx.productBarcode.updateMany({
+          where: { id: { in: unitLabels.map((label) => label.id) } },
+          data: { soldAt: null, saleId: null },
+        });
+      }
+    }
 
     const returnedLines = await tx.stockMovement.count({
       where: {
