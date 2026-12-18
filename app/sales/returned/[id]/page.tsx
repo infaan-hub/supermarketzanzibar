@@ -213,7 +213,7 @@ export default function ReturnedSalePage({
   const pendingItems = sale.items.filter((item) => !item.returned);
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] space-y-4">
+    <div className="mx-auto w-full max-w-[1200px] space-y-3">
       <div>
         <Link
           href={salesReturnHref}
@@ -222,18 +222,23 @@ export default function ReturnedSalePage({
           <ArrowLeftIcon className="h-3 w-3" />
           Sale returns / refunds
         </Link>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <h1 className="text-base font-semibold tracking-tight text-foreground sm:text-xl">
             Return products · Sale #{sale.id}
           </h1>
           {sale.controlNumber ? (
-            <Badge variant="secondary">Control #{sale.controlNumber}</Badge>
+            <Badge
+              variant="secondary"
+              className="px-2 py-0 text-[9px] leading-4"
+            >
+              Control #{sale.controlNumber}
+            </Badge>
           ) : null}
-          <Badge variant="warning">
+          <Badge variant="warning" className="px-2 py-0 text-[9px] leading-4">
             {scannedCount}/{pendingItems.length} scanned
           </Badge>
         </div>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 hidden text-sm text-muted sm:block">
           Scan each sold product to pull its data in, then press Return to
           stock. Each product goes back one by one.
         </p>
@@ -255,11 +260,13 @@ export default function ReturnedSalePage({
         />
       ) : (
         <Card>
-          <CardHeader className="p-3 sm:p-4">
-            <CardTitle className="text-sm">Scan a sold product</CardTitle>
+          <CardHeader className="p-2.5 sm:p-3">
+            <CardTitle className="text-xs sm:text-sm">
+              Scan a sold product
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2.5 p-3 pt-0 sm:p-4 sm:pt-0">
-            <form onSubmit={submitManualScan} className="flex flex-col gap-2 sm:flex-row">
+          <CardContent className="space-y-2 p-2.5 pt-0 sm:p-3 sm:pt-0">
+            <form onSubmit={submitManualScan} className="flex flex-col gap-1.5 sm:flex-row">
               <Input
                 value={scanValue}
                 onChange={(event) => setScanValue(event.target.value)}
@@ -267,7 +274,7 @@ export default function ReturnedSalePage({
                 aria-label="Sold product barcode"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-9 sm:max-w-xs"
+                className="h-8 text-xs sm:max-w-xs"
               />
               <Button type="submit" size="sm" disabled={!scanValue.trim()}>
                 Scan
@@ -289,7 +296,7 @@ export default function ReturnedSalePage({
             {scanError ? (
               <p
                 role="alert"
-                className="rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger"
+                className="rounded-md border border-danger/20 bg-danger/10 p-1.5 text-[11px] text-danger"
               >
                 {scanError}
               </p>
@@ -298,7 +305,7 @@ export default function ReturnedSalePage({
         </Card>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {sale.items.map((item) => {
           const scannedBarcode = scannedByItem[item.id];
           const ready = Boolean(scannedBarcode) && !item.returned;
@@ -315,12 +322,12 @@ export default function ReturnedSalePage({
             >
               {/* Plain div, not CardContent: CardContent's base pt-0 would
                   leave the top edge thinner than the other three sides. */}
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 p-3 sm:p-4">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1.5 p-2.5 sm:p-3.5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
+                  <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
                     {item.productName}
                   </p>
-                  <p className="truncate font-mono text-[10px] text-muted">
+                  <p className="truncate font-mono text-[9px] text-muted">
                     {item.barcode ?? "no primary barcode"}
                     {item.soldBarcodes.length > 0
                       ? ` · ${item.soldBarcodes.length} sold label(s)`
@@ -329,34 +336,49 @@ export default function ReturnedSalePage({
                 </div>
                 <div className="justify-self-end">
                   {item.returned ? (
-                    <Badge variant="success">Returned to stock</Badge>
+                    <Badge
+                      variant="success"
+                      className="px-2 py-0 text-[9px] leading-4"
+                    >
+                      Returned to stock
+                    </Badge>
                   ) : ready ? (
-                    <Badge variant="warning">Scanned · ready to return</Badge>
+                    <Badge
+                      variant="warning"
+                      className="px-2 py-0 text-[9px] leading-4"
+                    >
+                      Scanned · ready to return
+                    </Badge>
                   ) : (
-                    <Badge variant="secondary">Waiting for scan</Badge>
+                    <Badge
+                      variant="secondary"
+                      className="px-2 py-0 text-[9px] leading-4"
+                    >
+                      Waiting for scan
+                    </Badge>
                   )}
                 </div>
 
-                <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+                <dl className="col-span-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] sm:grid-cols-4 sm:text-xs">
                   <div className="min-w-0">
-                    <dt className="text-[10px] text-muted">Unit price</dt>
+                    <dt className="text-[9px] text-muted">Unit price</dt>
                     <dd className="truncate tabular-nums">
                       {formatMoney(item.price)}
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-[10px] text-muted">Quantity</dt>
+                    <dt className="text-[9px] text-muted">Quantity</dt>
                     <dd className="truncate tabular-nums">{item.quantity}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-[10px] text-muted">Line total</dt>
+                    <dt className="text-[9px] text-muted">Line total</dt>
                     <dd className="truncate font-semibold tabular-nums">
                       {formatMoney(item.lineTotal)}
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-[10px] text-muted">Scanned code</dt>
-                    <dd className="truncate font-mono text-[10px]">
+                    <dt className="text-[9px] text-muted">Scanned code</dt>
+                    <dd className="truncate font-mono text-[9px]">
                       {scannedBarcode ?? "—"}
                     </dd>
                   </div>
@@ -376,7 +398,7 @@ export default function ReturnedSalePage({
                       Return to stock
                     </Button>
                   ) : (
-                    <p className="text-[11px] text-muted">
+                    <p className="text-[10px] text-muted">
                       {item.returned
                         ? "Already returned to stock."
                         : "Scan this product to unlock Return to stock."}
@@ -390,7 +412,7 @@ export default function ReturnedSalePage({
       </div>
 
       {pendingItems.length > 0 ? (
-        <p className="text-xs text-muted">
+        <p className="text-[10px] text-muted sm:text-xs">
           Tip: you can scan either the product&apos;s main barcode or any unit
           label that was sold on this sale.
         </p>

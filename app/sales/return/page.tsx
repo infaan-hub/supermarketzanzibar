@@ -48,6 +48,9 @@ export default function SaleReturnPage() {
   const [lookupBusy, setLookupBusy] = useState(false);
   const [sale, setSale] = useState<SaleReturnDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The lookup form collapses once a sale is found so the summary starts
+  // right at the top of a phone screen.
+  const [showLookup, setShowLookup] = useState(true);
 
   const handleLookup = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -60,6 +63,7 @@ export default function SaleReturnPage() {
     try {
       const detail = await lookupSaleForReturn(value);
       setSale(detail);
+      setShowLookup(false);
     } catch (err) {
       // No matching sale: the return is cancelled here.
       setError(
@@ -93,12 +97,13 @@ export default function SaleReturnPage() {
         />
       </div>
 
-      <Card>
-        <CardHeader className="p-3 sm:p-4">
-          <CardTitle className="text-sm">Find the sale</CardTitle>
-        </CardHeader>
-        <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
-          <form onSubmit={handleLookup} className="flex flex-col gap-2 sm:flex-row">
+      {(!sale || showLookup) && (
+        <Card>
+          <CardHeader className="p-2.5 sm:p-4">
+            <CardTitle className="text-xs sm:text-sm">Find the sale</CardTitle>
+          </CardHeader>
+        <CardContent className="p-2.5 pt-0 sm:p-4 sm:pt-0">
+          <form onSubmit={handleLookup} className="flex flex-col gap-1.5 sm:flex-row">
             <Input
               value={controlNumber}
               onChange={(event) => setControlNumber(event.target.value)}
@@ -106,7 +111,7 @@ export default function SaleReturnPage() {
               aria-label="Receipt control number"
               autoComplete="off"
               spellCheck={false}
-              className="h-9 sm:max-w-xs"
+              className="h-8 text-xs sm:max-w-xs"
               disabled={lookupBusy}
             />
             <Button
@@ -121,65 +126,83 @@ export default function SaleReturnPage() {
           {error ? (
             <p
               role="alert"
-              className="mt-2 rounded-md border border-danger/20 bg-danger/10 p-2 text-xs text-danger"
+              className="mt-1.5 rounded-md border border-danger/20 bg-danger/10 p-1.5 text-[11px] text-danger"
             >
               {error}
             </p>
           ) : null}
         </CardContent>
       </Card>
+      )}
 
       {sale ? (
         <>
           <Card>
-            <CardHeader className="p-3 sm:p-4">
-              <CardTitle className="text-sm">Sale #{sale.id}</CardTitle>
+            <CardHeader className="flex-row items-center justify-between space-y-0 p-2.5 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm">Sale #{sale.id}</CardTitle>
+              {!showLookup ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[10px]"
+                  onClick={() => setShowLookup(true)}
+                >
+                  Find another
+                </Button>
+              ) : null}
             </CardHeader>
-            <CardContent className="space-y-3 p-3 pt-0 sm:p-4 sm:pt-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant={saleStatusTone(sale.status)}>
+            <CardContent className="space-y-2 p-2.5 pt-0 sm:p-4 sm:pt-0">
+              <div className="flex flex-wrap items-center gap-1">
+                <Badge
+                  variant={saleStatusTone(sale.status)}
+                  className="px-2 py-0 text-[9px] leading-4"
+                >
                   {statusLabel(sale.status)}
                 </Badge>
                 {sale.paymentStatus ? (
-                  <Badge variant={paymentStatusTone(sale.paymentStatus)}>
+                  <Badge
+                    variant={paymentStatusTone(sale.paymentStatus)}
+                    className="px-2 py-0 text-[9px] leading-4"
+                  >
                     Payment: {paymentStatusLabel(sale.paymentStatus)}
                   </Badge>
                 ) : null}
-                <span className="text-[11px] text-muted">
+                <span className="text-[10px] text-muted">
                   {formatBusinessDateTime(sale.createdAt)}
                 </span>
               </div>
 
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                <div className="flex justify-between gap-2 sm:justify-start sm:gap-2">
-                  <dt className="text-muted">Customer</dt>
-                  <dd className="font-medium">{sale.customerFullName}</dd>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] sm:grid-cols-3 sm:text-xs">
+                <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                  <dt className="shrink-0 text-muted">Customer</dt>
+                  <dd className="truncate font-medium">{sale.customerFullName}</dd>
                 </div>
                 {sale.customerPhone ? (
-                  <div className="flex justify-between gap-2 sm:justify-start">
-                    <dt className="text-muted">Phone</dt>
-                    <dd>{sale.customerPhone}</dd>
+                  <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                    <dt className="shrink-0 text-muted">Phone</dt>
+                    <dd className="truncate">{sale.customerPhone}</dd>
                   </div>
                 ) : null}
                 {sale.customerEmail ? (
-                  <div className="flex justify-between gap-2 sm:justify-start">
-                    <dt className="text-muted">Email</dt>
+                  <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                    <dt className="shrink-0 text-muted">Email</dt>
                     <dd className="truncate">{sale.customerEmail}</dd>
                   </div>
                 ) : null}
                 {sale.customerAddress ? (
-                  <div className="flex justify-between gap-2 sm:justify-start">
-                    <dt className="text-muted">Address</dt>
+                  <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                    <dt className="shrink-0 text-muted">Address</dt>
                     <dd className="truncate">{sale.customerAddress}</dd>
                   </div>
                 ) : null}
-                <div className="flex justify-between gap-2 sm:justify-start">
-                  <dt className="text-muted">Payment</dt>
-                  <dd>{paymentMethodLabel(sale.paymentMethod)}</dd>
+                <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                  <dt className="shrink-0 text-muted">Payment</dt>
+                  <dd className="truncate">{paymentMethodLabel(sale.paymentMethod)}</dd>
                 </div>
-                <div className="flex justify-between gap-2 sm:justify-start">
-                  <dt className="text-muted">Control #</dt>
-                  <dd className="font-mono">
+                <div className="flex min-w-0 justify-between gap-2 sm:justify-start">
+                  <dt className="shrink-0 text-muted">Control #</dt>
+                  <dd className="truncate font-mono">
                     {sale.controlNumber ?? "—"}
                   </dd>
                 </div>
@@ -188,13 +211,13 @@ export default function SaleReturnPage() {
           </Card>
 
           <Card>
-            <CardHeader className="p-3 sm:p-4">
-              <CardTitle className="text-sm">
+            <CardHeader className="p-2.5 sm:p-4">
+              <CardTitle className="text-xs sm:text-sm">
                 Products ({sale.items.length})
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 p-0">
-              <Table className="text-xs [&_th]:h-8 [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
+            <CardContent className="space-y-2 p-0">
+              <Table className="text-[11px] [&_th]:h-7 [&_th]:px-2 [&_th]:text-[10px] [&_td]:px-2 [&_td]:py-1.5">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Product</TableHead>
@@ -207,13 +230,31 @@ export default function SaleReturnPage() {
                 <TableBody>
                   {sale.items.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell>
-                        <p className="font-medium">{item.productName}</p>
-                        {item.barcode ? (
-                          <p className="font-mono text-[10px] text-muted">
-                            {item.barcode}
+                      <TableCell className="max-w-40">
+                        <p className="truncate font-medium">{item.productName}</p>
+                        {/* Stock labels actually sold on this sale, not the
+                            product's primary catalogue code. */}
+                        {item.soldBarcodes.length > 0 ? (
+                          <div className="space-y-0.5">
+                            {item.soldBarcodes.slice(0, 5).map((barcode) => (
+                              <p
+                                key={barcode}
+                                className="truncate font-mono text-[9px] text-muted"
+                              >
+                                {barcode}
+                              </p>
+                            ))}
+                            {item.soldBarcodes.length > 5 ? (
+                              <p className="text-[9px] text-muted">
+                                +{item.soldBarcodes.length - 5} more
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <p className="font-mono text-[9px] text-muted">
+                            no sold stock label
                           </p>
-                        ) : null}
+                        )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatMoney(item.price)}
@@ -226,9 +267,19 @@ export default function SaleReturnPage() {
                       </TableCell>
                       <TableCell>
                         {item.returned ? (
-                          <Badge variant="success">Returned</Badge>
+                          <Badge
+                            variant="success"
+                            className="px-1.5 py-0 text-[9px] leading-4"
+                          >
+                            Returned
+                          </Badge>
                         ) : (
-                          <Badge variant="secondary">Pending</Badge>
+                          <Badge
+                            variant="secondary"
+                            className="px-1.5 py-0 text-[9px] leading-4"
+                          >
+                            Pending
+                          </Badge>
                         )}
                       </TableCell>
                     </TableRow>
@@ -236,7 +287,7 @@ export default function SaleReturnPage() {
                 </TableBody>
               </Table>
 
-              <div className="space-y-1 border-t border-border px-3 pb-3 pt-3 text-xs sm:px-4 sm:pb-4">
+              <div className="space-y-0.5 border-t border-border px-2.5 pb-2.5 pt-2 text-[11px]">
                 <div className="flex justify-between">
                   <span className="text-muted">Subtotal</span>
                   <span className="tabular-nums">{formatMoney(sale.subtotal)}</span>
@@ -249,7 +300,7 @@ export default function SaleReturnPage() {
                     </span>
                   </div>
                 ) : null}
-                <div className="flex justify-between border-t border-border pt-1.5 text-sm font-bold">
+                <div className="flex justify-between border-t border-border pt-1 text-xs font-bold">
                   <span>Grand total</span>
                   <span className="tabular-nums">
                     {formatMoney(sale.grandTotal)}
@@ -259,17 +310,18 @@ export default function SaleReturnPage() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-col items-end gap-1.5">
             {sale.isCancelled ? (
-              <p className="text-xs text-danger">
+              <p className="text-[11px] text-danger">
                 This sale was already cancelled and its items restocked.
               </p>
             ) : sale.allReturned ? (
-              <p className="text-xs text-success">
+              <p className="text-[11px] text-success">
                 Every product on this sale has already been returned to stock.
               </p>
             ) : null}
             <Button
+              size="sm"
               variant="danger"
               onClick={handleConfirmRefund}
               disabled={!sale.returnable}
