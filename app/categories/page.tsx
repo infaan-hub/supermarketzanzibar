@@ -1,15 +1,16 @@
 // Categories management page (`/categories`).
 //
 // Lists categories with product counts, search, and Manager/Admin CRUD controls.
+// The create form lives on `/categories/new`; editing stays inline here.
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupermarketBrand } from "@/components/supermarket/supermarket-brand";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,57 +20,27 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useToast } from "@/components/ui/toast";
 import { SupermarketScopeSelect } from "@/components/admin/supermarket-scope-select";
 import { useSupermarketScope } from "@/hooks/useSupermarketScope";
-import { isAdminRole, isProductRole } from "@/lib/auth/roles";
-import {
-  createCategory,
-  deleteCategory,
-  fetchSupermarkets,
-  updateCategory,
-} from "@/lib/api";
+import { isAdminRole, isProductRole, portalHref } from "@/lib/auth/roles";
+import { deleteCategory, updateCategory } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import type { Category, Supermarket } from "@/types/api";
+import type { Category } from "@/types/api";
 
 export default function CategoriesPage() {
   const { user } = useAuth();
   const toast = useToast();
-  // Admins, managers, and marketmasters can all add categories; the owning
-  // supermarket differs per role (see handleSubmit).
+  // Admins, managers, and marketmasters can manage categories; the owning
+  // supermarket differs per role (see /categories/new for creation).
   const canManage = isProductRole(user?.role);
   const isAdmin = isAdminRole(user?.role);
-  const { supermarketId: scopeSupermarketId, setSupermarketId } =
-    useSupermarketScope();
+  const { supermarketId: scopeSupermarketId } = useSupermarketScope();
   const scopedSupermarketId =
     isAdmin && scopeSupermarketId !== "all" ? scopeSupermarketId : undefined;
-  // Store staff (manager/marketmaster) always add to their own supermarket;
-  // admins pick the target supermarket in the form itself.
-  const ownSupermarketId = !isAdmin ? (user?.supermarket_id ?? null) : null;
   // Per-category manage rights mirror the server: admins manage any
   // category; store staff only their own supermarket's. Legacy platform
   // categories (no supermarket) are visible to everyone but admin-managed.
   const canManageRow = (c: Category) =>
     isAdmin ||
     (!!c.supermarketId && c.supermarketId === user?.supermarket_id);
-
-  const [supermarkets, setSupermarkets] = useState<Supermarket[]>([]);
-  const [createSupermarketId, setCreateSupermarketId] = useState("");
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    let cancelled = false;
-    fetchSupermarkets()
-      .then((response) => {
-        if (!cancelled) setSupermarkets(response.supermarkets);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isAdmin]);
-
-  // Default the admin form picker to the currently scoped supermarket.
-  useEffect(() => {
-    if (scopedSupermarketId) setCreateSupermarketId(scopedSupermarketId);
-  }, [scopedSupermarketId]);
 
   const [search, setSearch] = useState("");
   const { data, loading, error, refresh } = useCategories(
@@ -97,47 +68,18 @@ export default function CategoriesPage() {
     setFormError(null);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManage || !name.trim() || saving) return;
+    if (!canManage || !editingId || !name.trim() || saving) return;
     setSaving(true);
     setFormError(null);
     try {
       const categoryName = name.trim();
-      if (editingId) {
-        await updateCategory(editingId, {
-          name: categoryName,
-          description: description.trim(),
-        });
-        toast.success(`Category renamed to "${categoryName}".`);
-      } else {
-        const targetSupermarketId = isAdmin
-          ? createSupermarketId || undefined
-          : ownSupermarketId ?? undefined;
-        if (isAdmin && !targetSupermarketId) {
-          setFormError(
-            "Select the store this category belongs to, then add the category.",
-          );
-          return;
-        }
-        if (!isAdmin && !targetSupermarketId) {
-          setFormError(
-            "Your account is not assigned to a store, so you cannot add categories. Ask an administrator to assign your account to your store.",
-          );
-          return;
-        }
-        await createCategory({
-          name: categoryName,
-          description: description.trim(),
-          supermarketId: targetSupermarketId,
-        });
-        toast.success(`Category "${categoryName}" created.`);
-        // Admins: jump the list filter to the store just added to so the
-        // new category is visible immediately.
-        if (isAdmin && targetSupermarketId) {
-          setSupermarketId(targetSupermarketId);
-        }
-      }
+      await updateCategory(editingId, {
+        name: categoryName,
+        description: description.trim(),
+      });
+      toast.success(`Category renamed to "${categoryName}".`);
       resetForm();
       refresh();
     } catch (err) {
@@ -181,6 +123,11 @@ export default function CategoriesPage() {
         description="Organize products for POS filtering and reporting."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {canManage && (
+              <Link href={portalHref(user?.role, "/categories/new")}>
+                <Button size="sm">+ Register category</Button>
+              </Link>
+            )}
             <SupermarketScopeSelect />
             <Input
               placeholder="Search categories…"
@@ -192,16 +139,16 @@ export default function CategoriesPage() {
         }
       />
 
-      {canManage && (
+      {canManage && editingId && (
         <Card>
           <CardContent className="p-5">
             <form
-              onSubmit={handleSubmit}
+              onSubmit={handleUpdate}
               className="flex flex-col gap-3 sm:flex-row sm:items-end"
             >
               <div className="flex-1 space-y-1">
                 <label className="text-xs font-medium text-muted">
-                  {editingId ? "Edit Category Name" : "New Category Name"}
+                  Edit Category Name
                 </label>
                 <Input
                   placeholder="e.g. Beverages, Fresh Produce, Spices"
@@ -220,62 +167,23 @@ export default function CategoriesPage() {
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
-              {!editingId && isAdmin && (
-                <div className="space-y-1 sm:w-56">
-                  <label
-                    htmlFor="new-category-supermarket"
-                    className="text-xs font-medium text-muted"
-                  >
-                    Supermarket *
-                  </label>
-                  <Select
-                    id="new-category-supermarket"
-                    value={createSupermarketId}
-                    onChange={(event) =>
-                      setCreateSupermarketId(event.target.value)
-                    }
-                    required
-                    aria-label="Store for new category"
-                  >
-                    <option value="" disabled>
-                      Select store…
-                    </option>
-                    {supermarkets.map((supermarket) => (
-                      <option key={supermarket.id} value={supermarket.id}>
-                        {supermarket.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              )}
               <div className="flex gap-2">
-                <Button
-                  type="submit"
-                  isLoading={saving}
-                  disabled={
-                    !name.trim() ||
-                    (!editingId && isAdmin && !createSupermarketId)
-                  }
-                >
-                  {editingId ? "Update" : "+ Add Category"}
+                <Button type="submit" isLoading={saving} disabled={!name.trim()}>
+                  Update
                 </Button>
-                {editingId && (
-                  <Button type="button" variant="secondary" onClick={resetForm}>
-                    Cancel
-                  </Button>
-                )}
+                <Button type="button" variant="secondary" onClick={resetForm}>
+                  Cancel
+                </Button>
               </div>
             </form>
-            {!editingId && !isAdmin && (
-              <p className="mt-2 text-xs text-muted">
-                The new category will belong to your store.
-              </p>
-            )}
-            {formError && (
-              <p className="mt-2 text-sm text-danger">{formError}</p>
-            )}
           </CardContent>
         </Card>
+      )}
+
+      {formError && (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
       )}
 
       {loading && !data ? (
@@ -289,7 +197,7 @@ export default function CategoriesPage() {
       ) : error ? (
         <EmptyState
           title="Unable to load categories"
-          description={`${error.message} You can still add a category above.`}
+          description={`${error.message} You can still register a category.`}
           action={
             <Button variant="secondary" onClick={refresh}>
               Try again
@@ -301,7 +209,7 @@ export default function CategoriesPage() {
           title="No categories found"
           description={
             canManage
-              ? "Create a category above to start grouping products."
+              ? "Register a category to start grouping products."
               : "Categories will appear here once they are added."
           }
         />
