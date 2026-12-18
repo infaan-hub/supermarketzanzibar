@@ -25,9 +25,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeftIcon } from "@/components/ui/icons";
+import { BarcodeCameraScanner } from "@/components/barcode-camera-scanner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { portalHref } from "@/lib/auth/roles";
-import { lookupSaleForReturn } from "@/lib/api";
+import { fetchSaleReturnDetail, lookupSaleForReturn } from "@/lib/api";
+import { playAcceptBeep, playRejectBeep } from "@/lib/pos-beeps";
 import {
   formatBusinessDateTime,
   formatMoney,
@@ -51,6 +53,12 @@ export default function SaleReturnPage() {
   // The lookup form collapses once a sale is found so the summary starts
   // right at the top of a phone screen.
   const [showLookup, setShowLookup] = useState(true);
+  // Barcode scan panel: a scanned sold label opens the return screen with
+  // that product's data already pulled in.
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanValue, setScanValue] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const handleLookup = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -60,6 +68,9 @@ export default function SaleReturnPage() {
     setLookupBusy(true);
     setError(null);
     setSale(null);
+    setScanOpen(false);
+    setScanValue("");
+    setScanError(null);
     try {
       const detail = await lookupSaleForReturn(value);
       setSale(detail);
@@ -79,6 +90,52 @@ export default function SaleReturnPage() {
   const handleConfirmRefund = () => {
     if (!sale || !sale.returnable) return;
     router.push(portalHref(user?.role, `/sales/returned/${sale.id}`));
+  };
+
+  /**
+   * Confirm a scanned code against the found sale. A match continues to
+   * `/sales/returned/:id?barcode=...` where the product's data is shown and
+   * can be returned to stock.
+   */
+  const verifyScanCode = async (raw: string): Promise<boolean> => {
+    const code = raw.trim();
+    if (!sale || !code) return false;
+
+    setScanBusy(true);
+    setScanError(null);
+    try {
+      const detail = await fetchSaleReturnDetail(sale.id);
+      const match = detail.items.find(
+        (item) =>
+          !item.returned &&
+          (item.barcode === code || item.soldBarcodes.includes(code)),
+      );
+      if (!match) {
+        setScanError(`Barcode ${code} was not sold in Sale #${sale.id}.`);
+        return false;
+      }
+      router.push(
+        portalHref(
+          user?.role,
+          `/sales/returned/${sale.id}?barcode=${encodeURIComponent(code)}`,
+        ),
+      );
+      return true;
+    } catch (err) {
+      setScanError(
+        err instanceof Error ? err.message : "Unable to check this barcode.",
+      );
+      return false;
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const submitScan = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const accepted = await verifyScanCode(scanValue);
+    if (accepted) playAcceptBeep();
+    else playRejectBeep();
   };
 
   return (
@@ -140,17 +197,31 @@ export default function SaleReturnPage() {
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 p-2.5 sm:p-4">
               <CardTitle className="text-xs sm:text-sm">Sale #{sale.id}</CardTitle>
-              {!showLookup ? (
+              <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   className="h-6 px-2 text-[10px]"
-                  onClick={() => setShowLookup(true)}
+                  onClick={() => {
+                    setScanOpen((open) => !open);
+                    setScanError(null);
+                  }}
                 >
-                  Find another
+                  Scan
                 </Button>
-              ) : null}
+                {!showLookup ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[10px]"
+                    onClick={() => setShowLookup(true)}
+                  >
+                    Find another
+                  </Button>
+                ) : null}
+              </div>
             </CardHeader>
             <CardContent className="space-y-2 p-2.5 pt-0 sm:p-4 sm:pt-0">
               <div className="flex flex-wrap items-center gap-1">
@@ -207,6 +278,54 @@ export default function SaleReturnPage() {
                   </dd>
                 </div>
               </dl>
+
+              {scanOpen ? (
+                <div className="space-y-2 rounded-lg border border-white/[0.08] bg-black/20 p-2 sm:p-2.5">
+                  <form
+                    onSubmit={submitScan}
+                    className="flex flex-col gap-1.5 sm:flex-row"
+                  >
+                    <Input
+                      value={scanValue}
+                      onChange={(event) => setScanValue(event.target.value)}
+                      placeholder="Scan or type a sold barcode"
+                      aria-label="Sold barcode"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-8 text-xs sm:max-w-xs"
+                      disabled={scanBusy}
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      isLoading={scanBusy}
+                      disabled={!scanValue.trim()}
+                    >
+                      Confirm
+                    </Button>
+                  </form>
+                  <BarcodeCameraScanner
+                    continuous
+                    beepOnScan
+                    rejectBeepOnScan
+                    onScan={verifyScanCode}
+                    startLabel="Scan with camera"
+                    activeHint="Point the camera at the sold product label."
+                  />
+                  {scanError ? (
+                    <p
+                      role="alert"
+                      className="rounded-md border border-danger/20 bg-danger/10 p-1.5 text-[11px] text-danger"
+                    >
+                      {scanError}
+                    </p>
+                  ) : null}
+                  <p className="text-[10px] text-muted">
+                    A confirmed barcode opens the return screen with that
+                    product&apos;s data.
+                  </p>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
