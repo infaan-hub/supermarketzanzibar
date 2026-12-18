@@ -345,12 +345,29 @@ export default function ReturnedSalePage({
                   <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
                     {item.productName}
                   </p>
-                  <p className="truncate font-mono text-[9px] text-muted">
-                    {item.barcode ?? "no primary barcode"}
-                    {item.soldBarcodes.length > 0
-                      ? ` · ${item.soldBarcodes.length} sold label(s)`
-                      : ""}
-                  </p>
+                  {/* Stock labels actually sold on this sale, not the
+                      product's primary catalogue code. */}
+                  {item.soldBarcodes.length > 0 ? (
+                    <div className="space-y-0.5">
+                      {item.soldBarcodes.slice(0, 5).map((barcode) => (
+                        <p
+                          key={barcode}
+                          className="truncate font-mono text-[9px] text-muted"
+                        >
+                          {barcode}
+                        </p>
+                      ))}
+                      {item.soldBarcodes.length > 5 ? (
+                        <p className="text-[9px] text-muted">
+                          +{item.soldBarcodes.length - 5} more
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="font-mono text-[9px] text-muted">
+                      no sold stock label
+                    </p>
+                  )}
                 </div>
                 <div className="justify-self-end">
                   {item.returned ? (
