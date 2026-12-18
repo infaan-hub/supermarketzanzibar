@@ -108,6 +108,15 @@ export default function ReturnedSalePage({
       const code = raw.trim();
       if (!sale || !code) return false;
 
+      // Strictly one by one: a label already used on another line cannot
+      // unlock a second product.
+      if (Object.values(scannedByItem).includes(code)) {
+        setScanError(
+          `Barcode ${code} was already scanned. Return that product before scanning it again.`,
+        );
+        return false;
+      }
+
       const match = sale.items.find(
         (item) =>
           !item.returned &&
@@ -309,8 +318,13 @@ export default function ReturnedSalePage({
                 autoComplete="off"
                 spellCheck={false}
                 className="h-8 text-xs sm:max-w-xs"
+                disabled={Boolean(returningItemId)}
               />
-              <Button type="submit" size="sm" disabled={!scanValue.trim()}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!scanValue.trim() || Boolean(returningItemId)}
+              >
                 Scan
               </Button>
             </form>
@@ -321,6 +335,7 @@ export default function ReturnedSalePage({
               optimistic
               beepOnScan
               rejectBeepOnScan
+              disabled={Boolean(returningItemId)}
               onOptimisticScan={handleScan}
               onScan={verifyScan}
               startLabel="Scan with camera"
