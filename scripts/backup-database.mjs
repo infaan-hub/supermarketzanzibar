@@ -2,7 +2,7 @@
 // Full database backup: exports every public-schema table (all rows) plus
 // schema metadata (columns, indexes, foreign keys, sequences) to
 // E:\supermarketzanzibar\Backup\<yyyymmdd-hhmmss>\{data.json,schema.json,manifest.json}.
-// Scheduled by Windows Task Scheduler at 12:00, 18:00 and 22:00 (see
+// Scheduled by Windows Task Scheduler once a day at 00:00 (see
 // "SupermarketZanzibar DB Backup HH:MM" tasks); can also run manually via
 // `npm run backup:db`. DATABASE_URL resolution order: process env,
 // Backup/.env.backup (gitignored, local only), .env.local, .env.
